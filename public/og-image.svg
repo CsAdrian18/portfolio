@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Adrian Williams — Issue 001: Identity, AI, and a little taste.">
+  <rect width="1200" height="630" fill="#F6F1E7"/>
+  <rect x="36" y="36" width="1128" height="558" fill="none" stroke="#1E1815" stroke-width="2"/>
+  <line x1="64" y1="108" x2="1136" y2="108" stroke="#1E1815" stroke-width="1.5"/>
+  <line x1="64" y1="114" x2="1136" y2="114" stroke="#A4502F" stroke-width="1"/>
+  <text x="64" y="86" font-family="monospace" font-size="18" letter-spacing="3" fill="#A4502F">ISSUE 001 · VOL. I · TALLAHASSEE, FL</text>
+  <text x="1136" y="86" text-anchor="end" font-family="monospace" font-size="18" letter-spacing="2" fill="#5C6B4E">IDENTITY · AI · EDITORIAL</text>
+  <text x="64" y="250" font-family="Georgia, serif" font-size="104" font-weight="400" fill="#1E1815">Adrian Williams</text>
+  <text x="64" y="335" font-family="Georgia, serif" font-style="italic" font-size="48" fill="#A4502F">“Identity, AI, and a little taste.”</text>
+  <line x1="64" y1="385" x2="1136" y2="385" stroke="#D5C9B8" stroke-width="1.5"/>
+  <text x="64" y="445" font-family="sans-serif" font-size="24" fill="#1E1815">Technical Support Analyst (Identity &amp; Access) · City of Tallahassee</text>
+  <text x="64" y="488" font-family="sans-serif" font-size="22" fill="#544841">B.S. Cyber Criminology (CS Track), FSU · ISC2 CC · Third Culture Kid · @adriandior1</text>
+  <rect x="64" y="525" width="290" height="38" fill="#A4502F"/>
+  <text x="209" y="550" text-anchor="middle" font-family="monospace" font-size="16" letter-spacing="2" fill="#F6F1E7">READ THE MONOGRAPH →</text>
+</svg>

@@ -1,0 +1,9 @@
+ADRIAN WILLIAMS — RESUME PLACEHOLDER [RESUME PDF]
+==================================================
+Replace this file by placing your actual PDF at:
+  public/resume.pdf
+
+And update "resumeUrl" in:
+  src/content/portfolio.json
+to:
+  "/resume.pdf"

@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-paper: #F6F1E7;
+  --bg-sand: #E8DFD2;
+  --text-espresso: #1E1815;
+  --text-muted: #544841;
+  --accent-rust: #A4502F;
+  --accent-olive: #5C6B4E;
+  --rule-color: #D5C9B8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-paper);
+  color: var(--text-espresso);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-paper);
+  color: var(--text-espresso);
+  overflow-x: hidden;
+  /* Subtle warm newsprint paper grain */
+  background-image: radial-gradient(rgba(30, 24, 21, 0.045) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+::selection {
+  background-color: #A4502F;
+  color: #F6F1E7;
+}
+
+/* Custom editorial drop cap for magazine lead paragraphs */
+.editorial-dropcap::first-letter {
+  float: left;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 3.75rem;
+  line-height: 0.82;
+  padding-top: 4px;
+  padding-right: 10px;
+  padding-bottom: 2px;
+  color: #A4502F;
+  font-weight: 400;
+}
+
+/* Hide scrollbars on horizontal magazine deck while keeping native scroll accessibility */
+.magazine-deck {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.magazine-deck::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom thin editorial scrollbar inside spread content on desktop if overflow occurs */
+.spread-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #D5C9B8 transparent;
+}
+
+.spread-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.spread-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.spread-scroll::-webkit-scrollbar-thumb {
+  background-color: #D5C9B8;
+  border-radius: 0px;
+}
+
+/* Editorial motion with prefers-reduced-motion compliance */
+@keyframes spreadEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editorial-enter {
+  animation: spreadEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-editorial-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

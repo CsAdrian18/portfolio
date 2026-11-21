@@ -1,0 +1,372 @@
+{
+  "meta": {
+    "issueNumber": "Issue 001",
+    "volume": "Vol. I — The Identity & AI Dispatch",
+    "editionDate": "[PLACEHOLDER: Season / Year]",
+    "location": "Tallahassee, Florida (30.4383° N, 84.2807° W)",
+    "priceTag": "Complimentary Print & Digital Edition",
+    "siteTitle": "Adrian Williams — Issue 001 | Identity, AI, and a little taste.",
+    "siteDescription": "Editorial portfolio of Adrian Williams: Technical Support Analyst in Identity & Access at the City of Tallahassee, FSU Cyber Criminology graduate, ISC2 Certified in Cybersecurity (CC), Third Culture Kid, and AI builder."
+  },
+  "cover": {
+    "spreadNumber": "No. 00 — Cover",
+    "name": "Adrian Williams",
+    "age": 22,
+    "city": "Tallahassee, FL",
+    "role": "Technical Support Analyst · Identity & Access",
+    "organization": "City of Tallahassee",
+    "tagline": "Identity, AI, and a little taste.",
+    "subheadline": "An editorial monograph on enterprise identity governance by day, local and cloud AI tools after hours, and a life shaped across five countries.",
+    "portrait": {
+      "src": "/images/portrait-placeholder.svg",
+      "placeholderNote": "[PHOTO: Editorial portrait of Adrian Williams]",
+      "alt": "Editorial portrait placeholder for Adrian Williams",
+      "caption": "Fig. 01 — Adrian Williams in Tallahassee, Florida. Replace with portrait photograph [PHOTO]."
+    },
+    "highlights": [
+      {
+        "label": "Day Desk",
+        "value": "Identity & Access @ City of Tallahassee"
+      },
+      {
+        "label": "Education",
+        "value": "B.S. Cyber Criminology (CS Track), Florida State University"
+      },
+      {
+        "label": "Credential",
+        "value": "ISC2 Certified in Cybersecurity (CC)"
+      },
+      {
+        "label": "After Hours",
+        "value": "AI + Identity Engineering & Tech Content (@adriandior1)"
+      }
+    ],
+    "quickLinks": [
+      { "label": "Read Profile", "targetSpread": 1 },
+      { "label": "Field Work", "targetSpread": 2 },
+      { "label": "Selected Works", "targetSpread": 3 },
+      { "label": "GitHub", "href": "https://github.com/CsAdrian18" },
+      { "label": "TikTok @adriandior1", "href": "https://www.tiktok.com/@adriandior1" },
+      { "label": "Correspondence", "targetSpread": 7 }
+    ]
+  },
+  "about": {
+    "spreadNumber": "No. 01 — About",
+    "sectionKicker": "Profile & Provenance",
+    "headline": "Nine-to-Five in Enterprise Identity. Five Countries in the Rearview. Building After Dark.",
+    "leadParagraph": "At twenty-two, my work sits at the intersection of municipal infrastructure and modern artificial intelligence—securing who gets access to what during business hours, and shipping software tools when the clock strikes five.",
+    "columns": [
+      "By day, I serve as a Technical Support Analyst for the City of Tallahassee, operating inside the identity and access layer that keeps municipal operations moving safely. My focus is pragmatic, ground-truth directory and access administration: Microsoft Entra ID, Active Directory, Conditional Access policies, multi-factor authentication, vendor account lifecycles, and Microsoft 365.",
+      "My path into cybersecurity was forged through Florida State University's B.S. in Cyber Criminology on the Computer Science track—a degree that pairs systems programming and network architecture with an understanding of how human actors and policy failures actually break security in the real world.",
+      "Long before Tallahassee, I grew up as a Third Culture Kid across Panama, Germany, Nigeria, Saudi Arabia, and Spain. Moving across continents teaches you early how to read context, adapt without friction, and appreciate design, culture, and perspective. After hours, that energy channels into building AI and identity systems and sharing crisp tech dispatches on TikTok (@adriandior1)."
+    ],
+    "pullQuote": {
+      "text": "Growing up across five countries teaches you that identity isn’t an abstraction—it’s context, trust, and knowing how systems actually behave.",
+      "attribution": "— On being a Third Culture Kid in security & engineering"
+    },
+    "tckPassport": {
+      "title": "Third Culture Kid — Global Footprint",
+      "subtitle": "Five countries raised in before settling in Tallahassee, FL",
+      "countries": [
+        { "code": "PAN", "name": "Panama", "note": "Central America" },
+        { "code": "DEU", "name": "Germany", "note": "Central Europe" },
+        { "code": "NGA", "name": "Nigeria", "note": "West Africa" },
+        { "code": "SAU", "name": "Saudi Arabia", "note": "Middle East" },
+        { "code": "ESP", "name": "Spain", "note": "Southern Europe" }
+      ]
+    },
+    "almanac": [
+      { "label": "Name & Age", "value": "Adrian Williams, 22" },
+      { "label": "Base", "value": "Tallahassee, Florida" },
+      { "label": "Alma Mater", "value": "Florida State University (FSU)" },
+      { "label": "Degree", "value": "B.S. Cyber Criminology (Computer Science Track)" },
+      { "label": "Certification", "value": "ISC2 Certified in Cybersecurity (CC)" },
+      { "label": "Creator Handle", "value": "@adriandior1 on TikTok" }
+    ]
+  },
+  "work": {
+    "spreadNumber": "No. 02 — Work",
+    "sectionKicker": "Professional Record",
+    "headline": "Identity & Access Operations at the City of Tallahassee.",
+    "role": "Technical Support Analyst (Identity & Access)",
+    "employer": "City of Tallahassee",
+    "location": "Tallahassee, FL",
+    "dates": "[PLACEHOLDER: Start Date] — Present",
+    "summary": "Administering municipal directory services, access controls, and identity lifecycles across hybrid Microsoft Entra ID and on-premises Active Directory environments.",
+    "editorialNote": "Accurate Operational Scope — Grounded in daily production identity, directory, and access administration.",
+    "coreStack": [
+      "Microsoft Entra ID",
+      "Active Directory",
+      "Conditional Access",
+      "Multi-Factor Authentication (MFA)",
+      "Account Provisioning",
+      "Microsoft 365 Administration"
+    ],
+    "pillars": [
+      {
+        "index": "01",
+        "title": "Vendor Account Provisioning Ownership",
+        "tag": "LIFECYCLE OWNERSHIP",
+        "description": "Own the end-to-end provisioning workflow for external vendor and contractor accounts—verifying sponsorship, enforcing least-privilege scoping, setting expiration boundaries, and maintaining clean audit trails across municipal directories."
+      },
+      {
+        "index": "02",
+        "title": "Entra ID & Active Directory Groups and Access",
+        "tag": "DIRECTORY GOVERNANCE",
+        "description": "Manage hybrid identity objects, security groups, distribution lists, and role-based access assignments across on-premises Active Directory and Microsoft Entra ID so staff and external partners receive exact-fit permissions."
+      },
+      {
+        "index": "03",
+        "title": "Conditional Access & MFA Troubleshooting",
+        "tag": "ACCESS POLICY & AUTH",
+        "description": "Diagnose sign-in failures, evaluate Conditional Access policy hits, resolve MFA registration and token lockouts, and balance friction-free user productivity with strict municipal authentication requirements."
+      },
+      {
+        "index": "04",
+        "title": "Compromised-Account Response",
+        "tag": "ACCOUNT CONTAINMENT",
+        "description": "Execute rapid account-level containment when anomalous sign-ins or credential exposures surface: revoking active refresh tokens, forcing credential resets, auditing MFA methods, and restoring secure user state."
+      },
+      {
+        "index": "05",
+        "title": "Microsoft 365 Administration",
+        "tag": "M365 OPERATIONS",
+        "description": "Handle day-to-day Microsoft 365 tenant administration including license allocation, mailbox and delegation permissions, shared resource provisioning, and cross-service access diagnostics."
+      }
+    ]
+  },
+  "projects": {
+    "spreadNumber": "No. 03 — Projects",
+    "sectionKicker": "After-Hours Engineering",
+    "headline": "Built to make a difference.",
+    "subheadline": "Four systems engineered outside the 9-to-5—spanning Entra ID security auditing, federal education data on iOS, local edge voice AI, and international academic consulting.",
+    "items": [
+      {
+        "id": "sentinel-id",
+        "number": "Project 01",
+        "title": "Sentinel ID",
+        "redTag": "IDENTITY SECURITY · AI AUDITOR",
+        "subtitle": "AI identity security auditor for Microsoft Entra ID",
+        "description": "An AI-assisted identity posture auditor built for Microsoft Entra ID tenants. Operates with a safe read-only audit architecture, includes a full offline demo mode for instant evaluation, and enforces human approval-gated fixes before any remediation action is executed.",
+        "highlights": [
+          "Read-only Microsoft Graph ingestion by default",
+          "Built-in Demo Mode for zero-credential walkthroughs",
+          "Approval-gated fixes to keep humans in the loop"
+        ],
+        "stack": ["Python", "Microsoft Graph", "Streamlit"],
+        "githubUrl": "[LINK]",
+        "liveUrl": "[LINK]"
+      },
+      {
+        "id": "majorhub",
+        "number": "Project 02",
+        "title": "MajorHub",
+        "redTag": "iOS APPLICATION · CIVIC DATA",
+        "subtitle": "Compare college majors & universities with federal data",
+        "description": "A native iOS decision engine that helps students and families compare college majors, tuition profiles, and earnings outcomes side-by-side using authoritative U.S. Department of Education datasets.",
+        "highlights": [
+          "Powered by official U.S. Dept. of Education data",
+          "Side-by-side major and institution ROI comparisons",
+          "Real-time cloud sync & filtering via Supabase"
+        ],
+        "stack": ["React Native", "Expo", "Supabase"],
+        "githubUrl": "[LINK]",
+        "liveUrl": "[LINK]"
+      },
+      {
+        "id": "tolu",
+        "number": "Project 03",
+        "title": "Tolu",
+        "redTag": "EDGE AI · HARDWARE",
+        "subtitle": "Local, offline AI voice assistant on a Raspberry Pi",
+        "description": "A privacy-first, 100% offline voice assistant running entirely on Raspberry Pi hardware. Chains local speech-to-text, small-footprint LLM inference, and neural text-to-speech with zero cloud dependency.",
+        "highlights": [
+          "Zero external API calls or cloud telemetry",
+          "Speech recognition via Whisper + synthesis via Piper",
+          "Local LLM reasoning powered by Ollama on Pi"
+        ],
+        "stack": ["Python", "Ollama", "Whisper", "Piper"],
+        "githubUrl": "[LINK]",
+        "liveUrl": "[LINK]"
+      },
+      {
+        "id": "willtech",
+        "number": "Project 04",
+        "title": "Willtech",
+        "redTag": "WEB ARCHITECTURE · CONSULTANCY",
+        "subtitle": "Website rebuild for a study-in-Germany consultancy",
+        "description": "A complete editorial and performance-focused web rebuild for an international education consultancy guiding prospective students through admissions, visas, and relocation to study in Germany.",
+        "highlights": [
+          "Modern Next.js architecture & clear conversion flows",
+          "Structured program guides for German universities",
+          "Mobile-first performance for international applicants"
+        ],
+        "stack": ["Next.js", "TypeScript", "Tailwind CSS"],
+        "githubUrl": "[LINK]",
+        "liveUrl": "[LINK]"
+      }
+    ]
+  },
+  "content": {
+    "spreadNumber": "No. 04 — Content",
+    "sectionKicker": "Broadcast & Commentary",
+    "headline": "Short-Form Tech Dispatches on TikTok.",
+    "handle": "@adriandior1",
+    "platform": "TikTok",
+    "profileUrl": "https://www.tiktok.com/@adriandior1",
+    "embedPlaceholder": "[LINK: Featured TikTok Embed URL or Video ID]",
+    "blurb": "Outside of terminal windows and directory consoles, I create tech content on TikTok (@adriandior1)—translating cybersecurity, AI engineering, career progression in tech, and after-hours builds into sharp, accessible visual stories.",
+    "editorialQuote": "Good engineering deserves clear storytelling—no gatekeeping, no buzzword soup, just real builds and honest career notes.",
+    "topics": [
+      {
+        "tag": "COLUMN I",
+        "title": "Cybersecurity & Identity Realities",
+        "description": "What working in enterprise identity and security actually looks like beyond textbook theory."
+      },
+      {
+        "tag": "COLUMN II",
+        "title": "After-Hours AI & Hardware Builds",
+        "description": "Behind-the-scenes look at building Sentinel ID, MajorHub, and wiring up local AI on a Raspberry Pi."
+      },
+      {
+        "tag": "COLUMN III",
+        "title": "Early-Career Tech & Taste",
+        "description": "Navigating a 9-to-5 in tech at 22, learning curves, certs, and building a body of work with personality."
+      }
+    ],
+    "featuredDispatches": [
+      {
+        "issue": "Dispatch 01",
+        "title": "Inside a 9-to-5 in Identity & Building AI After Hours",
+        "duration": "[PLACEHOLDER: 0:58]",
+        "link": "[LINK]"
+      },
+      {
+        "issue": "Dispatch 02",
+        "title": "Running an Offline Voice Assistant (Tolu) on a Raspberry Pi",
+        "duration": "[PLACEHOLDER: 1:12]",
+        "link": "[LINK]"
+      },
+      {
+        "issue": "Dispatch 03",
+        "title": "How I Passed ISC2 CC & Entered Enterprise Security",
+        "duration": "[PLACEHOLDER: 0:47]",
+        "link": "[LINK]"
+      }
+    ]
+  },
+  "certificates": {
+    "spreadNumber": "No. 05 — Certificates",
+    "sectionKicker": "Credentials & Academic Foundation",
+    "headline": "Verified Credentials & Honors.",
+    "subheadline": "Browse horizontally through official certifications and academic milestones. Replace [CERT IMAGES] in src/content/portfolio.json as new credentials are issued.",
+    "items": [
+      {
+        "id": "isc2-cc",
+        "status": "ACTIVE CREDENTIAL",
+        "title": "Certified in Cybersecurity (CC)",
+        "issuer": "ISC2 (International Information System Security Certification Consortium)",
+        "date": "[PLACEHOLDER: Issue Date]",
+        "credentialId": "[PLACEHOLDER: Credential ID]",
+        "verifyUrl": "[LINK]",
+        "imagePlaceholder": "[CERT IMAGES: ISC2 CC Certificate Scan / Badge]",
+        "summary": "Validates foundational security principles across access controls, network security, incident response, business continuity, and security operations."
+      },
+      {
+        "id": "fsu-bs",
+        "status": "CONFERRAL · UNIVERSITY DEGREE",
+        "title": "B.S. in Cyber Criminology (Computer Science Track)",
+        "issuer": "Florida State University — College of Criminology & Dept. of Computer Science",
+        "date": "[PLACEHOLDER: Graduation Date]",
+        "credentialId": "Tallahassee, FL",
+        "verifyUrl": "[LINK]",
+        "imagePlaceholder": "[CERT IMAGES: FSU Diploma / Seal]",
+        "summary": "Interdisciplinary degree combining rigorous computer science coursework, software engineering, and network defense with cybercrime investigation and policy."
+      },
+      {
+        "id": "future-cert",
+        "status": "[PLACEHOLDER: UPCOMING CREDENTIAL]",
+        "title": "[PLACEHOLDER: Next Certification Slot]",
+        "issuer": "[PLACEHOLDER: Issuing Authority]",
+        "date": "[PLACEHOLDER: Target Date]",
+        "credentialId": "[PLACEHOLDER]",
+        "verifyUrl": "[LINK]",
+        "imagePlaceholder": "[CERT IMAGES: Future Certificate Placeholder]",
+        "summary": "Reserved card in the horizontal certificate carousel. Edit src/content/portfolio.json to confirm and publish your next certification."
+      }
+    ]
+  },
+  "gallery": {
+    "spreadNumber": "No. 06 — Gallery",
+    "sectionKicker": "Visual Archive",
+    "headline": "Field Notes, Hardware Desks & Places Lived.",
+    "subheadline": "A photographic contact sheet from five countries, Tallahassee workspaces, and late-night build sessions. Replace [PHOTOS] in public/images and portfolio.json.",
+    "items": [
+      {
+        "id": "fig-01",
+        "figure": "Fig. 01",
+        "title": "Workstation & Raspberry Pi Lab",
+        "location": "Tallahassee, FL",
+        "year": "[PLACEHOLDER: Year]",
+        "aspect": "wide",
+        "placeholderLabel": "[PHOTOS: Desk / Raspberry Pi Tolu Setup]",
+        "alt": "Placeholder for photograph of Raspberry Pi voice assistant setup and desk",
+        "caption": "Wiring up Tolu on a Raspberry Pi—testing local Whisper and Piper voice pipelines offline."
+      },
+      {
+        "id": "fig-02",
+        "figure": "Fig. 02",
+        "title": "Florida State University Years",
+        "location": "Tallahassee, FL",
+        "year": "[PLACEHOLDER: Year]",
+        "aspect": "portrait",
+        "placeholderLabel": "[PHOTOS: FSU Campus / Graduation Portrait]",
+        "alt": "Placeholder for Florida State University photograph",
+        "caption": "Studying Cyber Criminology (Computer Science track) at Florida State University."
+      },
+      {
+        "id": "fig-03",
+        "figure": "Fig. 03",
+        "title": "Third Culture Archive — Europe & Beyond",
+        "location": "Panama · Germany · Nigeria · Saudi Arabia · Spain",
+        "year": "[PLACEHOLDER: Archival]",
+        "aspect": "square",
+        "placeholderLabel": "[PHOTOS: Travel / Childhood TCK Snapshot]",
+        "alt": "Placeholder for Third Culture Kid travel or archival photograph",
+        "caption": "Snapshots from growing up across five countries before calling Florida home."
+      },
+      {
+        "id": "fig-04",
+        "figure": "Fig. 04",
+        "title": "After-Hours Build & Content Studio",
+        "location": "Tallahassee, FL",
+        "year": "[PLACEHOLDER: Year]",
+        "aspect": "landscape",
+        "placeholderLabel": "[PHOTOS: Recording Setup for @adriandior1]",
+        "alt": "Placeholder for content creation and coding environment photograph",
+        "caption": "Recording short-form tech breakdowns (@adriandior1) and iterating on Sentinel ID & MajorHub."
+      }
+    ]
+  },
+  "contact": {
+    "spreadNumber": "No. 07 — Colophon & Contact",
+    "sectionKicker": "Letters to the Editor",
+    "headline": "Let’s Talk Identity, AI, or Your Next Build.",
+    "subheadline": "Available for conversations around identity & access engineering, AI tooling, speaking/content collaborations, and software projects.",
+    "email": "csadrian30@gmail.com",
+    "linkedinUrl": "[LINK]",
+    "linkedinLabel": "LinkedIn Profile [LINK]",
+    "githubUrl": "https://github.com/CsAdrian18",
+    "githubLabel": "github.com/CsAdrian18",
+    "tiktokUrl": "https://www.tiktok.com/@adriandior1",
+    "tiktokLabel": "@adriandior1",
+    "resumeUrl": "[RESUME PDF]",
+    "resumeNote": "Drop your PDF into public/resume.pdf and update resumeUrl in src/content/portfolio.json",
+    "colophon": {
+      "publication": "The Adrian Williams Monograph — Issue 001",
+      "typesetting": "Set in Instrument Serif, Inter & DM Mono",
+      "palette": "Warm Newsprint (#F6F1E7), Deep Espresso (#1E1815), Editorial Rust (#A4502F), Sand (#E8DFD2) & Olive (#5C6B4E)",
+      "architecture": "Next.js App Router · TypeScript · Tailwind CSS · Static Export"
+    }
+  }
+}
