@@ -12,33 +12,27 @@ import {
   InlinePiDoodle,
   InlineServerDoodle,
   InlineHoodieDoodle,
-  StylizedAdrianPortrait,
 } from "./HandDrawnIcons";
-import {
-  FileDown,
-  ArrowUpRight,
-  ShieldCheck,
-  GraduationCap,
-  Award,
-  Sparkles,
-  Menu,
-  X,
-} from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 export default function AfterHoursPortfolio() {
   const [spotlightProjectId, setSpotlightProjectId] = useState<string | null>(
     null
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [headshotFallback, setHeadshotFallback] = useState<boolean>(false);
+  const [globeZoomTrigger, setGlobeZoomTrigger] = useState<number>(0);
 
   const handleSelectObject = useCallback(
-    (targetSection: string, projectId?: string) => {
+    (targetSection: string, projectId?: string, fromGlobe?: boolean) => {
       setMobileMenuOpen(false);
       if (projectId) {
         setSpotlightProjectId(projectId);
       } else {
         setSpotlightProjectId(null);
+      }
+
+      if (fromGlobe) {
+        setGlobeZoomTrigger((c) => c + 1);
       }
 
       const targetEl =
@@ -65,20 +59,27 @@ export default function AfterHoursPortfolio() {
 
   return (
     <div className="min-h-screen flex flex-col bg-night text-cream">
-      {/* Accessibility Skip Link */}
+      {/* Preload priority LCP Render A AVIF */}
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        imageSrcSet="/scene/desk-on-1200.avif 1200w, /scene/desk-on-1800.avif 1800w, /scene/desk-on-2400.avif 2400w"
+        imageSizes="(max-width: 1200px) 100vw, 1152px"
+      />
+
+      {/* Skip Link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber focus:text-night focus:font-mono focus:text-xs"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber focus:text-night focus:text-xs focus:font-semibold"
       >
         Skip to main content
       </a>
 
       {/* =====================================================================
-          ALWAYS-AVAILABLE PLAIN-TEXT NAVIGATION BAR
-          - Desktop/Tablet (md+): crisp inline editorial links, zero overflow
-          - Mobile (< md): clean brand + compact menu toggle (never clips text)
+          QUIET PLAIN-TEXT NAVIGATION BAR
       ===================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-nightBorder/80 bg-night/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-nightBorder/75 bg-night/90 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <a
             href="#desk"
@@ -88,17 +89,16 @@ export default function AfterHoursPortfolio() {
             {PORTFOLIO.meta.name}
           </a>
 
-          {/* Tablet & Desktop inline links */}
           <nav
             aria-label="Primary portfolio sections"
-            className="hidden md:flex items-center gap-1 lg:gap-3"
+            className="hidden md:flex items-center gap-1.5 lg:gap-4"
           >
             {PORTFOLIO.nav.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setSpotlightProjectId(null)}
-                className="px-2 py-1 rounded font-serif text-base lg:text-lg text-creamMuted hover:text-amber transition-colors whitespace-nowrap"
+                className="px-2 py-1 rounded font-serif text-base lg:text-lg text-creamMuted hover:text-cream transition-colors whitespace-nowrap"
               >
                 {item.label}
               </a>
@@ -109,35 +109,33 @@ export default function AfterHoursPortfolio() {
             <a
               href="#work"
               onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full bg-nightSurface hover:bg-nightCard border border-amber/50 text-amber font-mono text-[11px] sm:text-xs transition-colors"
+              className="inline-flex items-center px-3 py-1 rounded-full bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-cream transition-colors"
             >
-              <span>recruiter</span>
-              <span className="hidden lg:inline">view</span>
-              <span>↓</span>
+              Experience
             </a>
 
-            {/* Mobile compact menu toggle button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((o) => !o)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={
-                mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+                mobileMenuOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
               }
-              className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-nightSurface border border-nightBorder text-cream font-mono text-xs"
+              className="md:hidden inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-nightSurface border border-nightBorder text-cream text-xs"
             >
               {mobileMenuOpen ? (
-                <X className="w-4 h-4 text-amber" />
+                <X className="w-4 h-4 text-cream" />
               ) : (
-                <Menu className="w-4 h-4 text-amber" />
+                <Menu className="w-4 h-4 text-cream" />
               )}
-              <span>menu</span>
+              <span>Menu</span>
             </button>
           </div>
         </div>
 
-        {/* Mobile expandable section drawer */}
         {mobileMenuOpen && (
           <nav
             id="mobile-nav-drawer"
@@ -152,7 +150,7 @@ export default function AfterHoursPortfolio() {
                   setSpotlightProjectId(null);
                   setMobileMenuOpen(false);
                 }}
-                className="px-3 py-2 rounded-lg bg-nightSurface border border-nightBorder/70 font-serif text-lg text-cream hover:border-amber transition-colors"
+                className="px-3 py-2.5 rounded-lg bg-nightSurface border border-nightBorder/70 font-serif text-lg text-cream hover:border-amber/60 transition-colors"
               >
                 {item.label}
               </a>
@@ -163,37 +161,28 @@ export default function AfterHoursPortfolio() {
 
       <main id="main-content" className="flex-1">
         {/* ===================================================================
-            HERO — ADRIAN'S DESK, AFTER HOURS (Cinematic 11pm Interactive Scene)
+            HERO — PAINTED GOUACHE DESK SCENE + CODE INTERACTION LAYER
         =================================================================== */}
         <DeskScene onSelectObject={handleSelectObject} />
 
         {/* ===================================================================
-            SECTION 1 — CONVERSATIONAL INTRO (Vivian-style + Compact Polaroid)
+            SECTION 1 — CONVERSATIONAL INTRO + REAL PHOTO IN POLAROID
         =================================================================== */}
         <section
           id="intro"
-          aria-labelledby="heading-intro"
-          className="scroll-mt-16 py-12 sm:py-16 border-t border-nightBorder/60"
+          aria-label="Introduction"
+          className="scroll-mt-16 py-14 sm:py-18 border-t border-nightBorder/60"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-              {/* Left 8 Columns: Conversational Paragraph with Inline Hand-Drawn SVGs */}
-              <div className="lg:col-span-8 space-y-5">
-                <p
-                  id="heading-intro"
-                  className="font-mono text-xs uppercase tracking-widest text-amber"
-                >
-                  {PORTFOLIO.intro.kicker}
-                </p>
-
-                <p className="font-serif text-2xl sm:text-3xl lg:text-[2.1rem] text-cream leading-[1.46] tracking-tight">
-                  hi, i&apos;m <span className="text-amber italic">Adrian</span> — a
-                  third-culture kid{" "}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-8">
+                <p className="font-serif text-2xl sm:text-3xl lg:text-[2.05rem] text-cream leading-[1.48] tracking-tight">
+                  hi, i&apos;m Adrian — a third-culture kid{" "}
                   <button
                     type="button"
-                    onClick={() => handleSelectObject("journey")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber text-sm font-mono text-amberBright transition-transform hover:-translate-y-0.5"
-                    aria-label="View third-culture kid 3D globe"
+                    onClick={() => handleSelectObject("journey", undefined, true)}
+                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                    aria-label="View 3D globe of places lived"
                   >
                     <InlineGlobeDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>5 countries</span>
@@ -204,7 +193,7 @@ export default function AfterHoursPortfolio() {
                   <button
                     type="button"
                     onClick={() => handleSelectObject("work")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber text-sm font-mono text-cream transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
                   >
                     <InlineKeycardDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>identities &amp; access</span>
@@ -213,7 +202,7 @@ export default function AfterHoursPortfolio() {
                   <button
                     type="button"
                     onClick={() => handleSelectObject("projects", "majorhub")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber text-sm font-mono text-cream transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
                   >
                     <InlinePhoneDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>an iOS app</span>
@@ -222,7 +211,7 @@ export default function AfterHoursPortfolio() {
                   <button
                     type="button"
                     onClick={() => handleSelectObject("projects", "tolu")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber text-sm font-mono text-cream transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
                   >
                     <InlinePiDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>a local AI assistant</span>
@@ -231,7 +220,7 @@ export default function AfterHoursPortfolio() {
                   <button
                     type="button"
                     onClick={() => handleSelectObject("projects", "homelab")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber text-sm font-mono text-cream transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
                   >
                     <InlineServerDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>a homelab</span>
@@ -242,50 +231,39 @@ export default function AfterHoursPortfolio() {
                     onClick={() =>
                       handleSelectObject("projects", "built-after-5")
                     }
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber text-sm font-mono text-cream transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
                   >
                     <InlineHoodieDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>a clothing brand</span>
                   </button>
                   .
                 </p>
-
-                <p className="font-mono text-xs text-creamMuted">
-                  tip: every little illustrated chip above is clickable too.
-                </p>
               </div>
 
-              {/* Right 4 Columns: Compact Polaroid Portrait Frame (not oversized, subtle grain)
-                  Automatically displays /assets/headshot.jpg once dropped in; falls back to our
-                  custom stylized portrait (glasses, dark hair, light mustache, suit & burgundy tie) */}
+              {/* Real Headshot Photo in a Compact Polaroid Frame (not oversized, subtle grain) */}
               <div className="lg:col-span-4 flex justify-center lg:justify-end">
-                <figure className="relative w-52 sm:w-56 rounded-md bg-paperStock text-ink p-3 pb-4 shadow-polaroid -rotate-1">
-                  {/* Small strip of masking tape */}
+                <figure className="relative w-44 sm:w-48 rounded-md bg-paperStock text-ink p-2.5 pb-3.5 shadow-polaroid -rotate-1">
                   <div
                     aria-hidden="true"
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-16 h-4 bg-[#EFE2BE]/90 border border-[#D4C39A] rotate-[1.5deg]"
+                    className="absolute -top-2 left-1/2 -translate-x-1/2 w-14 h-3.5 bg-[#EBDEC0]/90 border border-[#D3C49F] rotate-[1.5deg]"
                   />
 
-                  <div className="relative w-full aspect-[8/9] rounded-sm overflow-hidden bg-[#151F33] border border-ink/15">
-                    {!headshotFallback ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={PORTFOLIO.meta.headshotPath}
-                        alt="Portrait of Adrian Williams"
-                        onError={() => setHeadshotFallback(true)}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <StylizedAdrianPortrait className="w-full h-full" />
-                    )}
-                    {/* Subtle analog film grain over portrait */}
+                  <div className="relative w-full aspect-square rounded-xs overflow-hidden bg-[#121928] border border-ink/15">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={PORTFOLIO.meta.headshotPath}
+                      alt="Photo of Adrian Williams"
+                      width={180}
+                      height={180}
+                      className="w-full h-full object-cover object-[35%_center] scale-[1.14] contrast-[1.03]"
+                    />
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-[0.08] mix-blend-overlay bg-[radial-gradient(#000_1px,transparent_0)] [background-size:3px_3px]"
+                      className="pointer-events-none absolute inset-0 opacity-[0.09] mix-blend-overlay bg-[radial-gradient(#000_1px,transparent_0)] [background-size:3px_3px]"
                     />
                   </div>
 
-                  <figcaption className="mt-2.5 font-serif italic text-base text-ink text-center leading-tight">
+                  <figcaption className="mt-2 font-serif text-sm text-ink text-center leading-tight">
                     {PORTFOLIO.intro.photoCaption}
                   </figcaption>
                 </figure>
@@ -295,7 +273,7 @@ export default function AfterHoursPortfolio() {
         </section>
 
         {/* ===================================================================
-            SECTION 2 — PROJECTS WORKBENCH (Draggable Polaroids, Stickers, Notes)
+            SECTION 2 — PROJECTS WORKBENCH
         =================================================================== */}
         <ProjectsWorkbench
           spotlightId={spotlightProjectId}
@@ -303,193 +281,148 @@ export default function AfterHoursPortfolio() {
         />
 
         {/* ===================================================================
-            SECTION 3 — WORK / SKILLS (Recruiter-Friendly, Clean & Accurate)
+            SECTION 3 — RECRUITER RESUME LAYOUT (Clean 2-Column with Dividers, No Boxes)
         =================================================================== */}
         <section
           id="work"
           aria-labelledby="heading-work"
-          className="scroll-mt-16 py-14 sm:py-20 border-t border-nightBorder/60 bg-[#0A0E19]"
+          className="scroll-mt-16 py-16 sm:py-22 border-t border-nightBorder/60"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-              <div>
-                <p className="font-mono text-xs uppercase tracking-widest text-amber">
-                  03 · {PORTFOLIO.work.sectionKicker}
-                </p>
-                <h2
-                  id="heading-work"
-                  className="font-serif text-4xl sm:text-5xl text-cream mt-1"
-                >
-                  {PORTFOLIO.work.heading}.
-                </h2>
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-nightBorder/80">
+              <h2
+                id="heading-work"
+                className="font-serif text-4xl sm:text-5xl text-cream"
+              >
+                {PORTFOLIO.work.heading}
+              </h2>
 
-              {/* Download Resume Button — only rendered once [RESUME_PDF] is filled so live site never shows brackets */}
               {hasResume && (
                 <a
                   href={PORTFOLIO.meta.resumePdfPath}
                   download
-                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-amber hover:bg-amberBright text-night font-mono text-xs sm:text-sm font-medium shadow-lampGlow transition-colors self-start md:self-auto"
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg bg-amber hover:bg-amberBright text-night text-sm font-semibold transition-colors self-start sm:self-auto"
                 >
-                  <FileDown className="w-4 h-4" />
-                  <span>Download resume</span>
+                  Download resume
                 </a>
               )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              {/* Left 7 Columns: Experience + Education + Cert */}
-              <div className="lg:col-span-7 space-y-6">
-                <article className="rounded-2xl border border-nightBorder bg-nightSurface p-6 sm:p-7">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 mb-4 border-b border-nightBorder">
-                    <div>
-                      <div className="inline-flex items-center gap-2 font-mono text-xs text-sage mb-1">
-                        <ShieldCheck className="w-4 h-4" />
-                        <span>{PORTFOLIO.work.role.employer}</span>
-                      </div>
-                      <h3 className="font-serif text-3xl text-cream">
-                        {PORTFOLIO.work.role.title}
-                      </h3>
-                    </div>
-                    <span className="px-3 py-1 rounded-full bg-night border border-nightBorder font-mono text-xs text-amber">
-                      {PORTFOLIO.work.role.period}
-                    </span>
-                  </div>
-
-                  <p className="text-sm sm:text-base text-cream/90 leading-relaxed mb-4">
-                    {PORTFOLIO.work.role.summary}
-                  </p>
-
-                  <ul className="space-y-2.5">
-                    {PORTFOLIO.work.role.highlights.map((bullet, i) => (
-                      <li
-                        key={i}
-                        className="flex items-start gap-2.5 text-sm text-creamMuted leading-relaxed"
-                      >
-                        <span className="text-amber font-mono mt-0.5">→</span>
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-
-                {/* Education & Certification Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <article className="rounded-2xl border border-nightBorder bg-nightSurface p-5 space-y-2">
-                    <div className="inline-flex items-center gap-2 font-mono text-xs text-amber">
-                      <GraduationCap className="w-4 h-4" />
-                      <span>Education</span>
-                    </div>
-                    <h3 className="font-serif text-2xl text-cream leading-snug">
-                      {PORTFOLIO.work.education.school}
-                    </h3>
-                    <p className="text-sm text-cream/90 font-medium">
-                      {PORTFOLIO.work.education.degree}
-                    </p>
-                    <p className="text-xs text-creamMuted">
-                      {PORTFOLIO.work.education.minor}
-                    </p>
-                  </article>
-
-                  <article className="rounded-2xl border border-nightBorder bg-nightSurface p-5 space-y-2 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <div className="inline-flex items-center gap-2 font-mono text-xs text-sage">
-                        <Award className="w-4 h-4" />
-                        <span>Certification</span>
-                      </div>
-                      {PORTFOLIO.work.certifications.map((cert) => (
-                        <div key={cert.name}>
-                          <h3 className="font-serif text-2xl text-cream leading-snug">
-                            {cert.name}
-                          </h3>
-                          <p className="font-mono text-xs text-creamMuted mt-1">
-                            Issued by {cert.issuer} · {cert.status}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </article>
-                </div>
-              </div>
-
-              {/* Right 5 Columns: Clean Technical Skills Index */}
-              <aside className="lg:col-span-5 rounded-2xl border border-nightBorder bg-nightSurface p-6 sm:p-7 space-y-6">
-                <div className="flex items-center justify-between border-b border-nightBorder pb-3">
-                  <h3 className="font-serif text-2xl text-cream">
-                    Tools &amp; Domains
+            {/* Clean Two-Column Editorial Resume Layout — Dividers Only, No Card Boxes */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 pt-8">
+              {/* Left Column: Role + Bullets */}
+              <div className="lg:col-span-7">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+                  <h3 className="font-serif text-3xl text-cream">
+                    {PORTFOLIO.work.role.title}
                   </h3>
-                  <span className="font-mono text-xs text-creamMuted">
-                    day job + after-5
+                  <span className="text-sm text-creamMuted">
+                    {PORTFOLIO.work.role.period}
                   </span>
                 </div>
 
-                <div className="space-y-5">
-                  {PORTFOLIO.work.skillGroups.map((group) => (
-                    <div key={group.label} className="space-y-2.5">
-                      <h4 className="font-mono text-xs uppercase tracking-wider text-amber">
-                        {group.label}
-                      </h4>
-                      <div className="flex flex-wrap gap-2">
-                        {group.items.map((skill) => (
-                          <span
-                            key={skill}
-                            className="px-3 py-1 rounded-lg bg-night border border-nightBorder text-xs sm:text-sm text-cream"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
+                <p className="text-sm font-medium text-amber mb-4">
+                  {PORTFOLIO.work.role.employer}
+                </p>
+
+                <p className="text-sm sm:text-base text-cream/90 leading-relaxed mb-6">
+                  {PORTFOLIO.work.role.summary}
+                </p>
+
+                <ul className="divide-y divide-nightBorder/60 border-t border-nightBorder/60">
+                  {PORTFOLIO.work.role.highlights.map((bullet, i) => (
+                    <li
+                      key={i}
+                      className="py-3.5 text-sm text-creamMuted leading-relaxed"
+                    >
+                      {bullet}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Right Column: Education, Certification, Tools (separated by clean horizontal dividers) */}
+              <div className="lg:col-span-5 lg:border-l lg:border-nightBorder/70 lg:pl-10 divide-y divide-nightBorder/70">
+                {/* Education */}
+                <div className="pb-6">
+                  <h3 className="text-xs uppercase tracking-wider text-creamMuted mb-2">
+                    Education
+                  </h3>
+                  <p className="font-serif text-2xl text-cream leading-snug">
+                    {PORTFOLIO.work.education.school}
+                  </p>
+                  <p className="text-sm text-cream/90 mt-1">
+                    {PORTFOLIO.work.education.degree}
+                  </p>
+                  <p className="text-sm text-creamMuted mt-0.5">
+                    {PORTFOLIO.work.education.minor}
+                  </p>
+                </div>
+
+                {/* Certification */}
+                <div className="py-6">
+                  <h3 className="text-xs uppercase tracking-wider text-creamMuted mb-2">
+                    Certification
+                  </h3>
+                  {PORTFOLIO.work.certifications.map((cert) => (
+                    <div key={cert.name}>
+                      <p className="font-serif text-2xl text-cream leading-snug">
+                        {cert.name}
+                      </p>
+                      <p className="text-xs text-creamMuted mt-1">
+                        {cert.issuer} ({cert.status})
+                      </p>
                     </div>
                   ))}
                 </div>
-              </aside>
+
+                {/* Tools & Domains */}
+                <div className="pt-6 space-y-4">
+                  <h3 className="text-xs uppercase tracking-wider text-creamMuted">
+                    Tools &amp; Domains
+                  </h3>
+                  {PORTFOLIO.work.skillGroups.map((group) => (
+                    <div key={group.label}>
+                      <p className="text-xs font-semibold text-cream mb-1">
+                        {group.label}
+                      </p>
+                      <p className="text-sm text-creamMuted leading-relaxed">
+                        {group.items.join(", ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
         {/* ===================================================================
-            SECTION 4 — 3D GLOBE ("PERSON OF THE WORLD") & SPIRAL FIELD NOTEBOOK
+            SECTION 4 — 3D GLOBE ("PERSON OF THE WORLD") & FIELD NOTES
         =================================================================== */}
-        <JourneyGlobe />
+        <JourneyGlobe globeZoomTrigger={globeZoomTrigger} />
 
         {/* ===================================================================
-            SECTION 5 — WARM CONTACT (Zero visible brackets; auto-shows TODO links once filled)
+            SECTION 5 — QUIET WARM CONTACT
         =================================================================== */}
         <section
           id="contact"
           aria-labelledby="heading-contact"
           className="scroll-mt-16 py-16 sm:py-24 border-t border-nightBorder/60"
         >
-          <div className="max-w-5xl mx-auto px-4 sm:px-6">
-            <div className="relative rounded-2xl border border-nightBorder bg-nightSurface p-7 sm:p-12 overflow-hidden shadow-2xl">
-              {/* Decorative tilted yellow sticky note on desktop */}
-              <div
-                aria-hidden="true"
-                className="hidden md:block absolute top-7 right-8 w-36 p-3.5 rounded-sm bg-stickyStock text-ink shadow-md rotate-[4deg]"
-              >
-                <p className="font-serif italic text-lg leading-tight">
-                  desk lamp&apos;s still on —
-                </p>
-                <p className="font-mono text-[10px] text-inkMuted mt-1">
-                  always down to talk identity, local AI, or new builds.
-                </p>
-              </div>
-
-              <p className="font-mono text-xs uppercase tracking-widest text-amber mb-3">
-                05 · sticky note on the mug
-              </p>
-
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="max-w-3xl">
               <h2
                 id="heading-contact"
-                className="font-serif text-4xl sm:text-5xl lg:text-6xl text-cream leading-[1.08] max-w-2xl"
+                className="font-serif text-4xl sm:text-5xl text-cream leading-tight"
               >
-                want to build something together?
+                Want to build something together?
               </h2>
 
-              <p className="font-serif text-2xl sm:text-3xl text-creamMuted leading-relaxed mt-5 max-w-3xl">
+              <p className="font-serif text-2xl sm:text-3xl text-creamMuted leading-relaxed mt-4">
                 {hasEmail ? (
                   <>
-                    email me at{" "}
+                    Email me at{" "}
                     <a
                       href={`mailto:${PORTFOLIO.contacts.email}`}
                       className="text-amber hover:text-amberBright underline decoration-amber/50 underline-offset-4"
@@ -499,7 +432,7 @@ export default function AfterHoursPortfolio() {
                     or say hi on{" "}
                   </>
                 ) : (
-                  <>say hi on </>
+                  <>Say hi on </>
                 )}
                 <a
                   href={PORTFOLIO.contacts.tiktokUrl}
@@ -512,7 +445,7 @@ export default function AfterHoursPortfolio() {
                 {hasPersonalIg ? (
                   <>
                     {" "}
-                    &amp;{" "}
+                    and{" "}
                     <a
                       href={`https://instagram.com/${PORTFOLIO.contacts.personalIg.replace(
                         /^@/,
@@ -528,7 +461,7 @@ export default function AfterHoursPortfolio() {
                 ) : (
                   <>
                     {" "}
-                    or follow what i&apos;m building on{" "}
+                    or explore my code on{" "}
                     <a
                       href={PORTFOLIO.contacts.githubUrl}
                       target="_blank"
@@ -542,15 +475,13 @@ export default function AfterHoursPortfolio() {
                 .
               </p>
 
-              {/* Active Social Links Bar (hides any link whose value is still a [PLACEHOLDER]) */}
-              <div className="mt-8 pt-7 border-t border-nightBorder flex flex-wrap items-center gap-3">
+              <div className="mt-8 pt-6 border-t border-nightBorder/70 flex flex-wrap items-center gap-3">
                 {hasEmail && (
                   <a
                     href={`mailto:${PORTFOLIO.contacts.email}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber text-night hover:bg-amberBright font-mono text-xs sm:text-sm font-medium transition-colors"
+                    className="px-4 py-2 rounded-lg bg-amber text-night hover:bg-amberBright text-sm font-semibold transition-colors"
                   >
-                    <span>{PORTFOLIO.contacts.email}</span>
-                    <ArrowUpRight className="w-4 h-4" />
+                    Email Adrian
                   </a>
                 )}
 
@@ -558,20 +489,18 @@ export default function AfterHoursPortfolio() {
                   href={PORTFOLIO.contacts.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber text-night hover:bg-amberBright font-mono text-xs sm:text-sm font-medium transition-colors"
+                  className="px-4 py-2 rounded-lg bg-amber text-night hover:bg-amberBright text-sm font-semibold transition-colors"
                 >
-                  <span>GitHub ({PORTFOLIO.contacts.githubHandle})</span>
-                  <ArrowUpRight className="w-4 h-4" />
+                  GitHub ({PORTFOLIO.contacts.githubHandle})
                 </a>
 
                 <a
                   href={PORTFOLIO.contacts.tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-night hover:bg-nightCard border border-nightBorder hover:border-amber/60 text-cream font-mono text-xs sm:text-sm transition-colors"
+                  className="px-4 py-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-cream text-sm transition-colors"
                 >
-                  <span>TikTok ({PORTFOLIO.contacts.tiktokHandle})</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-amber" />
+                  TikTok ({PORTFOLIO.contacts.tiktokHandle})
                 </a>
 
                 {hasLinkedin && (
@@ -579,10 +508,9 @@ export default function AfterHoursPortfolio() {
                     href={PORTFOLIO.contacts.linkedinUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-night hover:bg-nightCard border border-nightBorder hover:border-amber/60 text-cream font-mono text-xs sm:text-sm transition-colors"
+                    className="px-4 py-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-cream text-sm transition-colors"
                   >
-                    <span>LinkedIn</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-amber" />
+                    LinkedIn
                   </a>
                 )}
 
@@ -594,32 +522,28 @@ export default function AfterHoursPortfolio() {
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-night hover:bg-nightCard border border-nightBorder hover:border-amber/60 text-cream font-mono text-xs sm:text-sm transition-colors"
+                    className="px-4 py-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-cream text-sm transition-colors"
                   >
-                    <span>Instagram ({PORTFOLIO.contacts.personalIg})</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-amber" />
+                    Instagram ({PORTFOLIO.contacts.personalIg})
                   </a>
                 )}
-
-                <a
-                  href={PORTFOLIO.contacts.brandIgUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-night hover:bg-nightCard border border-nightBorder hover:border-amber/60 text-cream font-mono text-xs sm:text-sm transition-colors"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber" />
-                  <span>Built After 5 ({PORTFOLIO.contacts.brandIg})</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-amber" />
-                </a>
 
                 <a
                   href={PORTFOLIO.contacts.brandSiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-night hover:bg-nightCard border border-nightBorder hover:border-amber/60 text-cream font-mono text-xs sm:text-sm transition-colors"
+                  className="px-4 py-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-cream text-sm transition-colors"
                 >
-                  <span>{PORTFOLIO.contacts.brandSiteLabel}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-amber" />
+                  Built After 5
+                </a>
+
+                <a
+                  href={PORTFOLIO.contacts.brandIgUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-cream text-sm transition-colors"
+                >
+                  {PORTFOLIO.contacts.brandIg}
                 </a>
               </div>
             </div>
@@ -627,16 +551,11 @@ export default function AfterHoursPortfolio() {
         </section>
       </main>
 
-      {/* Quiet Footer (zero placeholder brackets rendered) */}
-      <footer className="border-t border-nightBorder/70 py-6 bg-[#070B13]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs text-creamMuted">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber" />
-            <span>Adrian Williams · built after hours</span>
-          </div>
-          <div>
-            <span>11pm edition · static export</span>
-          </div>
+      {/* Quiet Footer */}
+      <footer className="border-t border-nightBorder/60 py-6 bg-[#070B13]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-creamMuted">
+          <span>Adrian Williams</span>
+          <span>Built after hours</span>
         </div>
       </footer>
     </div>
