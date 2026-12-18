@@ -1,5 +1,5 @@
-import MagazineReader from "@/components/MagazineReader";
+import AfterHoursPortfolio from "@/components/AfterHoursPortfolio";
 
 export default function HomePage() {
-  return <MagazineReader />;
+  return <AfterHoursPortfolio />;
 }

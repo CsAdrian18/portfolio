@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter, DM_Mono } from "next/font/google";
+import { Instrument_Serif, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import portfolioData from "@/content/portfolio.json";
 
 const instrumentSerif = Instrument_Serif({
   weight: "400",
@@ -11,13 +10,13 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const dmMono = DM_Mono({
+const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500"],
   subsets: ["latin"],
   variable: "--font-mono",
@@ -25,52 +24,54 @@ const dmMono = DM_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#F6F1E7",
+  themeColor: "#0E131F",
   width: "device-width",
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://adrian-williams-portfolio.vercel.app"),
-  title: portfolioData.meta.siteTitle,
-  description: portfolioData.meta.siteDescription,
+  metadataBase: new URL("https://portfolio.pages.dev"),
+  title: "Adrian Williams — Desk, After Hours",
+  description:
+    "Personal portfolio of Adrian Williams. IT Support Analyst in local government (FL) working in identity & access by day; building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
   keywords: [
     "Adrian Williams",
     "Identity and Access Management",
     "Microsoft Entra ID",
     "Active Directory",
+    "Intune",
     "Conditional Access",
-    "City of Tallahassee",
     "Florida State University",
     "Cyber Criminology",
     "ISC2 Certified in Cybersecurity",
-    "Sentinel ID",
     "MajorHub",
-    "Tolu Raspberry Pi",
-    "Willtech",
-    "adriandior1",
+    "Tolu Pocket AI",
+    "Sentinel ID",
+    "Built After 5",
   ],
   authors: [{ name: "Adrian Williams", url: "https://github.com/CsAdrian18" }],
   creator: "Adrian Williams",
   openGraph: {
-    title: portfolioData.meta.siteTitle,
-    description: portfolioData.meta.siteDescription,
+    title: "Adrian Williams — Desk, After Hours",
+    description:
+      "Identity & access by day in FL. Building iOS apps, local AI on Raspberry Pi, homelab systems, and Built After 5 after hours.",
     type: "website",
     locale: "en_US",
-    siteName: "Adrian Williams — Issue 001",
+    siteName: "Adrian Williams",
     images: [
       {
         url: "/og-image.svg",
         width: 1200,
         height: 630,
-        alt: "Adrian Williams — Issue 001: Identity, AI, and a little taste.",
+        alt: "Adrian Williams — Desk, After Hours illustrated workspace",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: portfolioData.meta.siteTitle,
-    description: portfolioData.meta.siteDescription,
+    title: "Adrian Williams — Desk, After Hours",
+    description:
+      "Identity & access by day in FL. Building iOS apps, local AI on Raspberry Pi, homelab systems, and Built After 5 after hours.",
     images: ["/og-image.svg"],
   },
   robots: {
@@ -87,9 +88,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${inter.variable} ${dmMono.variable}`}
+      className={`${instrumentSerif.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-sans bg-paper text-espresso antialiased selection:bg-rust selection:text-paper">
+      <body className="font-sans bg-night text-cream antialiased selection:bg-amber selection:text-night">
+        <div className="grain-overlay" aria-hidden="true" />
         {children}
       </body>
     </html>

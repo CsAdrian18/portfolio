@@ -3,16 +3,21 @@ node_modules/
 /.pnp
 .pnp.js
 
-# Next.js build & static export
+# Next.js build & static export (Cloudflare Pages output)
 .next/
 out/
 build/
 
-# Environment variables
-.env*
-
-# Vercel
+# Cloudflare / Wrangler / Vercel local state
+.wrangler/
+.dev.vars*
 .vercel/
+
+# Environment variables & secrets
+.env
+.env*
+*.pem
+*.key
 
 # Debug & logs
 npm-debug.log*
@@ -22,7 +27,9 @@ yarn-error.log*
 
 # Misc OS & Editor
 .DS_Store
-*.pem
 Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
+
+# Local prompt notes (do not publish to public repo)
+Portfolio_Redesign_Prompt.md

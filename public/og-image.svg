@@ -1,15 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Adrian Williams — Issue 001: Identity, AI, and a little taste.">
-  <rect width="1200" height="630" fill="#F6F1E7"/>
-  <rect x="36" y="36" width="1128" height="558" fill="none" stroke="#1E1815" stroke-width="2"/>
-  <line x1="64" y1="108" x2="1136" y2="108" stroke="#1E1815" stroke-width="1.5"/>
-  <line x1="64" y1="114" x2="1136" y2="114" stroke="#A4502F" stroke-width="1"/>
-  <text x="64" y="86" font-family="monospace" font-size="18" letter-spacing="3" fill="#A4502F">ISSUE 001 · VOL. I · TALLAHASSEE, FL</text>
-  <text x="1136" y="86" text-anchor="end" font-family="monospace" font-size="18" letter-spacing="2" fill="#5C6B4E">IDENTITY · AI · EDITORIAL</text>
-  <text x="64" y="250" font-family="Georgia, serif" font-size="104" font-weight="400" fill="#1E1815">Adrian Williams</text>
-  <text x="64" y="335" font-family="Georgia, serif" font-style="italic" font-size="48" fill="#A4502F">“Identity, AI, and a little taste.”</text>
-  <line x1="64" y1="385" x2="1136" y2="385" stroke="#D5C9B8" stroke-width="1.5"/>
-  <text x="64" y="445" font-family="sans-serif" font-size="24" fill="#1E1815">Technical Support Analyst (Identity &amp; Access) · City of Tallahassee</text>
-  <text x="64" y="488" font-family="sans-serif" font-size="22" fill="#544841">B.S. Cyber Criminology (CS Track), FSU · ISC2 CC · Third Culture Kid · @adriandior1</text>
-  <rect x="64" y="525" width="290" height="38" fill="#A4502F"/>
-  <text x="209" y="550" text-anchor="middle" font-family="monospace" font-size="16" letter-spacing="2" fill="#F6F1E7">READ THE MONOGRAPH →</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Adrian Williams — Desk, After Hours">
+  <rect width="1200" height="630" fill="#0E131F"/>
+  <!-- Night window silhouette -->
+  <rect x="820" y="72" width="290" height="240" rx="8" fill="#182338" stroke="#2A3550" stroke-width="4"/>
+  <circle cx="1040" cy="130" r="22" fill="#FFD485" opacity="0.88"/>
+  <rect x="850" y="210" width="44" height="100" fill="#0E131F"/>
+  <rect x="905" y="185" width="56" height="125" fill="#0E131F"/>
+  <rect x="975" y="225" width="48" height="85" fill="#0E131F"/>
+  <rect x="1035" y="198" width="55" height="112" fill="#0E131F"/>
+  <rect x="918" y="205" width="8" height="10" fill="#F5B857"/>
+  <rect x="936" y="228" width="8" height="10" fill="#F5B857"/>
+  <rect x="1052" y="220" width="8" height="10" fill="#F5B857"/>
+  <!-- Warm lamp beam across card -->
+  <polygon points="180,145 780,560 70,560" fill="#F5B857" opacity="0.14"/>
+  <!-- Lamp -->
+  <path d="M96 540 L76 310 L175 145" fill="none" stroke="#C8BEA8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M155 125 L220 152 L195 180 L145 155 Z" fill="#D96B43" stroke="#F6EFE2" stroke-width="3"/>
+  <!-- Editorial Typography -->
+  <text x="110" y="280" font-family="Georgia, serif" font-size="88" fill="#F6EFE2">Adrian Williams</text>
+  <text x="110" y="346" font-family="Georgia, serif" font-style="italic" font-size="38" fill="#F5B857">desk, after hours — identity by day, building after 5.</text>
+  <text x="110" y="425" font-family="monospace" font-size="22" fill="#C8BEA8">IT &amp; Identity Security · Local AI · iOS · Homelab · Third-Culture Kid</text>
+  <line x1="70" y1="540" x2="1130" y2="540" stroke="#3E2D24" stroke-width="10" stroke-linecap="round"/>
 </svg>
