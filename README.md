@@ -1,69 +1,43 @@
-# Adrian Williams — "Desk, After Hours" Portfolio
+# Adrian Williams — "Desk, After Hours" (Desk v2)
 
-An illustrated, interactive night-desk portfolio built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, and **Framer Motion**, configured as a zero-server static export (`out/`) ready for **Cloudflare Pages**.
+An illustrated, cinematic late-night portfolio built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Cobe** (lazy-loaded 3D dot-matrix WebGL globe), configured as a static export (`out/`) for **Cloudflare Pages**.
 
 Study notes on the visual and interaction references live in [`docs/reference-notes.md`](docs/reference-notes.md).
 
 ---
 
-## Concept — "Adrian's desk, after hours"
+## What's on the 11pm Desk
 
-The homepage opens on a single hand-crafted night scene: warm architect desk lamp, dark room, rain-speckled window overlooking city lights, and 8 interactive objects on the desk:
-
-- **Laptop** → Projects workbench
-- **Raspberry Pi (with glowing pixel face)** → Tolu / Pocket AI
-- **Small home-server box** → Homelab
+- **Volumetric tungsten architect lamp** — casts a soft, feathered amber light cone with drifting dust particles and warm-to-cool room falloff; click the lamp shade to switch the room into dark night mode (leaving only screens, city lights, and the crescent moon lit).
+- **Black heavyweight BA5 hoodie** → Built After 5 (`Drop 01 · coming 2027`, `builtafter5studio.com`)
+- **ZimaBoard home server (`homelab`)** → Homelab
+- **Laptop (`$ build --after-5`)** → Projects workbench
+- **Tolu (Raspberry Pi with blinking face & `"hey tolu?"` bubble)** → Tolu / Pocket AI
 - **Phone** → MajorHub (iOS)
-- **Hoodie on the chair** → Built After 5 (`builtafter5studio.com`)
 - **Spiral notebook** → Writing / Field Notes
-- **Globe** → Person of the World (interactive route map & timeline)
-- **Sticky note & mug** → Contact
-
-Hovering or keyboard-tabbing across any object shifts the warm lamp cone toward it and reveals a floating callout + live terminal whisper. On mobile viewports, the scene becomes a readable vertical tappable illustrated stack. An always-visible plain-text navigation bar sits at the top for recruiters and keyboard users.
-
----
-
-## Single-File Content & Placeholders
-
-All text, project cards, skills, journey stops, and placeholder tokens live in:
-
-```
-src/content/portfolio.ts
-```
-
-### Placeholders Ready for Your Final Details
-
-Search `src/content/portfolio.ts` for these tokens when you are ready to swap them in:
-- `[EMAIL]` — public contact email
-- `[LINKEDIN_URL]` — LinkedIn profile URL
-- `[TIKTOK_HANDLE]` — TikTok handle
-- `[PERSONAL_IG]` — personal Instagram handle (`@builtafter5.studio` is already wired)
-- `[HEADSHOT / photo for avatar]` — drop your image/avatar render in `public/assets/`
-- `[RESUME_PDF]` — drop your resume PDF at `public/assets/resume.pdf` and set `resumePdfPath: "/assets/resume.pdf"`
-- `[DOMAIN]` — custom domain to attach on Cloudflare Pages (`*.pages.dev` works out of the box)
+- **Globe** → Interactive 3D dot-matrix globe (`5 countries lived · 30+ visited`)
+- **Sticky note & steaming mug** → Contact
+- **Mini-tripod action camera** → TikTok (`@adriandior1`)
 
 ---
 
-## Local Development & Static Build
+## Editable Content & TODOs
+
+1. **Copy, projects, skills & contact placeholders:** [`src/content/portfolio.ts`](src/content/portfolio.ts)
+   - `[EMAIL]` — public contact email
+   - `[LINKEDIN_URL]` — LinkedIn URL
+   - `[PERSONAL_IG]` — personal Instagram handle
+   - `[RESUME_PDF]` — drop PDF at `public/assets/resume.pdf` and set `resumePdfPath: "/assets/resume.pdf"`
+   - *(Any placeholder still wrapped in `[...]` is automatically hidden on the live site so brackets never appear.)*
+2. **Headshot photo:** drop `/public/assets/headshot.jpg` and the polaroid in the Hello section switches to it automatically.
+3. **Visited countries on the 3D globe:** [`src/data/places.ts`](src/data/places.ts) — fill in the `// TODO(Adrian): add visited countries` entries (`type: "visited"`).
+
+---
+
+## Local Development & Build
 
 ```bash
-# Install dependencies
 npm install
-
-# Run local dev server at http://localhost:3000
-npm run dev
-
-# Build static export into ./out
-npm run build
+npm run dev      # http://localhost:3000
+npm run build    # static export -> ./out
 ```
-
----
-
-## Deploying to Cloudflare Pages
-
-1. Connect the `CsAdrian18/portfolio` GitHub repository in **Cloudflare Dashboard → Workers & Pages → Create → Pages**.
-2. Use these build settings:
-   - **Framework preset:** Next.js (Static HTML Export)
-   - **Build command:** `npm run build`
-   - **Build output directory:** `out`
-3. Attach your custom `[DOMAIN]` under the Pages project's **Custom domains** tab once approved.
