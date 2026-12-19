@@ -13,6 +13,8 @@ interface DeskSceneProps {
   ) => void;
 }
 
+export type DeskTimeMode = "night" | "day";
+
 interface HotspotBox {
   left: string;
   top: string;
@@ -23,87 +25,87 @@ interface HotspotBox {
   tooltipAlign?: "left" | "center" | "right";
 }
 
-/** Calibrated percentage coordinates matching the 16:9 painted gouache renders */
-const OBJECT_HOTSPOTS: Record<DeskObjectId, HotspotBox> = {
+/** Calibrated percentage coordinates matching the 16:9 tech x nature gouache renders */
+export const OBJECT_HOTSPOTS: Record<DeskObjectId, HotspotBox> = {
   hoodie: {
-    left: "2.5%",
+    left: "1.5%",
     top: "53%",
-    width: "22.5%",
+    width: "23.5%",
     height: "45%",
     centerX: 13.5,
     centerY: 73,
     tooltipAlign: "left",
   },
   server: {
-    left: "26.4%",
-    top: "57.5%",
+    left: "26.6%",
+    top: "58.2%",
     width: "10.8%",
-    height: "12.2%",
-    centerX: 31.8,
-    centerY: 63.6,
-    tooltipAlign: "center",
-  },
-  laptop: {
-    left: "32.5%",
-    top: "50.2%",
-    width: "21.8%",
-    height: "28.5%",
-    centerX: 45,
-    centerY: 63.5,
+    height: "11.2%",
+    centerX: 32,
+    centerY: 63.8,
     tooltipAlign: "center",
   },
   pi: {
-    left: "54.4%",
-    top: "63.2%",
-    width: "7%",
-    height: "11.2%",
-    centerX: 57.6,
-    centerY: 68.5,
+    left: "39.8%",
+    top: "59.8%",
+    width: "7.5%",
+    height: "9.8%",
+    centerX: 43.4,
+    centerY: 64.8,
+    tooltipAlign: "center",
+  },
+  laptop: {
+    left: "52.2%",
+    top: "41.5%",
+    width: "16.8%",
+    height: "20%",
+    centerX: 60.5,
+    centerY: 51.5,
     tooltipAlign: "center",
   },
   phone: {
     left: "61.4%",
-    top: "61.2%",
-    width: "5.8%",
-    height: "15%",
-    centerX: 64.3,
-    centerY: 68.5,
+    top: "61.8%",
+    width: "5.6%",
+    height: "14.4%",
+    centerX: 64.2,
+    centerY: 69,
     tooltipAlign: "center",
   },
   notebook: {
-    left: "50.2%",
-    top: "74.8%",
-    width: "17.5%",
-    height: "11.8%",
-    centerX: 59,
-    centerY: 80.5,
+    left: "50%",
+    top: "76.4%",
+    width: "17.6%",
+    height: "10%",
+    centerX: 58.8,
+    centerY: 81,
     tooltipAlign: "center",
   },
   globe: {
-    left: "67.5%",
-    top: "52.5%",
-    width: "9.3%",
-    height: "21.8%",
-    centerX: 72.1,
-    centerY: 62.5,
+    left: "71.6%",
+    top: "53.2%",
+    width: "8%",
+    height: "18.8%",
+    centerX: 75.65,
+    centerY: 61.2,
     tooltipAlign: "center",
   },
   mug: {
-    left: "71.8%",
-    top: "72.2%",
-    width: "11.8%",
-    height: "18.8%",
-    centerX: 76.5,
-    centerY: 80,
+    left: "72.2%",
+    top: "72.4%",
+    width: "7.1%",
+    height: "12.4%",
+    centerX: 75.6,
+    centerY: 78.6,
     tooltipAlign: "right",
   },
   camera: {
-    left: "79.2%",
-    top: "59.8%",
-    width: "6.8%",
-    height: "19.5%",
-    centerX: 82.5,
-    centerY: 68.5,
+    left: "79.7%",
+    top: "59.6%",
+    width: "5.8%",
+    height: "19.2%",
+    centerX: 82.6,
+    centerY: 67.5,
     tooltipAlign: "right",
   },
 };
@@ -165,11 +167,10 @@ function WindowRainCanvas({ disabled }: { disabled: boolean }) {
     <div
       aria-hidden="true"
       style={{
-        left: "78.6%",
+        left: "78.3%",
         top: "0%",
-        width: "21.4%",
+        width: "21.7%",
         height: "58.2%",
-        // Mask out middle horizontal window mullion (42%..49% of window height) & potted plant on lower-right sill
         clipPath:
           "polygon(0% 0%, 100% 0%, 100% 41%, 0% 41%, 0% 49%, 100% 49%, 100% 73%, 48% 73%, 48% 98%, 0% 96%)",
       }}
@@ -183,6 +184,7 @@ function WindowRainCanvas({ disabled }: { disabled: boolean }) {
 export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [hoveredId, setHoveredId] = useState<DeskObjectId | null>(null);
+  const [timeMode, setTimeMode] = useState<DeskTimeMode>("night");
   const [lampOn, setLampOn] = useState<boolean>(true);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [typedCmd, setTypedCmd] = useState<string>("$ build --after-5");
@@ -190,8 +192,10 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   const fullCmd = "$ build --after-5";
+  const isNight = timeMode === "night";
+  const isLampLit = isNight && lampOn;
 
-  // Typewriter effect on the laptop terminal screen
+  // Typewriter effect on the curved monitor terminal screen
   useEffect(() => {
     if (prefersReducedMotion) {
       setTypedCmd(fullCmd);
@@ -255,6 +259,12 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   );
 
   const toggleLamp = () => {
+    if (timeMode === "day") {
+      setTimeMode("night");
+      setLampOn(true);
+      playLampClick(true);
+      return;
+    }
     setLampOn((prev) => {
       const next = !prev;
       playLampClick(next);
@@ -266,8 +276,8 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
     (o) => o.id === hoveredId
   );
   const activeHotspot = hoveredId ? OBJECT_HOTSPOTS[hoveredId] : null;
-  const aimX = activeHotspot ? activeHotspot.centerX : 44;
-  const aimY = activeHotspot ? activeHotspot.centerY : 63;
+  const aimX = activeHotspot ? activeHotspot.centerX : 46;
+  const aimY = activeHotspot ? activeHotspot.centerY : 64;
 
   const handleTriggerObject = (obj: DeskObjectItem) => {
     if (obj.externalHref) {
@@ -282,6 +292,9 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
     );
   };
 
+  const laptopObj = PORTFOLIO.deskObjects.find((o) => o.id === "laptop");
+  const mugObj = PORTFOLIO.deskObjects.find((o) => o.id === "mug");
+
   const chipBarObjects = PORTFOLIO.deskObjects.filter(
     (o) => o.showInChipBar !== false
   );
@@ -293,18 +306,18 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
       className="relative w-full pt-5 pb-10 sm:pt-7 sm:pb-14"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {/* Clean Single-Style Editorial Headline + Discreet Lamp Switch Controls */}
+        {/* Clean Single-Style Editorial Headline + Time-of-Day & Lamp Controls */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
           <div>
             <h1 className="font-serif text-3xl sm:text-5xl text-cream tracking-tight">
               {PORTFOLIO.meta.deskTitle}
             </h1>
             <p className="text-xs sm:text-sm text-creamMuted mt-1">
-              Click the lamp to toggle lights, or select any item on the desk.
+              Click the lamp to toggle lights, switch between After 5 and 9–5, or select any item on the desk.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
@@ -323,20 +336,54 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               )}
             </button>
 
+            {/* After 5 / 9–5 Lighting Mode Switch */}
+            <div
+              role="group"
+              aria-label="Time of day lighting"
+              className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => setTimeMode("night")}
+                aria-pressed={isNight}
+                className={`min-h-[32px] px-3 py-1 rounded-md font-medium transition-colors ${
+                  isNight
+                    ? "bg-amber text-night"
+                    : "text-creamMuted hover:text-cream"
+                }`}
+              >
+                After 5
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimeMode("day")}
+                aria-pressed={!isNight}
+                className={`min-h-[32px] px-3 py-1 rounded-md font-medium transition-colors ${
+                  !isNight
+                    ? "bg-amber text-night"
+                    : "text-creamMuted hover:text-cream"
+                }`}
+              >
+                9–5
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={toggleLamp}
-              aria-pressed={lampOn}
+              aria-pressed={isLampLit}
               className="inline-flex items-center gap-2 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs font-medium text-cream transition-colors"
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  lampOn
+                  isLampLit
                     ? "bg-amber shadow-[0_0_8px_#E8A951]"
+                    : timeMode === "day"
+                    ? "bg-amberBright/60"
                     : "bg-sky-400/70"
                 }`}
               />
-              <span>{lampOn ? "Lamp on" : "Lamp off"}</span>
+              <span>{isLampLit ? "Lamp on" : "Lamp off"}</span>
             </button>
           </div>
         </div>
@@ -345,25 +392,24 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
             PAINTED GOUACHE SCENE + CODE INTERACTION LAYER (Desktop & Mobile)
         ================================================================= */}
         <div className="relative rounded-2xl border border-nightBorder bg-[#0A0F1A] shadow-2xl overflow-hidden">
-
           {/* 16:9 Fixed-Aspect Stage (zero layout shift on load) */}
           <div className="relative w-full aspect-video select-none bg-[#0B101B]">
-            {/* RENDER A — LAMP ON (Priority eager LCP image, responsive AVIF / WebP / PNG) */}
+            {/* RENDER 1 — NIGHT LAMP ON (Priority eager LCP image, responsive AVIF / WebP / PNG) */}
             <picture>
               <source
                 type="image/avif"
-                srcSet="/scene/desk-on-1200.avif 1200w, /scene/desk-on-1800.avif 1800w, /scene/desk-on-2400.avif 2400w"
+                srcSet="/scene/desk-night-on-1200.avif 1200w, /scene/desk-night-on-1800.avif 1800w, /scene/desk-night-on-2400.avif 2400w"
                 sizes="(max-width: 1200px) 100vw, 1152px"
               />
               <source
                 type="image/webp"
-                srcSet="/scene/desk-on-1200.webp 1200w, /scene/desk-on-1800.webp 1800w, /scene/desk-on-2400.webp 2400w"
+                srcSet="/scene/desk-night-on-1200.webp 1200w, /scene/desk-night-on-1800.webp 1800w, /scene/desk-night-on-2400.webp 2400w"
                 sizes="(max-width: 1200px) 100vw, 1152px"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/scene/desk-on.png"
-                alt="Painted gouache illustration of Adrian's desk at 11pm illuminated by a warm tungsten desk lamp"
+                src="/scene/desk-night-on.png"
+                alt="Painted gouache illustration of Adrian's tech and nature desk studio after 5pm illuminated by a warm tungsten desk lamp"
                 width={2400}
                 height={1350}
                 fetchPriority="high"
@@ -373,28 +419,59 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               />
             </picture>
 
-            {/* RENDER B — LAMP OFF (Pixel-aligned, stacked above Render A, 400ms crossfade) */}
+            {/* RENDER 2 — NIGHT LAMP OFF (Pixel-aligned, stacked above Render 1, 400ms crossfade) */}
             <picture
-              aria-hidden={lampOn}
+              aria-hidden={!(isNight && !lampOn)}
               className={`pointer-events-none absolute inset-0 ${
                 prefersReducedMotion
                   ? ""
                   : "transition-opacity duration-[400ms] ease-in-out"
-              } ${lampOn ? "opacity-0" : "opacity-100"}`}
+              } ${isNight && !lampOn ? "opacity-100" : "opacity-0"}`}
             >
               <source
                 type="image/avif"
-                srcSet="/scene/desk-off-1200.avif 1200w, /scene/desk-off-1800.avif 1800w, /scene/desk-off-2400.avif 2400w"
+                srcSet="/scene/desk-night-off-1200.avif 1200w, /scene/desk-night-off-1800.avif 1800w, /scene/desk-night-off-2400.avif 2400w"
                 sizes="(max-width: 1200px) 100vw, 1152px"
               />
               <source
                 type="image/webp"
-                srcSet="/scene/desk-off-1200.webp 1200w, /scene/desk-off-1800.webp 1800w, /scene/desk-off-2400.webp 2400w"
+                srcSet="/scene/desk-night-off-1200.webp 1200w, /scene/desk-night-off-1800.webp 1800w, /scene/desk-night-off-2400.webp 2400w"
                 sizes="(max-width: 1200px) 100vw, 1152px"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/scene/desk-off.png"
+                src="/scene/desk-night-off.png"
+                alt=""
+                width={2400}
+                height={1350}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover block"
+              />
+            </picture>
+
+            {/* RENDER 3 — 9–5 DAYLIGHT (Pixel-aligned, dappled leaf shadows across desk & brick wall) */}
+            <picture
+              aria-hidden={isNight}
+              className={`pointer-events-none absolute inset-0 ${
+                prefersReducedMotion
+                  ? ""
+                  : "transition-opacity duration-[400ms] ease-in-out"
+              } ${!isNight ? "opacity-100" : "opacity-0"}`}
+            >
+              <source
+                type="image/avif"
+                srcSet="/scene/desk-day-1200.avif 1200w, /scene/desk-day-1800.avif 1800w, /scene/desk-day-2400.avif 2400w"
+                sizes="(max-width: 1200px) 100vw, 1152px"
+              />
+              <source
+                type="image/webp"
+                srcSet="/scene/desk-day-1200.webp 1200w, /scene/desk-day-1800.webp 1800w, /scene/desk-day-2400.webp 2400w"
+                sizes="(max-width: 1200px) 100vw, 1152px"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/scene/desk-day.png"
                 alt=""
                 width={2400}
                 height={1350}
@@ -405,7 +482,7 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
             </picture>
 
             {/* SOFT RADIAL LAMP-AIM LIGHT MASK (mix-blend soft-light following hovered object) */}
-            {lampOn && (
+            {isLampLit && (
               <div
                 aria-hidden="true"
                 style={{
@@ -421,19 +498,21 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               />
             )}
 
-            {/* LIVE OVERLAY 1: LAPTOP SCREEN TYPED TERMINAL ("$ build --after-5") */}
+            {/* LIVE OVERLAY 1: CURVED MONITOR SCREEN TYPED TERMINAL ("$ build --after-5") */}
             <div
               aria-hidden="true"
               style={{
-                left: "40.2%",
-                top: "52.2%",
-                width: "12.9%",
-                height: "16.8%",
+                left: "53.2%",
+                top: "43.2%",
+                width: "14.6%",
+                height: "17.6%",
                 transform:
-                  "perspective(720px) rotateY(-11deg) rotateX(6deg) rotateZ(2.1deg) skewX(-3.6deg)",
+                  "perspective(800px) rotateY(-8deg) rotateX(3deg) rotateZ(2.2deg) skewX(-1.6deg)",
                 transformOrigin: "center center",
               }}
-              className="pointer-events-none absolute z-10 overflow-hidden p-1 sm:p-1.5 lg:p-2.5 flex flex-col justify-between"
+              className={`pointer-events-none absolute z-10 overflow-hidden p-1 sm:p-1.5 lg:p-2.5 flex flex-col justify-between transition-opacity duration-300 ${
+                isNight ? "opacity-95" : "opacity-75"
+              }`}
             >
               <div className="hidden sm:flex items-center gap-1 opacity-45">
                 <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
@@ -451,11 +530,11 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               <div
                 aria-hidden="true"
                 style={{
-                  left: "56.15%",
-                  top: "65.7%",
-                  width: "2.15%",
-                  height: "1.1%",
-                  transform: "rotate(5deg)",
+                  left: "41.85%",
+                  top: "62.35%",
+                  width: "1.95%",
+                  height: "0.95%",
+                  transform: "rotate(4deg)",
                 }}
                 className="pointer-events-none absolute z-10 bg-[#8CC7D8] rounded-xs opacity-95"
               />
@@ -469,8 +548,8 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
                 aria-hidden="true"
                 style={{
                   left: "72.6%",
-                  top: "63.8%",
-                  width: "4.6%",
+                  top: "64.2%",
+                  width: "4.5%",
                   height: "9.2%",
                 }}
                 className="pointer-events-none absolute z-10"
@@ -494,17 +573,19 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               </svg>
             )}
 
-            {/* LIVE OVERLAY 4: WINDOW-ONLY RAIN STREAKS CANVAS */}
-            <WindowRainCanvas disabled={prefersReducedMotion} />
+            {/* LIVE OVERLAY 4: WINDOW-ONLY RAIN STREAKS CANVAS (Night Only) */}
+            <WindowRainCanvas disabled={prefersReducedMotion || !isNight} />
 
             {/* CLICKABLE LAMP HEAD HOTSPOT */}
             <button
               type="button"
               onClick={toggleLamp}
-              aria-pressed={lampOn}
-              aria-label={lampOn ? "Turn desk lamp off" : "Turn desk lamp on"}
+              aria-pressed={isLampLit}
+              aria-label={
+                isLampLit ? "Turn desk lamp off" : "Turn desk lamp on"
+              }
               style={{
-                left: "28.2%",
+                left: "28%",
                 top: "22.5%",
                 width: "9.2%",
                 height: "17.5%",
@@ -512,9 +593,49 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-full cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             >
               <span className="pointer-events-none hidden sm:block absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-night/90 border border-nightBorder text-[11px] text-cream opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                {lampOn ? "Turn lamp off" : "Turn lamp on"}
+                {isLampLit ? "Turn lamp off" : "Turn lamp on"}
               </span>
             </button>
+
+            {/* SECONDARY CLICK TARGETS: Mechanical Keyboard -> Projects & Sticky Note -> Contact */}
+            {laptopObj && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onMouseEnter={() => setHoveredId("laptop")}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === "laptop" ? null : prev))
+                }
+                onClick={() => handleTriggerObject(laptopObj)}
+                style={{
+                  left: "33.4%",
+                  top: "69.8%",
+                  width: "19.2%",
+                  height: "11.6%",
+                }}
+                className="absolute z-20 cursor-pointer bg-transparent rounded-xl"
+              />
+            )}
+            {mugObj && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onMouseEnter={() => setHoveredId("mug")}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === "mug" ? null : prev))
+                }
+                onClick={() => handleTriggerObject(mugObj)}
+                style={{
+                  left: "76.3%",
+                  top: "83.4%",
+                  width: "7.2%",
+                  height: "6.6%",
+                }}
+                className="absolute z-20 cursor-pointer bg-transparent rounded-lg"
+              />
+            )}
 
             {/* INVISIBLE OBJECT HOTSPOTS (>= 44px tap targets, soft warm glow + clean tooltip) */}
             {PORTFOLIO.deskObjects.map((obj) => {

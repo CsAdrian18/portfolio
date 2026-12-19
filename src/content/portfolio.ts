@@ -125,7 +125,7 @@ export const PORTFOLIO = {
     },
     {
       id: "laptop",
-      objectName: "Laptop",
+      objectName: "Curved monitor & keyboard",
       destinationLabel: "Projects",
       whisper: "~/projects — 7 after-hours builds on the workbench",
       targetSection: "projects",

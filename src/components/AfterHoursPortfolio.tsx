@@ -64,7 +64,7 @@ export default function AfterHoursPortfolio() {
         rel="preload"
         as="image"
         type="image/avif"
-        imageSrcSet="/scene/desk-on-1200.avif 1200w, /scene/desk-on-1800.avif 1800w, /scene/desk-on-2400.avif 2400w"
+        imageSrcSet="/scene/desk-night-on-1200.avif 1200w, /scene/desk-night-on-1800.avif 1800w, /scene/desk-night-on-2400.avif 2400w"
         imageSizes="(max-width: 1200px) 100vw, 1152px"
       />
 
