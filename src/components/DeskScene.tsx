@@ -1,19 +1,30 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  Suspense,
+} from "react";
 import { useReducedMotion } from "framer-motion";
 import { PORTFOLIO, DeskObjectId, DeskObjectItem } from "@/content/portfolio";
+import { GLOBE_COUNTER_LABEL } from "@/data/places";
 import { Volume2, VolumeX } from "lucide-react";
+import { preloadPaintedGlobe3D } from "./preloadGlobe";
+import PlacesListView from "./PlacesListView";
+
+const LazyPaintedGlobe3D = React.lazy(() => preloadPaintedGlobe3D());
 
 interface DeskSceneProps {
   onSelectObject: (
     targetSection: string,
-    spotlightProjectId?: string,
-    fromGlobe?: boolean
+    spotlightProjectId?: string
   ) => void;
 }
 
 export type DeskTimeMode = "night" | "day";
+type GlobeZoomState = "closed" | "zooming" | "open" | "closing";
 
 interface HotspotBox {
   left: string;
@@ -24,6 +35,12 @@ interface HotspotBox {
   centerY: number;
   tooltipAlign?: "left" | "center" | "right";
 }
+
+/** Exact center and diameter of the painted desk globe sphere in the 16:9 composition */
+const PAINTED_GLOBE_ORIGIN_X = 75.65;
+const PAINTED_GLOBE_ORIGIN_Y = 61.2;
+const PAINTED_GLOBE_ZOOM_SCALE = 4.25;
+const PAINTED_GLOBE_SCALED_WIDTH_PCT = 7.85 * PAINTED_GLOBE_ZOOM_SCALE; // 33.36%
 
 /** Calibrated percentage coordinates matching the 16:9 tech x nature gouache renders */
 export const OBJECT_HOTSPOTS: Record<DeskObjectId, HotspotBox> = {
@@ -86,8 +103,8 @@ export const OBJECT_HOTSPOTS: Record<DeskObjectId, HotspotBox> = {
     top: "53.2%",
     width: "8%",
     height: "18.8%",
-    centerX: 75.65,
-    centerY: 61.2,
+    centerX: PAINTED_GLOBE_ORIGIN_X,
+    centerY: PAINTED_GLOBE_ORIGIN_Y,
     tooltipAlign: "center",
   },
   mug: {
@@ -189,11 +206,39 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [typedCmd, setTypedCmd] = useState<string>("$ build --after-5");
   const [toluBlink, setToluBlink] = useState<boolean>(false);
+
+  // Phase 4 — 3D Globe Zoom State
+  const [globeZoomState, setGlobeZoomState] =
+    useState<GlobeZoomState>("closed");
+  const [globeCrossfadeIn, setGlobeCrossfadeIn] = useState<boolean>(false);
+  const [activeStopIdx, setActiveStopIdx] = useState<number>(0);
+  const [globeViewMode, setGlobeViewMode] = useState<"globe" | "list">("globe");
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
+
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const globeHotspotRef = useRef<HTMLButtonElement | null>(null);
+  const zoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fullCmd = "$ build --after-5";
   const isNight = timeMode === "night";
   const isLampLit = isNight && lampOn;
+  const stops = PORTFOLIO.journey.stops;
+  const activeStop = stops[activeStopIdx] ?? stops[0];
+
+  useEffect(() => {
+    const checkViewport = () => {
+      setIsMobileViewport(window.innerWidth < 768);
+    };
+    checkViewport();
+    window.addEventListener("resize", checkViewport);
+    return () => window.removeEventListener("resize", checkViewport);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
+    };
+  }, []);
 
   // Typewriter effect on the curved monitor terminal screen
   useEffect(() => {
@@ -272,6 +317,64 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
     });
   };
 
+  const openGlobeZoom = useCallback(() => {
+    preloadPaintedGlobe3D();
+    setHoveredId(null);
+    setGlobeViewMode("globe");
+    if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
+
+    if (prefersReducedMotion) {
+      setGlobeCrossfadeIn(true);
+      setGlobeZoomState("open");
+      return;
+    }
+
+    setGlobeCrossfadeIn(false);
+    setGlobeZoomState("zooming");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setGlobeCrossfadeIn(true);
+      });
+    });
+
+    zoomTimerRef.current = setTimeout(() => {
+      setGlobeZoomState("open");
+    }, 600);
+  }, [prefersReducedMotion]);
+
+  const closeGlobeZoom = useCallback(() => {
+    if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
+
+    if (prefersReducedMotion) {
+      setGlobeCrossfadeIn(false);
+      setGlobeZoomState("closed");
+      requestAnimationFrame(() => globeHotspotRef.current?.focus());
+      return;
+    }
+
+    setGlobeViewMode("globe");
+    setGlobeCrossfadeIn(false);
+    setGlobeZoomState("closing");
+
+    zoomTimerRef.current = setTimeout(() => {
+      setGlobeZoomState("closed");
+      globeHotspotRef.current?.focus();
+    }, 600);
+  }, [prefersReducedMotion]);
+
+  // Esc key reverses the 3D globe zoom back to the desk
+  useEffect(() => {
+    if (globeZoomState === "closed" || globeZoomState === "closing") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeGlobeZoom();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [globeZoomState, closeGlobeZoom]);
+
   const activeObj: DeskObjectItem | undefined = PORTFOLIO.deskObjects.find(
     (o) => o.id === hoveredId
   );
@@ -279,17 +382,32 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   const aimX = activeHotspot ? activeHotspot.centerX : 46;
   const aimY = activeHotspot ? activeHotspot.centerY : 64;
 
+  const handleHoverOrFocusObject = (id: DeskObjectId) => {
+    setHoveredId(id);
+    if (id === "globe") {
+      preloadPaintedGlobe3D();
+    }
+  };
+
   const handleTriggerObject = (obj: DeskObjectItem) => {
+    if (obj.id === "globe") {
+      // Scroll desk stage cleanly into view on mobile if user tapped the list item below
+      const deskStage = document.getElementById("desk-stage");
+      if (deskStage && isMobileViewport) {
+        deskStage.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+      openGlobeZoom();
+      return;
+    }
     if (obj.externalHref) {
       window.open(obj.externalHref, "_blank", "noopener,noreferrer");
       return;
     }
     if (!obj.targetSection) return;
-    onSelectObject(
-      obj.targetSection,
-      obj.spotlightProjectId,
-      obj.id === "globe"
-    );
+    onSelectObject(obj.targetSection, obj.spotlightProjectId);
   };
 
   const laptopObj = PORTFOLIO.deskObjects.find((o) => o.id === "laptop");
@@ -298,6 +416,40 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   const chipBarObjects = PORTFOLIO.deskObjects.filter(
     (o) => o.showInChipBar !== false
   );
+
+  const isZoomActive = globeZoomState !== "closed";
+  const isPaintingScaled =
+    globeZoomState === "zooming" || globeZoomState === "open";
+  const isGlobeExpanded = globeZoomState === "open";
+
+  // Dynamic position & size of the 3D globe container from exact painted desk spot -> full view
+  const globeBoxStyle: React.CSSProperties =
+    isGlobeExpanded && isMobileViewport
+      ? {
+          left: "50%",
+          top: "198px",
+          width: "226px",
+          transform: "translate(-50%, -50%)",
+          opacity: globeViewMode === "list" ? 0 : 1,
+          pointerEvents: globeViewMode === "list" ? "none" : "auto",
+        }
+      : isGlobeExpanded
+      ? {
+          left: "27%",
+          top: "54%",
+          width: "41%",
+          transform: "translate(-50%, -50%)",
+          opacity: globeViewMode === "list" ? 0 : 1,
+          pointerEvents: globeViewMode === "list" ? "none" : "auto",
+        }
+      : {
+          left: `${PAINTED_GLOBE_ORIGIN_X}%`,
+          top: `${PAINTED_GLOBE_ORIGIN_Y}%`,
+          width: `${PAINTED_GLOBE_SCALED_WIDTH_PCT}%`,
+          transform: "translate(-50%, -50%)",
+          opacity: globeCrossfadeIn ? 1 : 0,
+          pointerEvents: "none",
+        };
 
   return (
     <section
@@ -313,7 +465,8 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               {PORTFOLIO.meta.deskTitle}
             </h1>
             <p className="text-xs sm:text-sm text-creamMuted mt-1">
-              Click the lamp to toggle lights, switch between After 5 and 9–5, or select any item on the desk.
+              Click the lamp to toggle lights, switch between After 5 and 9–5,
+              or select any item on the desk.
             </p>
           </div>
 
@@ -389,314 +542,572 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
         </div>
 
         {/* =================================================================
-            PAINTED GOUACHE SCENE + CODE INTERACTION LAYER (Desktop & Mobile)
+            PAINTED GOUACHE SCENE + 3D GLOBE ZOOM STAGE (Desktop & Mobile)
         ================================================================= */}
-        <div className="relative rounded-2xl border border-nightBorder bg-[#0A0F1A] shadow-2xl overflow-hidden">
-          {/* 16:9 Fixed-Aspect Stage (zero layout shift on load) */}
-          <div className="relative w-full aspect-video select-none bg-[#0B101B]">
-            {/* RENDER 1 — NIGHT LAMP ON (Priority eager LCP image, responsive AVIF / WebP / PNG) */}
-            <picture>
-              <source
-                type="image/avif"
-                srcSet="/scene/desk-night-on-1200.avif 1200w, /scene/desk-night-on-1800.avif 1800w, /scene/desk-night-on-2400.avif 2400w"
-                sizes="(max-width: 1200px) 100vw, 1152px"
-              />
-              <source
-                type="image/webp"
-                srcSet="/scene/desk-night-on-1200.webp 1200w, /scene/desk-night-on-1800.webp 1800w, /scene/desk-night-on-2400.webp 2400w"
-                sizes="(max-width: 1200px) 100vw, 1152px"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/scene/desk-night-on.png"
-                alt="Painted gouache illustration of Adrian's tech and nature desk studio after 5pm illuminated by a warm tungsten desk lamp"
-                width={2400}
-                height={1350}
-                fetchPriority="high"
-                decoding="sync"
-                loading="eager"
-                className="w-full h-full object-cover block"
-              />
-            </picture>
-
-            {/* RENDER 2 — NIGHT LAMP OFF (Pixel-aligned, stacked above Render 1, 400ms crossfade) */}
-            <picture
-              aria-hidden={!(isNight && !lampOn)}
-              className={`pointer-events-none absolute inset-0 ${
-                prefersReducedMotion
-                  ? ""
-                  : "transition-opacity duration-[400ms] ease-in-out"
-              } ${isNight && !lampOn ? "opacity-100" : "opacity-0"}`}
-            >
-              <source
-                type="image/avif"
-                srcSet="/scene/desk-night-off-1200.avif 1200w, /scene/desk-night-off-1800.avif 1800w, /scene/desk-night-off-2400.avif 2400w"
-                sizes="(max-width: 1200px) 100vw, 1152px"
-              />
-              <source
-                type="image/webp"
-                srcSet="/scene/desk-night-off-1200.webp 1200w, /scene/desk-night-off-1800.webp 1800w, /scene/desk-night-off-2400.webp 2400w"
-                sizes="(max-width: 1200px) 100vw, 1152px"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/scene/desk-night-off.png"
-                alt=""
-                width={2400}
-                height={1350}
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover block"
-              />
-            </picture>
-
-            {/* RENDER 3 — 9–5 DAYLIGHT (Pixel-aligned, dappled leaf shadows across desk & brick wall) */}
-            <picture
-              aria-hidden={isNight}
-              className={`pointer-events-none absolute inset-0 ${
-                prefersReducedMotion
-                  ? ""
-                  : "transition-opacity duration-[400ms] ease-in-out"
-              } ${!isNight ? "opacity-100" : "opacity-0"}`}
-            >
-              <source
-                type="image/avif"
-                srcSet="/scene/desk-day-1200.avif 1200w, /scene/desk-day-1800.avif 1800w, /scene/desk-day-2400.avif 2400w"
-                sizes="(max-width: 1200px) 100vw, 1152px"
-              />
-              <source
-                type="image/webp"
-                srcSet="/scene/desk-day-1200.webp 1200w, /scene/desk-day-1800.webp 1800w, /scene/desk-day-2400.webp 2400w"
-                sizes="(max-width: 1200px) 100vw, 1152px"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/scene/desk-day.png"
-                alt=""
-                width={2400}
-                height={1350}
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover block"
-              />
-            </picture>
-
-            {/* SOFT RADIAL LAMP-AIM LIGHT MASK (mix-blend soft-light following hovered object) */}
-            {isLampLit && (
-              <div
-                aria-hidden="true"
-                style={{
-                  background: `radial-gradient(circle 220px at ${aimX}% ${aimY}%, rgba(232, 169, 81, ${
-                    hoveredId ? 0.55 : 0.18
-                  }), rgba(232, 169, 81, 0.12) 48%, transparent 76%)`,
-                  mixBlendMode: "soft-light",
-                  transition: prefersReducedMotion
-                    ? "none"
-                    : "background 220ms ease-out",
-                }}
-                className="pointer-events-none absolute inset-0 z-10"
-              />
-            )}
-
-            {/* LIVE OVERLAY 1: CURVED MONITOR SCREEN TYPED TERMINAL ("$ build --after-5") */}
+        <div
+          id="desk-stage"
+          className="relative rounded-2xl border border-nightBorder bg-[#0A0F1A] shadow-2xl overflow-hidden"
+        >
+          {/* 16:9 Stage (expands vertically on mobile only when 3D globe zoom is fully open) */}
+          <div
+            className={`relative w-full select-none bg-[#0B101B] overflow-hidden ${
+              isGlobeExpanded
+                ? "min-h-[650px] md:min-h-0 md:aspect-video"
+                : "aspect-video"
+            }`}
+          >
+            {/* PAINTED DESK LAYER (Scales smoothly toward the painted desk globe over ~600ms) */}
             <div
-              aria-hidden="true"
+              aria-hidden={isZoomActive}
               style={{
-                left: "53.2%",
-                top: "43.2%",
-                width: "14.6%",
-                height: "17.6%",
-                transform:
-                  "perspective(800px) rotateY(-8deg) rotateX(3deg) rotateZ(2.2deg) skewX(-1.6deg)",
-                transformOrigin: "center center",
+                transformOrigin: `${PAINTED_GLOBE_ORIGIN_X}% ${PAINTED_GLOBE_ORIGIN_Y}%`,
+                transform: isPaintingScaled
+                  ? `scale(${PAINTED_GLOBE_ZOOM_SCALE})`
+                  : "scale(1)",
+                transition: prefersReducedMotion
+                  ? "none"
+                  : "transform 600ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
-              className={`pointer-events-none absolute z-10 overflow-hidden p-1 sm:p-1.5 lg:p-2.5 flex flex-col justify-between transition-opacity duration-300 ${
-                isNight ? "opacity-95" : "opacity-75"
+              className={`absolute inset-0 ${
+                isZoomActive ? "pointer-events-none" : ""
               }`}
             >
-              <div className="hidden sm:flex items-center gap-1 opacity-45">
-                <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
-                <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
-                <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
-              </div>
-              <div className="whitespace-nowrap font-mono text-[4px] sm:text-[6.5px] md:text-[7.5px] lg:text-[10.5px] leading-none text-amberBright/95 tracking-tight">
-                <span>{typedCmd}</span>
-                <span className="terminal-cursor" />
-              </div>
-            </div>
+              {/* RENDER 1 — NIGHT LAMP ON (Priority eager LCP image, responsive AVIF / WebP / PNG) */}
+              <picture>
+                <source
+                  type="image/avif"
+                  srcSet="/scene/desk-night-on-1200.avif 1200w, /scene/desk-night-on-1800.avif 1800w, /scene/desk-night-on-2400.avif 2400w"
+                  sizes="(max-width: 1200px) 100vw, 1152px"
+                />
+                <source
+                  type="image/webp"
+                  srcSet="/scene/desk-night-on-1200.webp 1200w, /scene/desk-night-on-1800.webp 1800w, /scene/desk-night-on-2400.webp 2400w"
+                  sizes="(max-width: 1200px) 100vw, 1152px"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/scene/desk-night-on.png"
+                  alt="Painted gouache illustration of Adrian's tech and nature desk studio after 5pm illuminated by a warm tungsten desk lamp"
+                  width={2400}
+                  height={1350}
+                  fetchPriority="high"
+                  decoding="sync"
+                  loading="eager"
+                  className="w-full h-full object-cover block"
+                />
+              </picture>
 
-            {/* LIVE OVERLAY 2: TOLU'S BLINKING FACE */}
-            {toluBlink && (
+              {/* RENDER 2 — NIGHT LAMP OFF (Pixel-aligned, stacked above Render 1, 400ms crossfade) */}
+              <picture
+                aria-hidden={!(isNight && !lampOn)}
+                className={`pointer-events-none absolute inset-0 ${
+                  prefersReducedMotion
+                    ? ""
+                    : "transition-opacity duration-[400ms] ease-in-out"
+                } ${isNight && !lampOn ? "opacity-100" : "opacity-0"}`}
+              >
+                <source
+                  type="image/avif"
+                  srcSet="/scene/desk-night-off-1200.avif 1200w, /scene/desk-night-off-1800.avif 1800w, /scene/desk-night-off-2400.avif 2400w"
+                  sizes="(max-width: 1200px) 100vw, 1152px"
+                />
+                <source
+                  type="image/webp"
+                  srcSet="/scene/desk-night-off-1200.webp 1200w, /scene/desk-night-off-1800.webp 1800w, /scene/desk-night-off-2400.webp 2400w"
+                  sizes="(max-width: 1200px) 100vw, 1152px"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/scene/desk-night-off.png"
+                  alt=""
+                  width={2400}
+                  height={1350}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover block"
+                />
+              </picture>
+
+              {/* RENDER 3 — 9–5 DAYLIGHT (Pixel-aligned, dappled leaf shadows across desk & brick wall) */}
+              <picture
+                aria-hidden={isNight}
+                className={`pointer-events-none absolute inset-0 ${
+                  prefersReducedMotion
+                    ? ""
+                    : "transition-opacity duration-[400ms] ease-in-out"
+                } ${!isNight ? "opacity-100" : "opacity-0"}`}
+              >
+                <source
+                  type="image/avif"
+                  srcSet="/scene/desk-day-1200.avif 1200w, /scene/desk-day-1800.avif 1800w, /scene/desk-day-2400.avif 2400w"
+                  sizes="(max-width: 1200px) 100vw, 1152px"
+                />
+                <source
+                  type="image/webp"
+                  srcSet="/scene/desk-day-1200.webp 1200w, /scene/desk-day-1800.webp 1800w, /scene/desk-day-2400.webp 2400w"
+                  sizes="(max-width: 1200px) 100vw, 1152px"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/scene/desk-day.png"
+                  alt=""
+                  width={2400}
+                  height={1350}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover block"
+                />
+              </picture>
+
+              {/* SOFT RADIAL LAMP-AIM LIGHT MASK */}
+              {isLampLit && !isZoomActive && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    background: `radial-gradient(circle 220px at ${aimX}% ${aimY}%, rgba(232, 169, 81, ${
+                      hoveredId ? 0.55 : 0.18
+                    }), rgba(232, 169, 81, 0.12) 48%, transparent 76%)`,
+                    mixBlendMode: "soft-light",
+                    transition: prefersReducedMotion
+                      ? "none"
+                      : "background 220ms ease-out",
+                  }}
+                  className="pointer-events-none absolute inset-0 z-10"
+                />
+              )}
+
+              {/* LIVE OVERLAY 1: CURVED MONITOR SCREEN TYPED TERMINAL ("$ build --after-5") */}
               <div
                 aria-hidden="true"
                 style={{
-                  left: "41.85%",
-                  top: "62.35%",
-                  width: "1.95%",
-                  height: "0.95%",
-                  transform: "rotate(4deg)",
+                  left: "53.2%",
+                  top: "43.2%",
+                  width: "14.6%",
+                  height: "17.6%",
+                  transform:
+                    "perspective(800px) rotateY(-8deg) rotateX(3deg) rotateZ(2.2deg) skewX(-1.6deg)",
+                  transformOrigin: "center center",
                 }}
-                className="pointer-events-none absolute z-10 bg-[#8CC7D8] rounded-xs opacity-95"
-              />
-            )}
-
-            {/* LIVE OVERLAY 3: SUBTLE RISING MUG STEAM (CSS, hidden on reduced motion) */}
-            {!prefersReducedMotion && (
-              <svg
-                viewBox="0 0 40 48"
-                fill="none"
-                aria-hidden="true"
-                style={{
-                  left: "72.6%",
-                  top: "64.2%",
-                  width: "4.5%",
-                  height: "9.2%",
-                }}
-                className="pointer-events-none absolute z-10"
+                className={`pointer-events-none absolute z-10 overflow-hidden p-1 sm:p-1.5 lg:p-2.5 flex flex-col justify-between transition-opacity duration-300 ${
+                  isNight ? "opacity-95" : "opacity-75"
+                }`}
               >
-                <path
-                  d="M14 42C11 31 18 23 14 11"
-                  stroke="#F4EDE0"
-                  strokeOpacity="0.34"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  className="steam-wisp-1"
-                />
-                <path
-                  d="M25 44C28 32 21 24 26 12"
-                  stroke="#F4EDE0"
-                  strokeOpacity="0.26"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  className="steam-wisp-2"
-                />
-              </svg>
-            )}
+                <div className="hidden sm:flex items-center gap-1 opacity-45">
+                  <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-creamMuted/60" />
+                </div>
+                <div className="whitespace-nowrap font-mono text-[4px] sm:text-[6.5px] md:text-[7.5px] lg:text-[10.5px] leading-none text-amberBright/95 tracking-tight">
+                  <span>{typedCmd}</span>
+                  <span className="terminal-cursor" />
+                </div>
+              </div>
 
-            {/* LIVE OVERLAY 4: WINDOW-ONLY RAIN STREAKS CANVAS (Night Only) */}
-            <WindowRainCanvas disabled={prefersReducedMotion || !isNight} />
-
-            {/* CLICKABLE LAMP HEAD HOTSPOT */}
-            <button
-              type="button"
-              onClick={toggleLamp}
-              aria-pressed={isLampLit}
-              aria-label={
-                isLampLit ? "Turn desk lamp off" : "Turn desk lamp on"
-              }
-              style={{
-                left: "28%",
-                top: "22.5%",
-                width: "9.2%",
-                height: "17.5%",
-              }}
-              className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-full cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
-            >
-              <span className="pointer-events-none hidden sm:block absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-night/90 border border-nightBorder text-[11px] text-cream opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                {isLampLit ? "Turn lamp off" : "Turn lamp on"}
-              </span>
-            </button>
-
-            {/* SECONDARY CLICK TARGETS: Mechanical Keyboard -> Projects & Sticky Note -> Contact */}
-            {laptopObj && (
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-hidden="true"
-                onMouseEnter={() => setHoveredId("laptop")}
-                onMouseLeave={() =>
-                  setHoveredId((prev) => (prev === "laptop" ? null : prev))
-                }
-                onClick={() => handleTriggerObject(laptopObj)}
-                style={{
-                  left: "33.4%",
-                  top: "69.8%",
-                  width: "19.2%",
-                  height: "11.6%",
-                }}
-                className="absolute z-20 cursor-pointer bg-transparent rounded-xl"
-              />
-            )}
-            {mugObj && (
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-hidden="true"
-                onMouseEnter={() => setHoveredId("mug")}
-                onMouseLeave={() =>
-                  setHoveredId((prev) => (prev === "mug" ? null : prev))
-                }
-                onClick={() => handleTriggerObject(mugObj)}
-                style={{
-                  left: "76.3%",
-                  top: "83.4%",
-                  width: "7.2%",
-                  height: "6.6%",
-                }}
-                className="absolute z-20 cursor-pointer bg-transparent rounded-lg"
-              />
-            )}
-
-            {/* INVISIBLE OBJECT HOTSPOTS (>= 44px tap targets, soft warm glow + clean tooltip) */}
-            {PORTFOLIO.deskObjects.map((obj) => {
-              const box = OBJECT_HOTSPOTS[obj.id];
-              const isActive = hoveredId === obj.id;
-
-              return (
-                <button
-                  key={obj.id}
-                  type="button"
-                  aria-label={`${obj.destinationLabel} (${obj.objectName})`}
-                  onMouseEnter={() => setHoveredId(obj.id)}
-                  onMouseLeave={() =>
-                    setHoveredId((prev) => (prev === obj.id ? null : prev))
-                  }
-                  onFocus={() => setHoveredId(obj.id)}
-                  onBlur={() =>
-                    setHoveredId((prev) => (prev === obj.id ? null : prev))
-                  }
-                  onClick={() => handleTriggerObject(obj)}
+              {/* LIVE OVERLAY 2: TOLU'S BLINKING FACE */}
+              {toluBlink && (
+                <div
+                  aria-hidden="true"
                   style={{
-                    left: box.left,
-                    top: box.top,
-                    width: box.width,
-                    height: box.height,
+                    left: "41.85%",
+                    top: "62.35%",
+                    width: "1.95%",
+                    height: "0.95%",
+                    transform: "rotate(4deg)",
                   }}
-                  className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber transition-all"
-                >
-                  {/* Soft warm radial glow behind the hovered/focused object */}
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute -inset-2 rounded-full transition-opacity duration-200 ${
-                      isActive ? "opacity-100" : "opacity-0"
-                    }`}
-                    style={{
-                      background:
-                        "radial-gradient(circle, rgba(232,169,81,0.28) 0%, rgba(232,169,81,0.08) 55%, transparent 75%)",
-                    }}
-                  />
+                  className="pointer-events-none absolute z-10 bg-[#8CC7D8] rounded-xs opacity-95"
+                />
+              )}
 
-                  {/* Clean small label tooltip */}
-                  <span
-                    className={`pointer-events-none hidden sm:flex absolute -top-9 ${
-                      box.tooltipAlign === "left"
-                        ? "left-2"
-                        : box.tooltipAlign === "right"
-                        ? "right-0"
-                        : "left-1/2 -translate-x-1/2"
-                    } whitespace-nowrap px-3 py-1 rounded-md bg-night/95 border border-amber/65 text-cream shadow-lampGlow transition-all duration-150 items-center gap-1.5 ${
-                      isActive
-                        ? "opacity-100 translate-y-0"
-                        : "opacity-0 translate-y-1"
+              {/* LIVE OVERLAY 3: SUBTLE RISING MUG STEAM */}
+              {!prefersReducedMotion && (
+                <svg
+                  viewBox="0 0 40 48"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{
+                    left: "72.6%",
+                    top: "64.2%",
+                    width: "4.5%",
+                    height: "9.2%",
+                  }}
+                  className="pointer-events-none absolute z-10"
+                >
+                  <path
+                    d="M14 42C11 31 18 23 14 11"
+                    stroke="#F4EDE0"
+                    strokeOpacity="0.34"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    className="steam-wisp-1"
+                  />
+                  <path
+                    d="M25 44C28 32 21 24 26 12"
+                    stroke="#F4EDE0"
+                    strokeOpacity="0.26"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    className="steam-wisp-2"
+                  />
+                </svg>
+              )}
+
+              {/* LIVE OVERLAY 4: WINDOW-ONLY RAIN STREAKS CANVAS (Night Only) */}
+              <WindowRainCanvas
+                disabled={prefersReducedMotion || !isNight || isZoomActive}
+              />
+
+              {/* CLICKABLE LAMP HEAD HOTSPOT */}
+              <button
+                type="button"
+                onClick={toggleLamp}
+                aria-pressed={isLampLit}
+                aria-label={
+                  isLampLit ? "Turn desk lamp off" : "Turn desk lamp on"
+                }
+                style={{
+                  left: "28%",
+                  top: "22.5%",
+                  width: "9.2%",
+                  height: "17.5%",
+                }}
+                className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-full cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+              >
+                <span className="pointer-events-none hidden sm:block absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-night/90 border border-nightBorder text-[11px] text-cream opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                  {isLampLit ? "Turn lamp off" : "Turn lamp on"}
+                </span>
+              </button>
+
+              {/* SECONDARY CLICK TARGETS: Mechanical Keyboard -> Projects & Sticky Note -> Contact */}
+              {laptopObj && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onMouseEnter={() => setHoveredId("laptop")}
+                  onMouseLeave={() =>
+                    setHoveredId((prev) => (prev === "laptop" ? null : prev))
+                  }
+                  onClick={() => handleTriggerObject(laptopObj)}
+                  style={{
+                    left: "33.4%",
+                    top: "69.8%",
+                    width: "19.2%",
+                    height: "11.6%",
+                  }}
+                  className="absolute z-20 cursor-pointer bg-transparent rounded-xl"
+                />
+              )}
+              {mugObj && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onMouseEnter={() => setHoveredId("mug")}
+                  onMouseLeave={() =>
+                    setHoveredId((prev) => (prev === "mug" ? null : prev))
+                  }
+                  onClick={() => handleTriggerObject(mugObj)}
+                  style={{
+                    left: "76.3%",
+                    top: "83.4%",
+                    width: "7.2%",
+                    height: "6.6%",
+                  }}
+                  className="absolute z-20 cursor-pointer bg-transparent rounded-lg"
+                />
+              )}
+
+              {/* INVISIBLE OBJECT HOTSPOTS (>= 44px tap targets, soft warm glow + clean tooltip) */}
+              {PORTFOLIO.deskObjects.map((obj) => {
+                const box = OBJECT_HOTSPOTS[obj.id];
+                const isActive = hoveredId === obj.id;
+
+                return (
+                  <button
+                    key={obj.id}
+                    ref={obj.id === "globe" ? globeHotspotRef : undefined}
+                    type="button"
+                    aria-label={`${obj.destinationLabel} (${obj.objectName})`}
+                    onMouseEnter={() => handleHoverOrFocusObject(obj.id)}
+                    onMouseLeave={() =>
+                      setHoveredId((prev) => (prev === obj.id ? null : prev))
+                    }
+                    onFocus={() => handleHoverOrFocusObject(obj.id)}
+                    onBlur={() =>
+                      setHoveredId((prev) => (prev === obj.id ? null : prev))
+                    }
+                    onClick={() => handleTriggerObject(obj)}
+                    style={{
+                      left: box.left,
+                      top: box.top,
+                      width: box.width,
+                      height: box.height,
+                    }}
+                    className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber transition-all"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -inset-2 rounded-full transition-opacity duration-200 ${
+                        isActive ? "opacity-100" : "opacity-0"
+                      }`}
+                      style={{
+                        background:
+                          "radial-gradient(circle, rgba(232,169,81,0.28) 0%, rgba(232,169,81,0.08) 55%, transparent 75%)",
+                      }}
+                    />
+
+                    <span
+                      className={`pointer-events-none hidden sm:flex absolute -top-9 ${
+                        box.tooltipAlign === "left"
+                          ? "left-2"
+                          : box.tooltipAlign === "right"
+                          ? "right-0"
+                          : "left-1/2 -translate-x-1/2"
+                      } whitespace-nowrap px-3 py-1 rounded-md bg-night/95 border border-amber/65 text-cream shadow-lampGlow transition-all duration-150 items-center gap-1.5 ${
+                        isActive
+                          ? "opacity-100 translate-y-0"
+                          : "opacity-0 translate-y-1"
+                      }`}
+                    >
+                      <span className="font-serif text-base text-cream leading-none">
+                        {obj.destinationLabel}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* ===============================================================
+                PHASE 4 — 3D GLOBE CROSSFADE & FULL-VIEW OVERLAY
+            =============================================================== */}
+            {isZoomActive && (
+              <div
+                role="dialog"
+                aria-modal="false"
+                aria-label="Person of the world — interactive 3D globe"
+                className="absolute inset-0 z-30"
+              >
+                {/* Studio Backdrop Scrim (partially transparent during mid-zoom so painting->3D crossfade is visible) */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    transition: prefersReducedMotion
+                      ? "none"
+                      : "opacity 500ms ease",
+                  }}
+                  className={`pointer-events-none absolute inset-0 bg-[#0B111E] ${
+                    isGlobeExpanded
+                      ? "opacity-[0.95]"
+                      : globeZoomState === "zooming" && globeCrossfadeIn
+                      ? "opacity-45"
+                      : "opacity-0"
+                  }`}
+                />
+
+                {/* 3D Painted Natural Earth Globe Canvas (starts at exact painted desk globe coordinates, then grows to full view) */}
+                <div
+                  style={{
+                    ...globeBoxStyle,
+                    transition: prefersReducedMotion
+                      ? "none"
+                      : "left 460ms cubic-bezier(0.22, 1, 0.36, 1), top 460ms cubic-bezier(0.22, 1, 0.36, 1), width 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease",
+                  }}
+                  className="absolute z-20 aspect-square"
+                >
+                  <Suspense
+                    fallback={
+                      <div className="w-full h-full rounded-full bg-[#2E4E6B]/60 border border-amber/30" />
+                    }
+                  >
+                    <LazyPaintedGlobe3D
+                      stops={stops}
+                      activeIndex={activeStopIdx}
+                      onSelectStop={setActiveStopIdx}
+                      prefersReducedMotion={prefersReducedMotion}
+                      showLabels={
+                        isGlobeExpanded && globeViewMode === "globe"
+                      }
+                    />
+                  </Suspense>
+                </div>
+
+                {/* Top Header Bar + Right Postcard Story Card / List View (visible when expanded) */}
+                <div
+                  style={{
+                    transition: prefersReducedMotion
+                      ? "none"
+                      : "opacity 300ms ease",
+                  }}
+                  className={`relative z-30 w-full h-full flex flex-col justify-between p-4 sm:p-6 pointer-events-none ${
+                    isGlobeExpanded ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  {/* Top Row: Intro Line + Counter + Globe/List Toggle + Back to desk */}
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 ${
+                      isGlobeExpanded ? "pointer-events-auto" : ""
                     }`}
                   >
-                    <span className="font-serif text-base text-cream leading-none">
-                      {obj.destinationLabel}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+                    <div>
+                      <h2 className="font-serif text-2xl sm:text-3xl text-cream leading-none">
+                        {PORTFOLIO.journey.heading}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-creamMuted mt-1">
+                        {PORTFOLIO.journey.subheading}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs sm:text-sm text-cream font-medium mr-1">
+                        {GLOBE_COUNTER_LABEL}
+                      </span>
+
+                      <div
+                        role="group"
+                        aria-label="Zoomed places view mode"
+                        className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setGlobeViewMode("globe")}
+                          aria-pressed={globeViewMode === "globe"}
+                          className={`min-h-[30px] px-2.5 py-1 rounded-md font-medium transition-colors ${
+                            globeViewMode === "globe"
+                              ? "bg-amber text-night"
+                              : "text-creamMuted hover:text-cream"
+                          }`}
+                        >
+                          Globe
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGlobeViewMode("list")}
+                          aria-pressed={globeViewMode === "list"}
+                          className={`min-h-[30px] px-2.5 py-1 rounded-md font-medium transition-colors ${
+                            globeViewMode === "list"
+                              ? "bg-amber text-night"
+                              : "text-creamMuted hover:text-cream"
+                          }`}
+                        >
+                          List
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={closeGlobeZoom}
+                        className="min-h-[32px] px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-amber/60 text-xs font-medium text-cream transition-colors"
+                      >
+                        Back to desk
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Main Body: Either All-Places List OR Right-Side Compact Postcard Story Card */}
+                  {globeViewMode === "list" ? (
+                    <div
+                      className={`mt-3 flex-1 overflow-y-auto rounded-xl border border-nightBorder/80 bg-[#0D1422]/95 p-4 sm:p-5 ${
+                        isGlobeExpanded ? "pointer-events-auto" : ""
+                      }`}
+                    >
+                      <PlacesListView compact />
+                    </div>
+                  ) : (
+                    <div className="flex-1 flex flex-col justify-end md:justify-center md:items-end mt-[240px] md:mt-0">
+                      <div
+                        className={`w-full md:w-[46%] flex flex-col gap-3 ${
+                          isGlobeExpanded ? "pointer-events-auto" : ""
+                        }`}
+                      >
+                        {/* Compact Postcard Story Card — Height Fits Content */}
+                        <div className="h-fit rounded-xl bg-paperStock text-ink p-4 sm:p-5 shadow-polaroid border border-[#DFD4BE]">
+                          <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-ink/15 text-xs text-inkMuted">
+                            <span className="font-medium text-ink">
+                              {activeStop.statusLabel}
+                            </span>
+                            <span>
+                              {activeStopIdx + 1} of {stops.length}
+                            </span>
+                          </div>
+
+                          <h3 className="font-serif text-2xl sm:text-3xl text-ink leading-tight mb-1.5">
+                            {activeStop.place}
+                          </h3>
+
+                          <p className="text-sm text-ink/90 leading-relaxed">
+                            {activeStop.note}
+                          </p>
+
+                          <div className="pt-3 mt-3.5 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveStopIdx(
+                                    (prev) =>
+                                      (prev - 1 + stops.length) % stops.length
+                                  )
+                                }
+                                className="min-h-[32px] px-3 py-1 rounded bg-[#E7DCC7] hover:bg-[#DBD0B8] text-ink transition-colors"
+                              >
+                                Previous
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveStopIdx(
+                                    (prev) => (prev + 1) % stops.length
+                                  )
+                                }
+                                className="min-h-[32px] px-3 py-1 rounded bg-[#E7DCC7] hover:bg-[#DBD0B8] text-ink transition-colors"
+                              >
+                                Next
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={closeGlobeZoom}
+                              className="min-h-[32px] px-3 py-1 rounded border border-ink/25 hover:bg-[#E7DCC7] text-ink transition-colors"
+                            >
+                              Back to desk
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Lived Stop Selector Pills (No numbered prefixes, no mono) */}
+                        <div
+                          role="tablist"
+                          aria-label="Select a lived place on the globe"
+                          className="flex flex-wrap items-center gap-1.5"
+                        >
+                          {stops.map((stop, idx) => {
+                            const isSelected = idx === activeStopIdx;
+                            return (
+                              <button
+                                key={stop.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isSelected}
+                                onClick={() => setActiveStopIdx(idx)}
+                                className={`px-2.5 py-1 rounded-md text-xs transition-colors border ${
+                                  isSelected
+                                    ? "bg-amber text-night border-amber font-semibold"
+                                    : "bg-night/90 text-creamMuted border-nightBorder hover:text-cream hover:border-amber/50"
+                                }`}
+                              >
+                                {stop.place}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Bottom Terminal Whisper Bar + Plain Quick-Jump Links */}
@@ -704,7 +1115,9 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
             <div className="flex items-center gap-2 font-mono text-xs text-creamMuted truncate">
               <span className="text-amber shrink-0">&gt;</span>
               <span aria-live="polite" className="truncate text-cream/95">
-                {activeObj
+                {isZoomActive
+                  ? "globe — drag to spin, hover city dots, or press Esc to return to desk"
+                  : activeObj
                   ? activeObj.whisper
                   : "hover or tap an item on the desk to explore"}
               </span>
@@ -715,13 +1128,14 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
                 <button
                   key={obj.id}
                   type="button"
-                  onMouseEnter={() => setHoveredId(obj.id)}
+                  onMouseEnter={() => handleHoverOrFocusObject(obj.id)}
                   onMouseLeave={() => setHoveredId(null)}
-                  onFocus={() => setHoveredId(obj.id)}
+                  onFocus={() => handleHoverOrFocusObject(obj.id)}
                   onBlur={() => setHoveredId(null)}
                   onClick={() => handleTriggerObject(obj)}
                   className={`px-2.5 py-0.5 rounded text-xs transition-colors border ${
-                    hoveredId === obj.id
+                    hoveredId === obj.id ||
+                    (isZoomActive && obj.id === "globe")
                       ? "bg-amber text-night border-amber font-medium"
                       : "bg-nightSurface text-creamMuted border-nightBorder hover:text-cream hover:border-amber/50"
                   }`}
@@ -741,6 +1155,9 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
             <button
               key={obj.id}
               type="button"
+              onFocus={() => {
+                if (obj.id === "globe") preloadPaintedGlobe3D();
+              }}
               onClick={() => handleTriggerObject(obj)}
               className="w-full min-h-[48px] text-left rounded-xl border border-nightBorder bg-nightSurface hover:border-amber/70 active:bg-nightCard px-4 py-2.5 flex items-center justify-between gap-3 transition-colors"
             >

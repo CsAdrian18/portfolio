@@ -20,19 +20,14 @@ export default function AfterHoursPortfolio() {
     null
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [globeZoomTrigger, setGlobeZoomTrigger] = useState<number>(0);
 
   const handleSelectObject = useCallback(
-    (targetSection: string, projectId?: string, fromGlobe?: boolean) => {
+    (targetSection: string, projectId?: string) => {
       setMobileMenuOpen(false);
       if (projectId) {
         setSpotlightProjectId(projectId);
       } else {
         setSpotlightProjectId(null);
-      }
-
-      if (fromGlobe) {
-        setGlobeZoomTrigger((c) => c + 1);
       }
 
       const targetEl =
@@ -179,7 +174,7 @@ export default function AfterHoursPortfolio() {
                 hi, i&apos;m Adrian — a third-culture kid{" "}
                 <button
                   type="button"
-                  onClick={() => handleSelectObject("journey", undefined, true)}
+                  onClick={() => handleSelectObject("journey")}
                   className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
                   aria-label="View 3D globe of places lived"
                 >
@@ -369,7 +364,7 @@ export default function AfterHoursPortfolio() {
         {/* ===================================================================
             SECTION 4 — 3D GLOBE ("PERSON OF THE WORLD") & FIELD NOTES
         =================================================================== */}
-        <JourneyGlobe globeZoomTrigger={globeZoomTrigger} />
+        <JourneyGlobe />
 
         {/* ===================================================================
             SECTION 5 — QUIET WARM CONTACT

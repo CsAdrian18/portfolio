@@ -47,11 +47,9 @@ export interface ProjectItem {
 export interface JourneyStop {
   id: string;
   place: string;
-  era: string;
-  tag: string;
+  statusLabel: string;
   note: string;
-  /** Lat/lng to rotate the 3D globe toward; undefined for "What's next" */
-  coords?: { lat: number; lng: number };
+  coords: { lat: number; lng: number };
 }
 
 export interface NotebookEntry {
@@ -355,62 +353,55 @@ export const PORTFOLIO = {
   journey: {
     heading: "Person of the world",
     subheading:
-      "Growing up across five countries — and visiting 30+ along the way — teaches you early how to adapt, notice small details, and feel at home in unfamiliar systems.",
+      "I grew up in five countries and have been to 30+. Click a pin.",
     stops: [
       {
         id: "panama",
         place: "Panama",
-        era: "01 / Lived",
-        tag: "Central America",
-        note: "Humid evenings, canal horizons, and first memories of living between languages and cultures.",
+        statusLabel: "Lived",
+        // TODO(Adrian): write your own line
+        note: "Panama — lived here as a kid.",
         coords: { lat: 8.9824, lng: -79.5199 },
       },
       {
         id: "germany",
         place: "Germany",
-        era: "02 / Lived",
-        tag: "Central Europe",
-        note: "Winter trains, structured streets, and picking up an appreciation for things built to last.",
+        statusLabel: "Lived",
+        // TODO(Adrian): write your own line
+        note: "Germany — lived here.",
         coords: { lat: 50.1109, lng: 8.6821 },
       },
       {
         id: "nigeria",
         place: "Nigeria",
-        era: "03 / Lived",
-        tag: "West Africa",
-        note: "Creative energy, warmth, community, and resourcefulness everywhere you look.",
+        statusLabel: "Lived",
+        // TODO(Adrian): write your own line
+        note: "Nigeria — lived here.",
         coords: { lat: 9.0765, lng: 7.3986 },
       },
       {
         id: "saudi",
         place: "Saudi Arabia",
-        era: "04 / Lived",
-        tag: "Middle East",
-        note: "Desert night skies, compound friendships with kids from everywhere, and late-night curiosity.",
+        statusLabel: "Lived",
+        // TODO(Adrian): write your own line
+        note: "Saudi Arabia — lived here.",
         coords: { lat: 24.7136, lng: 46.6753 },
       },
       {
         id: "spain",
         place: "Spain",
-        era: "05 / Lived",
-        tag: "Southern Europe",
-        note: "Late dinners, walkable plazas, and learning that good design has rhythm and personality.",
+        statusLabel: "Lived",
+        // TODO(Adrian): write your own line
+        note: "Spain — lived here.",
         coords: { lat: 40.4168, lng: -3.7038 },
       },
       {
         id: "tallahassee",
         place: "Tallahassee, FL",
-        era: "06 / University & Today",
-        tag: "FSU to Local Government IT",
-        note: "Florida State University for a B.S. in Cyber Criminology (Computer Science track) and a minor in Computational Science Entrepreneurship — now working as a Technical Support Analyst in local government by day and building after 5.",
+        statusLabel: "Current",
+        // TODO(Adrian): write your own line
+        note: "Tallahassee, FL — FSU, then IT in local government. Building after 5.",
         coords: { lat: 30.4383, lng: -84.2807 },
-      },
-      {
-        id: "next",
-        place: "What's next",
-        era: "07 / Horizon",
-        tag: "Open Horizon",
-        note: "Shipping MajorHub to the App Store, sharpening identity-security engineering, and preparing Built After 5 Drop 01 for 2027.",
       },
     ] as JourneyStop[],
   },
