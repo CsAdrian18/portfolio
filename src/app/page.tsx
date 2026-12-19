@@ -1,5 +1,5 @@
-import AfterHoursPortfolio from "@/components/AfterHoursPortfolio";
+import FullScreenDeskApp from "@/components/FullScreenDeskApp";
 
 export default function HomePage() {
-  return <AfterHoursPortfolio />;
+  return <FullScreenDeskApp />;
 }

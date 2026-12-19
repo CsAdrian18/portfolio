@@ -1,36 +1,32 @@
-# Adrian Williams — "Desk, After Hours" (Desk v5)
+# Adrian Williams — "The Whole Site IS the Desk" (Desk v6)
 
-An illustrated, interactive studio-desk portfolio built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Three.js** (lazy-loaded painted Natural Earth 3D globe), configured as a static export (`out/`) for **Cloudflare Pages**.
+A full-screen interactive painted-desk portfolio built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Three.js** (lazy-loaded Natural Earth painted 3D globe), configured as a static export (`out/`) for **Cloudflare Pages**.
 
 ---
 
-## Architecture (Desk v5)
+## Architecture (Desk v6)
 
-1. **Painted Gouache Tech × Nature Scene (`public/scene/`):**
-   - `desk-night-on-{1200,1800,2400}.{avif,webp,png}` — priority-loaded After 5 Lamp-ON painted 16:9 workspace.
-   - `desk-night-off-{1200,1800,2400}.{avif,webp,png}` — pixel-aligned After 5 Lamp-OFF render.
-   - `desk-day-{1200,1800,2400}.{avif,webp,png}` — pixel-aligned 9–5 sunlit render with dappled leaf shadows.
-   - `globe-map.webp` — equirectangular vintage gouache globe map generated from public-domain **Natural Earth** 50m vector data (`world-atlas`).
-2. **Code Interaction Layer & Desk-to-Globe Zoom (`src/components/DeskScene.tsx`):**
-   - Accessible `%`-positioned `<button>` hotspots (`>= 44px`) over all 9 desk items + the desk lamp switch, plus `After 5 / 9–5` lighting toggle.
-   - Clicking the painted desk globe scales the painting toward the globe (`~600ms`), crossfades into the 3D globe at the exact spot, and expands to full view (`Back to desk` or `Esc` reverses it). Three.js is lazy-loaded on demand and preloaded on hover/focus of the globe hotspot.
-   - Live region-clipped overlays: perspective-matched `$ build --after-5` terminal on the curved monitor, periodic blink on Tolu's pixel face, subtle CSS mug steam, and a rain-streaks `<canvas>` clipped strictly to the night window glass.
-3. **Painted 3D Globe & All-Places List (`src/components/PaintedGlobe3D.tsx`, `src/components/PlacesListView.tsx`, `src/data/places.ts`):**
-   - Warm amber lived pins with site-serif labels, ordered great-circle surface route line, lighter-tinted visited country shapes, and tiny cream visited-city dots with hover/tap tooltips.
-   - `"Globe / List"` toggle next to `"5 countries lived · 30+ visited"`, grouping places by country and US state.
-4. **Quiet Editorial Sections (`src/components/AfterHoursPortfolio.tsx`, `src/components/ProjectsWorkbench.tsx`):**
-   - Text-only conversational intro with custom inline drawings (intentional editorial text layout).
-   - Draggable polaroid, sticker, and notebook project cards.
-   - Clean two-column divider-based resume layout (no card boxes).
+1. **High-Res 4000w Gouache Desk Paintings (`public/scene/`):**
+   - `desk-night-on-{1600,2600,4000}.{avif,webp}` — priority loads `2600w` (`1600w` on mobile) first for `< 2.5s` LCP, upgrading seamlessly to `4000w` only when zooming into an object.
+   - `desk-night-off-{1600,2600,4000}.{avif,webp}` — pixel-aligned Lamp-OFF night state.
+   - `desk-day-{1600,2600,4000}.{avif,webp}` — pixel-aligned `9–5` sunlit state with moving dappled leaf shadows.
+   - `globe-map.webp` — equirectangular vintage gouache globe map generated from public-domain **Natural Earth** 50m vector data.
+2. **Live Studio Overlays (`src/components/LiveDeskOverlays.tsx`, `src/components/AmbientSoundEngine.ts`):**
+   - Calm live HTML desktop on the 34" ultrawide monitor (`$ build --after-5` terminal, scrolling code editor, live local clock), active pour-over coffee drips & rising carafe level, kettle & mug steam, blinking cursor-tracking Tolu Pi face (`"hey?"` bubble), irregular ZimaBoard disk/LAN LEDs, gentle plant sway, night window rain + switching apartment windows, and optional Web Audio ambient sound (off by default). Automatically pauses when tab is hidden or `prefers-reduced-motion` is active.
+3. **11 Zoom-Into-Object Doors & Deep Links (`src/components/FullScreenDeskApp.tsx`, `src/components/ZoomedScenePanels.tsx`):**
+   - `#projects` (34" ultrawide monitor mini-desktop with all 7 project windows), `#homelab` (ZimaBoard + talking Tolu Pi + hardware spec tag), `#majorhub` (real swipeable MajorHub iOS screens on the desk phone), `#experience` (ID badge back card), `#credentials` (wall diploma & cert frames), `#notes` (page-turning spiral notebook), `#travel` (3D Natural Earth painted globe + grouped List view), `#ba5` (hoodie), `#content` (TikTok camera), `#contact` (yellow sticky-note card), `#about` (pour-over coffee setup).
+4. **Mobile Pan + Bottom Sheets & One-Page Resume View (`src/components/ResumeView.tsx`):**
+   - Mobile starts zoomed on the center of the desk with horizontal swipe panning and bottom-sheet cards (`>= 44px` tap targets).
+   - Always-in-DOM semantic HTML `Resume view` (`#resume`) for recruiters, screen readers, and SEO.
 
 ---
 
 ## Remaining TODOs to Fill
 
-1. **Custom Story Lines:** Fill `// TODO(Adrian): write your own line` per stop in [`src/content/portfolio.ts`](src/content/portfolio.ts).
-2. **More Places (`30+`):** Add remaining visited countries/cities under `// TODO(Adrian): more places` in [`src/data/places.ts`](src/data/places.ts).
-3. **Contact Links:** Fill `"[EMAIL]"`, `"[LINKEDIN_URL]"`, and `"[PERSONAL_IG]"` in [`src/content/portfolio.ts`](src/content/portfolio.ts) (hidden automatically until filled).
-4. **Resume PDF:** Drop `public/assets/resume.pdf` and set `resumePdfPath: "/assets/resume.pdf"` in [`src/content/portfolio.ts`](src/content/portfolio.ts).
+1. **Resume PDF:** Drop `public/assets/resume.pdf` and set `resumePdfPath: "/assets/resume.pdf"` in [`src/content/portfolio.ts`](src/content/portfolio.ts).
+2. **Contact Links:** Fill `"[EMAIL]"`, `"[LINKEDIN_URL]"`, and `"[PERSONAL_IG]"` in [`src/content/portfolio.ts`](src/content/portfolio.ts) (hidden automatically until filled).
+3. **Custom Globe Lines:** Fill `// TODO(Adrian): write your own line` per lived stop in [`src/content/portfolio.ts`](src/content/portfolio.ts).
+4. **More Places (`30+`):** Add remaining visited countries/cities under `// TODO(Adrian): more places` in [`src/data/places.ts`](src/data/places.ts).
 
 ---
 

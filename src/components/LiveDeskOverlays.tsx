@@ -1,0 +1,589 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+
+interface LiveDeskOverlaysProps {
+  isNight: boolean;
+  isLampLit: boolean;
+  activePaintBgUrl: string;
+  paused: boolean; // true when prefersReducedMotion or document.hidden
+  cursorNorm: { x: number; y: number }; // 0..1 across stage
+  isMonitorZoomed: boolean;
+  toluSpeechLine: string | null;
+}
+
+const CODE_LINES = [
+  "async def audit_conditional_access(graph_client):",
+  "    policies = await graph_client.identity.conditional_access.get()",
+  "    findings = []",
+  "    for policy in policies.value:",
+  "        if policy.state != 'enabled':",
+  "            findings.append({'id': policy.id, 'state': policy.state})",
+  "    return {'mode': 'read_only', 'count': len(findings)}",
+  "",
+  "# tolu wake-word bridge -> zimaboard.local",
+  "def forward_utterance(pcm_chunk):",
+  "    return lan_llm.respond(pcm_chunk, cloud=False)",
+  "",
+  "// MajorHub score engine (on-device, zero account)",
+  "export function computeHolisticScore(major: MajorRecord) {",
+  "  return weightPay(major) + weightAiResilience(major);",
+  "}",
+];
+
+/** Rain streaks clipped strictly to the upper and lower right-window glass panes */
+function WindowRainAndCityOverlay({
+  disabled,
+}: {
+  disabled: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [litWindows, setLitWindows] = useState<boolean[]>([
+    true,
+    false,
+    true,
+    false,
+  ]);
+
+  useEffect(() => {
+    if (disabled) return;
+    const timer = setInterval(() => {
+      setLitWindows((prev) => {
+        const next = [...prev];
+        const idx = Math.floor(Math.random() * next.length);
+        next[idx] = !next[idx];
+        return next;
+      });
+    }, 3400);
+    return () => clearInterval(timer);
+  }, [disabled]);
+
+  useEffect(() => {
+    if (disabled) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    const w = 240;
+    const h = 380;
+    canvas.width = w;
+    canvas.height = h;
+
+    const drops = Array.from({ length: 20 }, (_, i) => ({
+      x: (i * 39) % w,
+      y: (i * 57) % h,
+      len: 13 + (i % 4) * 5,
+      speed: 1.45 + (i % 3) * 0.45,
+      alpha: 0.09 + (i % 3) * 0.04,
+    }));
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineWidth = 1;
+      ctx.lineCap = "round";
+      for (const d of drops) {
+        ctx.strokeStyle = `rgba(202, 222, 250, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - d.len * 0.2, d.y + d.len);
+        ctx.stroke();
+
+        d.y += d.speed;
+        d.x -= d.speed * 0.2;
+        if (d.y > h) {
+          d.y = -d.len;
+          d.x = Math.random() * (w + 30);
+        }
+      }
+      rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(rafId);
+  }, [disabled]);
+
+  const cityWindowSpots = [
+    { left: "78.4%", top: "41.3%", w: "0.42%", h: "0.68%" },
+    { left: "81.15%", top: "46.8%", w: "0.38%", h: "0.62%" },
+    { left: "84.3%", top: "40.2%", w: "0.36%", h: "0.58%" },
+    { left: "86.1%", top: "44.7%", w: "0.4%", h: "0.62%" },
+  ];
+
+  return (
+    <>
+      {/* Distant city apartment windows switching gently on/off */}
+      {cityWindowSpots.map((win, idx) => (
+        <div
+          key={idx}
+          aria-hidden="true"
+          style={{
+            left: win.left,
+            top: win.top,
+            width: win.w,
+            height: win.h,
+          }}
+          className={`pointer-events-none absolute z-10 rounded-[1px] bg-[#F3C16D] transition-opacity duration-1000 ${
+            litWindows[idx] ? "opacity-65" : "opacity-0"
+          }`}
+        />
+      ))}
+
+      {!disabled && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: "77.5%",
+            top: "3.5%",
+            width: "15.7%",
+            height: "54%",
+            // Mask out horizontal window mullion (41%..48% height) and potted plant on lower-right sill
+            clipPath:
+              "polygon(0% 0%, 100% 0%, 100% 41%, 0% 41%, 0% 49%, 100% 49%, 100% 72%, 56% 72%, 56% 100%, 0% 100%)",
+          }}
+          className="pointer-events-none absolute z-10 overflow-hidden"
+        >
+          <canvas ref={canvasRef} className="w-full h-full block" />
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function LiveDeskOverlays({
+  isNight,
+  isLampLit,
+  activePaintBgUrl,
+  paused,
+  cursorNorm,
+  isMonitorZoomed,
+  toluSpeechLine,
+}: LiveDeskOverlaysProps) {
+  const [typedCmd, setTypedCmd] = useState<string>("$ build --after-5");
+  const [clockText, setClockText] = useState<string>("17:00");
+  const [toluBlink, setToluBlink] = useState<boolean>(false);
+  const [idleHeyBubble, setIdleHeyBubble] = useState<boolean>(false);
+  const [zimaLeds, setZimaLeds] = useState<[boolean, boolean, boolean]>([
+    true,
+    true,
+    false,
+  ]);
+  const [lampFlickerOpacity, setLampFlickerOpacity] = useState<number>(1);
+
+  const fullCmd = "$ build --after-5";
+
+  // Subtle warm filament startup flicker on first mount
+  useEffect(() => {
+    if (paused || !isLampLit) {
+      setLampFlickerOpacity(1);
+      return;
+    }
+    setLampFlickerOpacity(0.76);
+    const t1 = setTimeout(() => setLampFlickerOpacity(0.98), 110);
+    const t2 = setTimeout(() => setLampFlickerOpacity(0.84), 220);
+    const t3 = setTimeout(() => setLampFlickerOpacity(1), 380);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Live current local clock on the ultrawide monitor
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClockText(
+        now.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Terminal typewriter on the idle ultrawide monitor
+  useEffect(() => {
+    if (paused) {
+      setTypedCmd(fullCmd);
+      return;
+    }
+    setTypedCmd("$ ");
+    let idx = 2;
+    const timer = setInterval(() => {
+      idx += 1;
+      setTypedCmd(fullCmd.slice(0, idx));
+      if (idx >= fullCmd.length) {
+        clearInterval(timer);
+      }
+    }, 95);
+    return () => clearInterval(timer);
+  }, [paused]);
+
+  // Tolu periodic blink + occasional tiny "hey?" bubble
+  useEffect(() => {
+    if (paused) {
+      setToluBlink(false);
+      setIdleHeyBubble(false);
+      return;
+    }
+    const blinkInterval = setInterval(() => {
+      setToluBlink(true);
+      setTimeout(() => setToluBlink(false), 150);
+    }, 4100);
+
+    const heyInterval = setInterval(() => {
+      setIdleHeyBubble(true);
+      setTimeout(() => setIdleHeyBubble(false), 2400);
+    }, 10500);
+
+    return () => {
+      clearInterval(blinkInterval);
+      clearInterval(heyInterval);
+    };
+  }, [paused]);
+
+  // ZimaBoard irregular disk & LAN activity LEDs
+  useEffect(() => {
+    if (paused) {
+      setZimaLeds([true, false, true]);
+      return;
+    }
+    let timeoutId: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      setZimaLeds([
+        true, // power stays steady
+        Math.random() > 0.35, // disk activity burst
+        Math.random() > 0.42, // LAN packet burst
+      ]);
+      timeoutId = setTimeout(tick, 140 + Math.random() * 520);
+    };
+    timeoutId = setTimeout(tick, 220);
+    return () => clearTimeout(timeoutId);
+  }, [paused]);
+
+  // Compute Tolu eye tracking offset toward cursor (Pi OLED sits around x=0.408, y=0.668)
+  const dx = paused ? 0 : Math.max(-1, Math.min(1, (cursorNorm.x - 0.408) * 3.2));
+  const dy = paused ? 0 : Math.max(-1, Math.min(1, (cursorNorm.y - 0.668) * 3.2));
+
+  const activeBubbleText = toluSpeechLine ?? (idleHeyBubble ? "hey?" : null);
+
+  return (
+    <>
+      {/* 1. LAMP STARTUP WARMTH & DAYTIME MOVING DAPPLED SHADOWS */}
+      {isLampLit && (
+        <div
+          aria-hidden="true"
+          style={{
+            opacity: lampFlickerOpacity,
+            background:
+              "radial-gradient(circle 34% at 32.5% 43%, rgba(232,169,81,0.16), transparent 72%)",
+            mixBlendMode: "soft-light",
+            transition: "opacity 90ms ease-out",
+          }}
+          className="pointer-events-none absolute inset-0 z-10"
+        />
+      )}
+
+      {!isNight && !paused && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 day-dapple-overlay"
+        />
+      )}
+
+      {/* 2. SUBTLE PLANT SWAY (Feathered painted ivy tail & lower macramé hanging plant) */}
+      {!paused && (
+        <>
+          <div
+            aria-hidden="true"
+            style={{
+              left: "3%",
+              top: "18%",
+              width: "10%",
+              height: "28%",
+              transformOrigin: "50% 0%",
+              backgroundImage: `url(${activePaintBgUrl})`,
+              backgroundSize: "1000% 357.14%",
+              backgroundPosition: "3.33% 25%",
+              WebkitMaskImage:
+                "radial-gradient(ellipse 46% 48% at 50% 52%, black 42%, transparent 96%)",
+              maskImage:
+                "radial-gradient(ellipse 46% 48% at 50% 52%, black 42%, transparent 96%)",
+            }}
+            className="pointer-events-none absolute z-10 plant-sway-slow"
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              left: "66.5%",
+              top: "12%",
+              width: "9.5%",
+              height: "26%",
+              transformOrigin: "50% 0%",
+              backgroundImage: `url(${activePaintBgUrl})`,
+              backgroundSize: "1052.63% 384.61%",
+              backgroundPosition: "73.48% 16.21%",
+              WebkitMaskImage:
+                "radial-gradient(ellipse 46% 48% at 50% 52%, black 42%, transparent 96%)",
+              maskImage:
+                "radial-gradient(ellipse 46% 48% at 50% 52%, black 42%, transparent 96%)",
+            }}
+            className="pointer-events-none absolute z-10 plant-sway-delayed"
+          />
+        </>
+      )}
+
+      {/* 3. CALM LIVE HTML DESKTOP ON THE 34" ULTRAWIDE MONITOR (hidden when interactive zoomed OS takes over) */}
+      <div
+        aria-hidden="true"
+        style={{
+          left: "37.8%",
+          top: "43.6%",
+          width: "24.4%",
+          height: "18.2%",
+        }}
+        className={`pointer-events-none absolute z-10 overflow-hidden rounded-[2px] bg-[#0C111B]/95 text-cream flex flex-col justify-between p-[0.45%] transition-opacity duration-300 ${
+          isMonitorZoomed ? "opacity-0" : isNight ? "opacity-95" : "opacity-85"
+        }`}
+      >
+        {/* Top OS status bar */}
+        <div className="flex items-center justify-between px-1 py-0.5 border-b border-white/10 text-[5px] sm:text-[7px] lg:text-[8.5px] text-creamMuted leading-none">
+          <span className="truncate">after-hours</span>
+          <span>{clockText}</span>
+        </div>
+
+        {/* 3 Calm Windows: Terminal + Scrolling Code Editor + Time Card */}
+        <div className="flex-1 grid grid-cols-12 gap-[3%] pt-[1.5%] overflow-hidden">
+          {/* Left: Terminal typing "$ build --after-5" */}
+          <div className="col-span-5 rounded-[2px] bg-[#080C14] border border-white/10 p-1 flex flex-col justify-between overflow-hidden">
+            <div className="flex items-center gap-0.5 opacity-55">
+              <span className="w-1 h-1 rounded-full bg-amber/80" />
+              <span className="w-1 h-1 rounded-full bg-creamMuted/50" />
+            </div>
+            <div className="font-mono text-[4.5px] sm:text-[6px] lg:text-[8px] leading-tight text-amberBright truncate">
+              <span>{typedCmd}</span>
+              <span className="terminal-cursor" />
+            </div>
+          </div>
+
+          {/* Center: Slowly scrolling code editor */}
+          <div className="col-span-5 rounded-[2px] bg-[#0E1522] border border-white/10 p-1 overflow-hidden relative">
+            <div
+              className={`font-mono text-[3.8px] sm:text-[5px] lg:text-[6.2px] leading-[1.35] text-creamMuted/80 whitespace-pre ${
+                paused ? "" : "monitor-code-scroll"
+              }`}
+            >
+              {[...CODE_LINES, ...CODE_LINES].join("\n")}
+            </div>
+          </div>
+
+          {/* Right: Tiny clock widget */}
+          <div className="col-span-2 rounded-[2px] bg-[#131C2D] border border-amber/25 p-0.5 flex flex-col items-center justify-center text-center overflow-hidden">
+            <span className="text-[4.5px] sm:text-[6px] lg:text-[7.5px] font-medium text-amber leading-none">
+              {clockText}
+            </span>
+            <span className="hidden sm:block text-[4px] lg:text-[5.5px] text-creamMuted mt-0.5 leading-none">
+              FL
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. ZIMABOARD IRREGULAR BLINKING ACTIVITY LEDS */}
+      <span
+        aria-hidden="true"
+        style={{ left: "26.52%", top: "70.05%" }}
+        className={`pointer-events-none absolute z-10 w-[0.35%] aspect-square rounded-full bg-emerald-400 shadow-[0_0_4px_#34d399] transition-opacity duration-75 ${
+          zimaLeds[0] ? "opacity-90" : "opacity-25"
+        }`}
+      />
+      <span
+        aria-hidden="true"
+        style={{ left: "27.15%", top: "70.05%" }}
+        className={`pointer-events-none absolute z-10 w-[0.32%] aspect-square rounded-full bg-amber shadow-[0_0_5px_#E8A951] transition-opacity duration-75 ${
+          zimaLeds[1] ? "opacity-95" : "opacity-15"
+        }`}
+      />
+      <span
+        aria-hidden="true"
+        style={{ left: "30.78%", top: "70.05%" }}
+        className={`pointer-events-none absolute z-10 w-[0.32%] aspect-square rounded-full bg-sky-400 shadow-[0_0_4px_#38bdf8] transition-opacity duration-75 ${
+          zimaLeds[2] ? "opacity-90" : "opacity-15"
+        }`}
+      />
+
+      {/* 5. TOLU'S LIVE BLINKING CURSOR-TRACKING FACE ON THE PI + SPEECH BUBBLE */}
+      <div
+        aria-hidden="true"
+        style={{
+          left: "39.52%",
+          top: "65.3%",
+          width: "2.58%",
+          height: "3.05%",
+        }}
+        className="pointer-events-none absolute z-10 rounded-[2px] bg-[#0B1622] border border-[#62B6CB]/35 flex items-center justify-center overflow-hidden shadow-[0_0_8px_rgba(122,212,232,0.28)]"
+      >
+        <svg
+          viewBox="0 0 36 28"
+          className="w-full h-full"
+          style={{
+            transform: `translate(${(dx * 2.2).toFixed(2)}px, ${(
+              dy * 1.6
+            ).toFixed(2)}px)`,
+            transition: "transform 110ms ease-out",
+          }}
+        >
+          {/* Left & Right glowing cyan eyes */}
+          {toluBlink ? (
+            <>
+              <rect x="8" y="11" width="6" height="1.8" rx="0.9" fill="#8BE3F5" />
+              <rect x="22" y="11" width="6" height="1.8" rx="0.9" fill="#8BE3F5" />
+            </>
+          ) : (
+            <>
+              <rect x="9" y="8.5" width="4.4" height="5.4" rx="1.6" fill="#8BE3F5" />
+              <rect x="22.6" y="8.5" width="4.4" height="5.4" rx="1.6" fill="#8BE3F5" />
+            </>
+          )}
+          {/* Mouth (animates open slightly when speaking) */}
+          {toluSpeechLine ? (
+            <ellipse cx="18" cy="19.5" rx="3.5" ry="2.3" fill="#8BE3F5" />
+          ) : (
+            <path
+              d="M14.5 18.5 Q18 21.8 21.5 18.5"
+              fill="none"
+              stroke="#8BE3F5"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+            />
+          )}
+        </svg>
+      </div>
+
+      {/* Tolu tiny speech bubble ("hey?" or active spoken line) */}
+      {activeBubbleText && (
+        <div
+          aria-live="polite"
+          style={{
+            left: "40.8%",
+            top: "64.4%",
+            transform: "translate(-50%, -100%)",
+          }}
+          className="pointer-events-none absolute z-20 max-w-[190px] px-2 py-0.5 rounded-md bg-paperStock text-ink border border-ink/25 shadow-md text-[10px] sm:text-[11px] leading-snug text-center"
+        >
+          {activeBubbleText}
+        </div>
+      )}
+
+      {/* 6. POUR-OVER COFFEE BREWING (Drips falling into carafe + slowly rising coffee level + kettle & mug steam) */}
+      {/* Rising coffee level inside the glass carafe */}
+      <div
+        aria-hidden="true"
+        style={{
+          left: "33.45%",
+          top: "76.1%",
+          width: "2.85%",
+          height: "3.4%",
+        }}
+        className="pointer-events-none absolute z-10 overflow-hidden rounded-b-full flex items-end"
+      >
+        <div
+          className={`w-full bg-gradient-to-t from-[#24130B]/85 via-[#4A2816]/75 to-[#8C5230]/65 rounded-b-full ${
+            paused ? "h-[68%]" : "coffee-level-fill"
+          }`}
+        />
+      </div>
+
+      {/* Falling coffee drips from dripper cone tip into carafe */}
+      {!paused && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: "34.65%",
+            top: "73.4%",
+            width: "0.5%",
+            height: "3.6%",
+          }}
+          className="pointer-events-none absolute z-10 overflow-hidden"
+        >
+          <span className="coffee-drip-dot block w-full aspect-square rounded-full bg-[#B97748]" />
+        </div>
+      )}
+
+      {/* Steam curling up from gooseneck kettle spout */}
+      {!paused && (
+        <svg
+          viewBox="0 0 36 48"
+          fill="none"
+          aria-hidden="true"
+          style={{
+            left: "30.6%",
+            top: "63.8%",
+            width: "3.2%",
+            height: "7.8%",
+          }}
+          className="pointer-events-none absolute z-10"
+        >
+          <path
+            d="M18 44C14 33 22 24 17 10"
+            stroke="#F4EDE0"
+            strokeOpacity="0.32"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            className="steam-wisp-1"
+          />
+          <path
+            d="M25 45C28 34 21 25 25 13"
+            stroke="#F4EDE0"
+            strokeOpacity="0.22"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            className="steam-wisp-2"
+          />
+        </svg>
+      )}
+
+      {/* Steam curling up from the ceramic mug on the right */}
+      {!paused && (
+        <svg
+          viewBox="0 0 40 48"
+          fill="none"
+          aria-hidden="true"
+          style={{
+            left: "75.6%",
+            top: "64.2%",
+            width: "4.2%",
+            height: "8.4%",
+          }}
+          className="pointer-events-none absolute z-10"
+        >
+          <path
+            d="M14 42C11 31 18 23 14 11"
+            stroke="#F4EDE0"
+            strokeOpacity="0.34"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            className="steam-wisp-1"
+          />
+          <path
+            d="M25 44C28 32 21 24 26 12"
+            stroke="#F4EDE0"
+            strokeOpacity="0.25"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            className="steam-wisp-2"
+          />
+        </svg>
+      )}
+
+      {/* 7. NIGHT WINDOW RAIN STREAKS & CITY WINDOWS */}
+      {isNight && <WindowRainAndCityOverlay disabled={paused} />}
+    </>
+  );
+}

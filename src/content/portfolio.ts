@@ -1,47 +1,33 @@
 export type DeskObjectId =
   | "hoodie"
-  | "server"
-  | "laptop"
-  | "pi"
+  | "coffee"
+  | "homelab"
+  | "frames"
+  | "badge"
+  | "monitor"
   | "phone"
   | "notebook"
   | "globe"
   | "mug"
   | "camera";
 
-export type ArtifactStyle = "polaroid" | "sticker" | "notebook";
-
-export interface DeskObjectItem {
+export interface DeskDoorItem {
   id: DeskObjectId;
+  hash: string;
+  label: string;
   objectName: string;
-  destinationLabel: string;
-  whisper: string;
-  targetSection?: string;
-  spotlightProjectId?: string;
-  externalHref?: string;
-  showInChipBar?: boolean;
 }
 
 export interface ProjectItem {
   id: string;
   title: string;
-  artifactStyle: ArtifactStyle;
-  illustrationKey:
-    | "majorhub"
-    | "tolu"
-    | "sentinel"
-    | "homelab"
-    | "builtafter5"
-    | "consultancy"
-    | "jobradar";
+  shortTitle: string;
   oneLiner: string;
   detail: string;
   stack: string[];
   status: string;
-  statusTone: "amber" | "sage" | "slate";
   linkLabel?: string;
   linkHref?: string;
-  restingRotate: number;
 }
 
 export interface JourneyStop {
@@ -59,6 +45,11 @@ export interface NotebookEntry {
   tag: string;
 }
 
+export interface MajorHubScreen {
+  src: string;
+  caption: string;
+}
+
 /** Helper so the live site never renders raw [BRACKET] placeholders */
 export function isFilledValue(val: string | undefined): val is string {
   return Boolean(val && val.trim().length > 0 && !val.trim().startsWith("["));
@@ -67,8 +58,7 @@ export function isFilledValue(val: string | undefined): val is string {
 export const PORTFOLIO = {
   meta: {
     name: "Adrian Williams",
-    deskTitle: "Adrian's desk, after hours.",
-    terminalPrompt: "adrian@after-hours:~$",
+    roleLine: "Technical Support Analyst · local government, FL",
     // TODO(Adrian): drop your PDF at public/assets/resume.pdf and change "[RESUME_PDF]" to "/assets/resume.pdf"
     resumePdfPath: "[RESUME_PDF]",
   },
@@ -92,213 +82,238 @@ export const PORTFOLIO = {
     githubUrl: "https://github.com/CsAdrian18",
   },
 
-  nav: [
-    { label: "desk", href: "#desk" },
-    { label: "about", href: "#intro" },
-    { label: "projects", href: "#projects" },
-    { label: "work", href: "#work" },
-    { label: "journey", href: "#journey" },
-    { label: "notes", href: "#notebook" },
-    { label: "contact", href: "#contact" },
-  ],
-
-  deskObjects: [
+  /** Ordered strictly left -> right across the painted desk for natural keyboard Tab order */
+  doors: [
     {
       id: "hoodie",
-      objectName: "Black BA5 hoodie",
-      destinationLabel: "Built After 5",
-      whisper: 'hoodie.ba5 — Built After 5 ("Drop 01 — coming 2027")',
-      targetSection: "projects",
-      spotlightProjectId: "built-after-5",
-      showInChipBar: true,
+      hash: "ba5",
+      label: "Built After 5",
+      objectName: "Black BA5 hoodie on chair",
     },
     {
-      id: "server",
-      objectName: "ZimaBoard home server",
-      destinationLabel: "Homelab",
-      whisper: "zimaboard.local — compact home server + local LLM brain (in progress)",
-      targetSection: "projects",
-      spotlightProjectId: "homelab",
-      showInChipBar: true,
+      id: "frames",
+      hash: "credentials",
+      label: "Education & cert",
+      objectName: "Diploma & certificate wall frames",
     },
     {
-      id: "laptop",
-      objectName: "Curved monitor & keyboard",
-      destinationLabel: "Projects",
-      whisper: "~/projects — 7 after-hours builds on the workbench",
-      targetSection: "projects",
-      showInChipBar: true,
+      id: "coffee",
+      hash: "about",
+      label: "About me",
+      objectName: "Pour-over coffee setup",
     },
     {
-      id: "pi",
-      objectName: "Raspberry Pi (Tolu)",
-      destinationLabel: "Tolu",
-      whisper: 'tolu-pi — "hey tolu?" custom wake word + ZimaBoard LLM brain',
-      targetSection: "projects",
-      spotlightProjectId: "tolu",
-      showInChipBar: true,
+      id: "homelab",
+      hash: "homelab",
+      label: "Homelab & Tolu",
+      objectName: "ZimaBoard server & Raspberry Pi",
+    },
+    {
+      id: "badge",
+      hash: "experience",
+      label: "9-to-5 / Experience",
+      objectName: "Badge on monitor arm",
+    },
+    {
+      id: "monitor",
+      hash: "projects",
+      label: "Projects",
+      objectName: "34-inch ultrawide monitor",
     },
     {
       id: "phone",
-      objectName: "Phone",
-      destinationLabel: "MajorHub",
-      whisper: "MajorHub.app — privacy-first iOS app, coming to the App Store",
-      targetSection: "projects",
-      spotlightProjectId: "majorhub",
-      showInChipBar: true,
+      hash: "majorhub",
+      label: "MajorHub",
+      objectName: "Phone on stand",
     },
     {
       id: "notebook",
-      objectName: "Spiral notebook",
-      destinationLabel: "Writing",
-      whisper: "field-notes.md — late-night notes on Entra ID, local AI & building after 5",
-      targetSection: "notebook",
-      showInChipBar: true,
+      hash: "notes",
+      label: "Writing / notes",
+      objectName: "Open spiral notebook",
     },
     {
       id: "globe",
+      hash: "travel",
+      label: "Travel",
       objectName: "Desk globe",
-      destinationLabel: "Person of the world",
-      whisper: "globe — 5 countries lived, 30+ visited",
-      targetSection: "journey",
-      showInChipBar: true,
     },
     {
       id: "mug",
-      objectName: "Sticky note & mug",
-      destinationLabel: "Contact",
-      whisper: "note — want to build something together?",
-      targetSection: "contact",
-      showInChipBar: true,
+      hash: "contact",
+      label: "Contact",
+      objectName: "Mug & sticky note",
     },
     {
       id: "camera",
-      objectName: "Action camera",
-      destinationLabel: "TikTok (@adriandior1)",
-      whisper: "action-cam — filming after-hours tech content (@adriandior1)",
-      externalHref: "https://www.tiktok.com/@adriandior1",
-      showInChipBar: false,
+      hash: "content",
+      label: "Content",
+      objectName: "Action camera on mini tripod",
     },
-  ] as DeskObjectItem[],
+  ] as DeskDoorItem[],
+
+  about: {
+    heading: "About me",
+    paragraphs: [
+      "I'm Adrian — a third-culture kid who grew up across Panama, Germany, Nigeria, Saudi Arabia, and Spain before moving to Florida for university.",
+      "From 9 to 5, I work as a Technical Support Analyst in local government in FL, handling Microsoft Entra ID, Active Directory, Conditional Access, MFA, and vendor account provisioning.",
+      "After 5, I pour a cup of coffee, turn the desk lamp on, and build apps, local AI hardware, identity tools, and Built After 5.",
+    ],
+  },
+
+  homelabSpec: {
+    heading: "Homelab & Tolu",
+    status: "in progress",
+    whatRunsWhere: [
+      {
+        node: "Raspberry Pi (Tolu)",
+        role: "Desk mic + speaker node running custom wake-word detection (\"hey tolu?\") and driving the mini OLED face.",
+      },
+      {
+        node: "ZimaBoard x86 Server",
+        role: "Compact home server handling local LLM inference over the LAN and self-hosted experiments so audio stays offline.",
+      },
+    ],
+    hardware: [
+      "ZimaBoard single-board server",
+      "Raspberry Pi + mini OLED screen",
+      "Local LAN inference (Python + local LLM)",
+    ],
+    toluLines: [
+      "hey — wake word active, ZimaBoard brain online.",
+      "everything stays on the local network. zero cloud audio.",
+      "still wiring up new local skills after 5.",
+    ],
+  },
+
+  majorhubScreens: [
+    {
+      src: "/majorhub/01-home.webp",
+      caption: "Home — federal college & major outcomes search",
+    },
+    {
+      src: "/majorhub/02-score.webp",
+      caption: "Holistic MajorHub Score — 8-factor ROI & AI resilience",
+    },
+    {
+      src: "/majorhub/03-compare.webp",
+      caption: "Side-by-side major comparison",
+    },
+    {
+      src: "/majorhub/04-quiz.webp",
+      caption: "On-device Major-Fit Quiz (no account required)",
+    },
+  ] as MajorHubScreen[],
 
   projects: [
     {
       id: "majorhub",
       title: "MajorHub",
-      artifactStyle: "polaroid",
-      illustrationKey: "majorhub",
+      shortTitle: "MajorHub",
       oneLiner:
-        "Privacy-first iOS app that helps students pick a major and a university — with a majors & schools database, quiz, side-by-side compare, and holistic MajorHub Score.",
+        "Privacy-first iOS app to compare college majors and universities using U.S. Dept. of Education and BLS outcomes data.",
       detail:
-        "No accounts required; built so students can explore options without handing over personal data.",
-      stack: ["Expo", "React Native", "TypeScript", "iOS"],
+        "Includes a majors & schools database, 7-question fit quiz, side-by-side compare, and holistic MajorHub Score — stored on device with no account required.",
+      stack: ["React Native", "Expo", "TypeScript", "iOS"],
       status: "coming to the App Store",
-      statusTone: "amber",
-      restingRotate: -1.8,
-    },
-    {
-      id: "tolu",
-      title: "Tolu / Pocket AI",
-      artifactStyle: "sticker",
-      illustrationKey: "tolu",
-      oneLiner:
-        'Local voice assistant running on a Raspberry Pi with a custom wake word, using my ZimaBoard home server as its local LLM "brain".',
-      detail:
-        "Voice-in to voice-out on my own hardware so conversations stay inside the room.",
-      stack: ["Raspberry Pi", "Python", "Custom Wake Word", "Local LLM"],
-      status: "in progress",
-      statusTone: "slate",
-      restingRotate: 1.5,
     },
     {
       id: "sentinel-id",
       title: "Sentinel ID",
-      artifactStyle: "notebook",
-      illustrationKey: "sentinel",
+      shortTitle: "Sentinel ID",
       oneLiner:
-        "AI-assisted Microsoft Entra ID identity-security audit tool that inspects tenant posture through Microsoft Graph.",
+        "AI-assisted Microsoft Entra ID identity-security auditor that checks tenant posture via Microsoft Graph.",
       detail:
-        "Read-only, tested on a personal dev tenant — built after hours to explore identity posture checks and approval-gated remediation concepts.",
+        "Read-only, tested on a personal dev tenant — built after hours to explore posture checks and approval-gated remediation workflows.",
       stack: ["Python", "Microsoft Graph", "Streamlit", "Entra ID"],
-      status: "in progress — read-only, personal dev tenant",
-      statusTone: "slate",
-      linkLabel: "Open project on GitHub",
+      status: "read-only, tested on a personal dev tenant",
+      linkLabel: "View Sentinel ID on GitHub",
       linkHref: "https://github.com/CsAdrian18/sentinel-id",
-      restingRotate: -1.2,
+    },
+    {
+      id: "tolu",
+      title: "Tolu",
+      shortTitle: "Tolu",
+      oneLiner:
+        "Local offline voice assistant on a Raspberry Pi with a custom wake word, using my ZimaBoard server as its local LLM brain.",
+      detail:
+        "Voice-in to voice-out on my own desk hardware so conversations stay inside the room.",
+      stack: ["Python", "Raspberry Pi", "Custom Wake Word", "Local LLM"],
+      status: "in progress",
     },
     {
       id: "homelab",
       title: "Homelab",
-      artifactStyle: "polaroid",
-      illustrationKey: "homelab",
+      shortTitle: "Homelab",
       oneLiner:
-        "ZimaBoard home server + Raspberry Pi setup for local AI inference, experiments, and self-hosting.",
+        "ZimaBoard home server + Raspberry Pi setup for local AI inference, self-hosting, and network experiments.",
       detail:
-        "Wiring up local models and self-hosted services on compact, low-power hardware at my desk.",
-      stack: ["ZimaBoard", "Raspberry Pi", "Linux", "Local LLM", "Self-Hosting"],
+        "Low-power hardware running local models and internal services at my desk.",
+      stack: ["ZimaBoard", "Raspberry Pi", "Linux", "Self-Hosting"],
       status: "in progress",
-      statusTone: "slate",
-      restingRotate: 1.7,
-    },
-    {
-      id: "built-after-5",
-      title: "Built After 5",
-      artifactStyle: "sticker",
-      illustrationKey: "builtafter5",
-      oneLiner:
-        "Founder of a clothing brand and community for people building their own projects, brands, and ideas after the 9-to-5.",
-      detail:
-        "Heavyweight pieces and late-night studio ethos (@builtafter5.studio).",
-      stack: ["Brand Direction", "Apparel", "Community", "@builtafter5.studio"],
-      status: "Drop 01 — coming 2027",
-      statusTone: "amber",
-      linkLabel: "Visit Built After 5",
-      linkHref: "https://builtafter5studio.com",
-      restingRotate: -1.5,
-    },
-    {
-      id: "family-consultancy",
-      title: "Study-Abroad Consultancy Site",
-      artifactStyle: "polaroid",
-      illustrationKey: "consultancy",
-      oneLiner:
-        "Rebuilding the family business website for a study-abroad consultancy, deployed on Cloudflare.",
-      detail:
-        "Clean static architecture with Cloudflare Pages Functions for prospective international students.",
-      stack: ["HTML", "CSS", "JavaScript", "Cloudflare Pages"],
-      status: "in progress",
-      statusTone: "slate",
-      restingRotate: 1.3,
     },
     {
       id: "jobradar",
       title: "JobRadar",
-      artifactStyle: "notebook",
-      illustrationKey: "jobradar",
+      shortTitle: "JobRadar",
       oneLiner:
-        "Personal tool that scores and ranks fresh IT & security job postings directly against my resumes.",
+        "Personal tool that scores and ranks fresh IT and security job postings directly against my resumes.",
       detail:
-        "Cuts through noisy job boards by comparing posting requirements against actual hands-on skills.",
+        "Filters noisy job boards down to postings that match actual hands-on identity and systems experience.",
       stack: ["Python", "Resume Matching", "Automation"],
-      status: "planned / in progress",
-      statusTone: "slate",
-      restingRotate: -1.4,
+      status: "in progress",
+    },
+    {
+      id: "willtech",
+      title: "Willtech site",
+      shortTitle: "Willtech site",
+      oneLiner:
+        "Website rebuild for the family study-in-Germany consultancy, deployed on Cloudflare Pages.",
+      detail:
+        "Clean static frontend and Pages Functions tailored for prospective international students.",
+      stack: ["HTML", "CSS", "JavaScript", "Cloudflare Pages"],
+      status: "in progress",
+    },
+    {
+      id: "built-after-5",
+      title: "Built After 5",
+      shortTitle: "BA5",
+      oneLiner:
+        "Clothing brand and community for people building projects, brands, and ideas after their 9-to-5.",
+      detail:
+        "Heavyweight pieces and late-night studio culture (@builtafter5.studio).",
+      stack: ["Brand", "Apparel", "Community"],
+      status: "Drop 01 — coming 2027",
+      linkLabel: "Visit builtafter5studio.com",
+      linkHref: "https://builtafter5studio.com",
     },
   ] as ProjectItem[],
 
   work: {
-    heading: "Work & Credentials",
+    heading: "9-to-5 Experience",
     role: {
       title: "Technical Support Analyst",
       employer: "local government, FL",
       period: "Sep 2025 – present",
       summary:
-        "Keeping identities, endpoints, and day-to-day access reliable and secure across a public-sector environment while owning vendor network account provisioning end to end.",
+        "Identity, access, and endpoint administration across a public-sector environment, with end-to-end ownership of vendor network account provisioning.",
       highlights: [
-        "Identity & access administration across Microsoft Entra ID, Active Directory, Intune, Conditional Access, and MFA.",
-        "Owns vendor network account provisioning end to end — creating accounts across Entra ID / AD / M365 and vendor remote-access setup.",
-        "Administers Microsoft 365 and Exchange mailboxes, licensing, groups, and shared permissions.",
-        "Automates routine directory and support tasks with PowerShell; resolves remote and ticketed incidents via BeyondTrust Remote Support and SolarWinds Service Desk.",
+        "Administers identities, groups, and policies across Microsoft Entra ID, Active Directory, Intune, Conditional Access, and MFA.",
+        "Owns vendor network account provisioning end to end across Entra ID, Active Directory, Microsoft 365, and vendor remote access.",
+        "Manages Microsoft 365 and Exchange Online mailboxes, licensing, distribution groups, and shared permissions.",
+        "Automates directory tasks with PowerShell and resolves remote and ticketed incidents with BeyondTrust Remote Support and SolarWinds Service Desk.",
+      ],
+      tools: [
+        "Microsoft Entra ID",
+        "Active Directory",
+        "Conditional Access",
+        "MFA",
+        "Microsoft Intune",
+        "Microsoft 365",
+        "Exchange Online",
+        "PowerShell",
+        "BeyondTrust",
+        "SolarWinds Service Desk",
       ],
     },
     education: {
@@ -313,41 +328,25 @@ export const PORTFOLIO = {
         status: "Active",
       },
     ],
-    skillGroups: [
-      {
-        label: "Identity & Access",
-        items: [
-          "Microsoft Entra ID",
-          "Active Directory",
-          "Conditional Access",
-          "MFA",
-          "Vendor Account Provisioning",
-          "Microsoft Intune",
-        ],
-      },
-      {
-        label: "Systems & Support",
-        items: [
-          "Microsoft 365",
-          "Exchange Online",
-          "PowerShell",
-          "BeyondTrust Remote Support",
-          "SolarWinds Service Desk",
-        ],
-      },
-      {
-        label: "Builder Stack",
-        items: [
-          "Python",
-          "Microsoft Graph API",
-          "TypeScript / React Native (Expo)",
-          "HTML / CSS / JavaScript",
-          "Next.js",
-          "ZimaBoard & Raspberry Pi",
-          "Cloudflare Pages",
-        ],
-      },
-    ],
+  },
+
+  contentCreator: {
+    heading: "Tech Content",
+    handle: "@adriandior1",
+    url: "https://www.tiktok.com/@adriandior1",
+    blurb:
+      "Short videos on tech, homelab hardware, identity security, and building projects after 5.",
+  },
+
+  builtAfter5: {
+    heading: "Built After 5",
+    status: "Drop 01 — coming 2027",
+    blurb:
+      "A clothing brand and community for people clocking out of their 9-to-5 and putting real hours into their own projects, software, and creative work.",
+    siteLabel: "builtafter5studio.com",
+    siteUrl: "https://builtafter5studio.com",
+    igLabel: "@builtafter5.studio",
+    igUrl: "https://instagram.com/builtafter5.studio",
   },
 
   journey: {
@@ -407,27 +406,25 @@ export const PORTFOLIO = {
   },
 
   notebook: {
-    heading: "Field notes",
-    subheading:
-      "Scraps from the desk while wiring up hardware, learning Entra ID security, and building after 5.",
+    heading: "Desk notebook",
     entries: [
       {
         id: "note-01",
         title: "Security tools should help admins think, not auto-click",
-        note: "Why Sentinel ID is read-only and tested on a personal Microsoft 365 dev tenant: seeing why a Conditional Access policy or stale account matters beats blind automation every time.",
-        tag: "Read-only, personal dev tenant",
+        note: "Why Sentinel ID is read-only and tested on a personal Microsoft 365 dev tenant: seeing why a Conditional Access policy or stale account matters beats blind automation.",
+        tag: "Identity & Entra ID",
       },
       {
         id: "note-02",
         title: "Giving a Raspberry Pi a ZimaBoard brain",
-        note: "Keeping wake-word detection on the Pi and offloading LLM reasoning over the LAN to the ZimaBoard keeps Tolu compact on the desk without sending voice audio to the cloud.",
+        note: "Keeping wake-word detection on the Pi and offloading LLM reasoning over the LAN to the ZimaBoard keeps Tolu small on the desk without sending mic audio to the cloud.",
         tag: "Tolu & Homelab",
       },
       {
         id: "note-03",
         title: "Why I'm building Built After 5",
-        note: "Most builders I respect have a day job, classes, or responsibilities — and still carve out two quiet hours at 11pm to make something real.",
-        tag: "Est. 2027",
+        note: "Most builders I respect have a day job or classes and still carve out two quiet hours at night to make something of their own.",
+        tag: "Drop 01 · 2027",
       },
     ] as NotebookEntry[],
   },

@@ -1,0 +1,1236 @@
+"use client";
+
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from "react";
+import { useReducedMotion } from "framer-motion";
+import { PORTFOLIO, DeskObjectId, DeskDoorItem } from "@/content/portfolio";
+import { Volume2, VolumeX, Compass, ChevronDown } from "lucide-react";
+import LiveDeskOverlays from "./LiveDeskOverlays";
+import ZoomedScenePanels, { ViewportRect } from "./ZoomedScenePanels";
+import ResumeView from "./ResumeView";
+import { AmbientSoundEngine } from "./AmbientSoundEngine";
+import { preloadPaintedGlobe3D } from "./preloadGlobe";
+
+type TimeMode = "night" | "day";
+
+interface HotspotConfig {
+  left: number; // %
+  top: number; // %
+  width: number; // %
+  height: number; // %
+  centerX: number; // %
+  centerY: number; // %
+  /** Camera focus point in % of stage and zoom factor on desktop */
+  camX: number;
+  camY: number;
+  zoom: number;
+  /** Viewport anchor ratio (0..1) where camX/camY lands on desktop so anchored card fits cleanly */
+  anchorX: number;
+  anchorY: number;
+  tooltipAlign?: "left" | "center" | "right";
+}
+
+const HOTSPOTS: Record<DeskObjectId, HotspotConfig> = {
+  hoodie: {
+    left: 2.0,
+    top: 53.0,
+    width: 21.5,
+    height: 45.0,
+    centerX: 13.0,
+    centerY: 74.0,
+    camX: 15.0,
+    camY: 73.0,
+    zoom: 2.15,
+    anchorX: 0.28,
+    anchorY: 0.54,
+    tooltipAlign: "left",
+  },
+  frames: {
+    left: 16.8,
+    top: 14.0,
+    width: 18.8,
+    height: 12.8,
+    centerX: 26.2,
+    centerY: 20.4,
+    camX: 26.2,
+    camY: 21.0,
+    zoom: 2.65,
+    anchorX: 0.3,
+    anchorY: 0.44,
+    tooltipAlign: "center",
+  },
+  coffee: {
+    left: 25.5,
+    top: 71.5,
+    width: 12.4,
+    height: 10.5,
+    centerX: 31.8,
+    centerY: 76.0,
+    camX: 31.8,
+    camY: 75.0,
+    zoom: 2.85,
+    anchorX: 0.28,
+    anchorY: 0.56,
+    tooltipAlign: "center",
+  },
+  homelab: {
+    left: 25.2,
+    top: 63.6,
+    width: 8.3,
+    height: 7.8,
+    centerX: 35.0,
+    centerY: 68.0,
+    camX: 35.0,
+    camY: 68.0,
+    zoom: 2.75,
+    anchorX: 0.27,
+    anchorY: 0.52,
+    tooltipAlign: "center",
+  },
+  badge: {
+    left: 44.9,
+    top: 62.3,
+    width: 3.5,
+    height: 9.2,
+    centerX: 46.5,
+    centerY: 67.0,
+    camX: 46.5,
+    camY: 66.8,
+    zoom: 3.2,
+    anchorX: 0.27,
+    anchorY: 0.52,
+    tooltipAlign: "center",
+  },
+  monitor: {
+    left: 37.2,
+    top: 42.5,
+    width: 25.6,
+    height: 19.8,
+    centerX: 50.0,
+    centerY: 52.5,
+    camX: 50.0,
+    camY: 52.7,
+    zoom: 3.15,
+    anchorX: 0.5,
+    anchorY: 0.49,
+    tooltipAlign: "center",
+  },
+  phone: {
+    left: 65.7,
+    top: 61.5,
+    width: 4.8,
+    height: 12.6,
+    centerX: 68.1,
+    centerY: 67.8,
+    camX: 68.1,
+    camY: 67.8,
+    zoom: 3.85,
+    anchorX: 0.3,
+    anchorY: 0.52,
+    tooltipAlign: "center",
+  },
+  notebook: {
+    left: 62.0,
+    top: 74.5,
+    width: 12.8,
+    height: 9.8,
+    centerX: 68.4,
+    centerY: 79.2,
+    camX: 68.4,
+    camY: 79.0,
+    zoom: 2.85,
+    anchorX: 0.72,
+    anchorY: 0.56,
+    tooltipAlign: "center",
+  },
+  globe: {
+    left: 71.4,
+    top: 53.6,
+    width: 8.0,
+    height: 17.8,
+    centerX: 75.4,
+    centerY: 60.75,
+    camX: 75.4,
+    camY: 60.75,
+    zoom: 3.8,
+    anchorX: 0.72,
+    anchorY: 0.56,
+    tooltipAlign: "center",
+  },
+  mug: {
+    left: 75.2,
+    top: 71.8,
+    width: 5.4,
+    height: 10.0,
+    centerX: 79.5,
+    centerY: 78.0,
+    camX: 79.5,
+    camY: 77.5,
+    zoom: 2.85,
+    anchorX: 0.73,
+    anchorY: 0.56,
+    tooltipAlign: "right",
+  },
+  camera: {
+    left: 79.9,
+    top: 59.8,
+    width: 5.5,
+    height: 18.0,
+    centerX: 82.5,
+    centerY: 67.0,
+    camX: 82.5,
+    camY: 67.0,
+    zoom: 2.95,
+    anchorX: 0.73,
+    anchorY: 0.52,
+    tooltipAlign: "right",
+  },
+};
+
+const TOP_BAR_H = 48;
+
+export default function FullScreenDeskApp() {
+  const prefersReducedMotion = Boolean(useReducedMotion());
+
+  const [timeMode, setTimeMode] = useState<TimeMode>("night");
+  const [lampOn, setLampOn] = useState<boolean>(true);
+  const [soundOn, setSoundOn] = useState<boolean>(false);
+  const [tabHidden, setTabHidden] = useState<boolean>(false);
+
+  const [hoveredId, setHoveredId] = useState<DeskObjectId | null>(null);
+  const [activeDoorId, setActiveDoorId] = useState<DeskObjectId | null>(null);
+  const [panelSettled, setPanelSettled] = useState<boolean>(false);
+  const [globeExpanded, setGlobeExpanded] = useState<boolean>(false);
+  const [resumeOpen, setResumeOpen] = useState<boolean>(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+
+  // Progressive 4000w high-res image upgrade loaded ONLY when zooming in
+  const [want4000w, setWant4000w] = useState<boolean>(false);
+  const [loaded4000, setLoaded4000] = useState<{
+    nightOn: boolean;
+    nightOff: boolean;
+    day: boolean;
+  }>({ nightOn: false, nightOff: false, day: false });
+
+  // Viewport & Mobile Panning state
+  const [viewport, setViewport] = useState<{ w: number; h: number }>({
+    w: 1440,
+    h: 900,
+  });
+  const [mobilePanX, setMobilePanX] = useState<number>(50); // starts zoomed on center of desk (50%)
+  const [cursorNorm, setCursorNorm] = useState<{ x: number; y: number }>({
+    x: 0.5,
+    y: 0.55,
+  });
+  const [toluSpeechIdx, setToluSpeechIdx] = useState<number | null>(null);
+
+  const soundEngineRef = useRef<AmbientSoundEngine | null>(null);
+  const doorButtonRefs = useRef<Partial<Record<DeskObjectId, HTMLButtonElement | null>>>({});
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toluTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const panDragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startPan: number;
+    moved: boolean;
+  }>({ active: false, startX: 0, startPan: 50, moved: false });
+
+  const isMobile = viewport.w < 768;
+  const isNight = timeMode === "night";
+  const isLampLit = isNight && lampOn;
+  const overlaysPaused = prefersReducedMotion || tabHidden || resumeOpen;
+
+  // Measure viewport
+  useEffect(() => {
+    const updateSize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    };
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
+  // Pause overlays & audio when browser tab is hidden
+  useEffect(() => {
+    const onVis = () => {
+      const hidden = document.hidden;
+      setTabHidden(hidden);
+      soundEngineRef.current?.setTabHidden(hidden);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  // Cleanup audio & timers on unmount
+  useEffect(() => {
+    return () => {
+      soundEngineRef.current?.dispose();
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (toluTimerRef.current) clearTimeout(toluTimerRef.current);
+    };
+  }, []);
+
+  const toggleSound = () => {
+    if (!soundEngineRef.current) {
+      soundEngineRef.current = new AmbientSoundEngine();
+    }
+    setSoundOn((prev) => {
+      const next = !prev;
+      if (next) {
+        soundEngineRef.current?.start();
+      } else {
+        soundEngineRef.current?.stop();
+      }
+      return next;
+    });
+  };
+
+  const toggleLamp = () => {
+    if (timeMode === "day") {
+      setTimeMode("night");
+      setLampOn(true);
+      soundEngineRef.current?.playLampClick(true);
+      return;
+    }
+    setLampOn((prev) => {
+      const next = !prev;
+      soundEngineRef.current?.playLampClick(next);
+      return next;
+    });
+  };
+
+  const triggerToluTalk = useCallback(() => {
+    if (toluTimerRef.current) clearTimeout(toluTimerRef.current);
+    setToluSpeechIdx((prev) =>
+      prev === null
+        ? 0
+        : (prev + 1) % PORTFOLIO.homelabSpec.toluLines.length
+    );
+    toluTimerRef.current = setTimeout(() => {
+      setToluSpeechIdx(null);
+    }, 4500);
+  }, []);
+
+  const openDoor = useCallback(
+    (id: DeskObjectId, updateHash = true) => {
+      setShortcutsOpen(false);
+      setResumeOpen(false);
+      setHoveredId(null);
+      setWant4000w(true);
+
+      if (id === "globe") {
+        preloadPaintedGlobe3D();
+      }
+
+      const door = PORTFOLIO.doors.find((d) => d.id === id);
+      if (updateHash && door && typeof window !== "undefined") {
+        window.history.replaceState(null, "", `#${door.hash}`);
+      }
+
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      setActiveDoorId(id);
+
+      if (prefersReducedMotion) {
+        setPanelSettled(true);
+        setGlobeExpanded(id === "globe");
+      } else {
+        setPanelSettled(false);
+        setGlobeExpanded(false);
+        settleTimerRef.current = setTimeout(() => {
+          setPanelSettled(true);
+          if (id === "globe") {
+            setGlobeExpanded(true);
+          }
+        }, 650);
+      }
+    },
+    [prefersReducedMotion]
+  );
+
+  const closeDoor = useCallback(
+    (restoreFocus = true) => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      const prevDoor = activeDoorId;
+      setActiveDoorId(null);
+      setPanelSettled(false);
+      setGlobeExpanded(false);
+      setShortcutsOpen(false);
+
+      if (typeof window !== "undefined" && window.location.hash) {
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search
+        );
+      }
+
+      if (restoreFocus && prevDoor) {
+        requestAnimationFrame(() => {
+          doorButtonRefs.current[prevDoor]?.focus();
+        });
+      }
+    },
+    [activeDoorId]
+  );
+
+  const openResumeView = useCallback(() => {
+    setShortcutsOpen(false);
+    setActiveDoorId(null);
+    setPanelSettled(false);
+    setGlobeExpanded(false);
+    setResumeOpen(true);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "#resume");
+    }
+  }, []);
+
+  const closeResumeView = useCallback(() => {
+    setResumeOpen(false);
+    if (typeof window !== "undefined" && window.location.hash === "#resume") {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
+    }
+  }, []);
+
+  // Deep-link URL hash sync (#projects, #homelab, #majorhub, #experience, #credentials, #notes, #travel, #ba5, #content, #contact, #about, #resume)
+  useEffect(() => {
+    const applyHash = () => {
+      const raw = window.location.hash.replace(/^#/, "").trim().toLowerCase();
+      if (!raw) return;
+      if (raw === "resume") {
+        openResumeView();
+        return;
+      }
+      const matched = PORTFOLIO.doors.find(
+        (d) => d.hash.toLowerCase() === raw || d.id.toLowerCase() === raw
+      );
+      if (matched) {
+        openDoor(matched.id, false);
+      }
+    };
+
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, [openDoor, openResumeView]);
+
+  // Step prev/next object door
+  const stepDoor = useCallback(
+    (dir: -1 | 1) => {
+      if (!activeDoorId) return;
+      const idx = PORTFOLIO.doors.findIndex((d) => d.id === activeDoorId);
+      if (idx < 0) return;
+      const nextIdx =
+        (idx + dir + PORTFOLIO.doors.length) % PORTFOLIO.doors.length;
+      openDoor(PORTFOLIO.doors[nextIdx].id, true);
+    },
+    [activeDoorId, openDoor]
+  );
+
+  // Global keyboard controls: Esc closes menu / Resume / zoomed door; Left/Right arrows cycle doors
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (shortcutsOpen) {
+          e.preventDefault();
+          setShortcutsOpen(false);
+          return;
+        }
+        if (resumeOpen) {
+          e.preventDefault();
+          closeResumeView();
+          return;
+        }
+        if (activeDoorId) {
+          e.preventDefault();
+          closeDoor(true);
+        }
+      } else if (activeDoorId && !resumeOpen) {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          stepDoor(-1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          stepDoor(1);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    activeDoorId,
+    closeDoor,
+    closeResumeView,
+    resumeOpen,
+    shortcutsOpen,
+    stepDoor,
+  ]);
+
+  /* =========================================================================
+     UNIFIED 16:9 STAGE & CAMERA TRANSFORM MATH (Desktop + Mobile Pan/Zoom)
+  ========================================================================= */
+  const areaW = Math.max(320, viewport.w);
+  const areaH = Math.max(320, viewport.h - TOP_BAR_H);
+
+  const cameraLayout = useMemo(() => {
+    if (isMobile) {
+      // Mobile: Start zoomed on center of desk; swipe left/right pans across desk; tap object zooms into upper viewport above bottom sheet
+      const baseH = Math.round(areaH * 0.92);
+      const baseW = Math.round((baseH * 16) / 9);
+
+      if (activeDoorId) {
+        const spot = HOTSPOTS[activeDoorId];
+        const z = 1.38;
+        const tx = areaW * 0.5 - (spot.centerX / 100) * baseW * z;
+        const ty = areaH * 0.22 - (spot.centerY / 100) * baseH * z;
+        return {
+          stageW: baseW,
+          stageH: baseH,
+          tx,
+          ty,
+          scale: z,
+        };
+      }
+
+      const rawTx = areaW * 0.5 - (mobilePanX / 100) * baseW;
+      const minTx = Math.min(0, areaW - baseW);
+      const tx = Math.max(minTx, Math.min(0, rawTx));
+      const ty = Math.round((areaH - baseH) * 0.35);
+
+      return {
+        stageW: baseW,
+        stageH: baseH,
+        tx,
+        ty,
+        scale: 1,
+      };
+    }
+
+    // Desktop: Full uncropped 16:9 stage fitted inside areaW x areaH
+    const fitByWidthH = (areaW * 9) / 16;
+    const stageW = fitByWidthH <= areaH ? areaW : (areaH * 16) / 9;
+    const stageH = (stageW * 9) / 16;
+
+    if (!activeDoorId) {
+      return {
+        stageW,
+        stageH,
+        tx: (areaW - stageW) / 2,
+        ty: (areaH - stageH) / 2,
+        scale: 1,
+      };
+    }
+
+    const spot = HOTSPOTS[activeDoorId];
+    const z = spot.zoom;
+    const rawTx = areaW * spot.anchorX - (spot.camX / 100) * stageW * z;
+    const rawTy = areaH * spot.anchorY - (spot.camY / 100) * stageH * z;
+
+    // Gentle bounds clamp so zooming near edges doesn't expose huge blank margins
+    const minTx = areaW - stageW * z - areaW * 0.08;
+    const maxTx = areaW * 0.08;
+    const minTy = areaH - stageH * z - areaH * 0.1;
+    const maxTy = areaH * 0.1;
+
+    return {
+      stageW,
+      stageH,
+      tx: Math.max(minTx, Math.min(maxTx, rawTx)),
+      ty: Math.max(minTy, Math.min(maxTy, rawTy)),
+      scale: z,
+    };
+  }, [activeDoorId, areaH, areaW, isMobile, mobilePanX]);
+
+  // Project key painted screen rectangles to exact fixed viewport pixels for crisp 1:1 DOM rendering
+  const projectStageBox = useCallback(
+    (leftPct: number, topPct: number, wPct: number, hPct: number): ViewportRect => {
+      const { stageW, stageH, tx, ty, scale } = cameraLayout;
+      return {
+        left: tx + (leftPct / 100) * stageW * scale,
+        top: TOP_BAR_H + ty + (topPct / 100) * stageH * scale,
+        width: (wPct / 100) * stageW * scale,
+        height: (hPct / 100) * stageH * scale,
+      };
+    },
+    [cameraLayout]
+  );
+
+  const monitorScreenRect = useMemo(
+    () => projectStageBox(37.8, 43.6, 24.4, 18.2),
+    [projectStageBox]
+  );
+
+  const phoneScreenRect = useMemo(
+    () => projectStageBox(66.55, 62.4, 3.35, 10.2),
+    [projectStageBox]
+  );
+
+  const globeOriginRect = useMemo(
+    () => projectStageBox(71.6, 54.0, 7.6, 13.5),
+    [projectStageBox]
+  );
+
+  // Mobile swipe left/right pan handlers
+  const handleStagePointerDown = (e: React.PointerEvent) => {
+    if (!isMobile || activeDoorId) return;
+    panDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startPan: mobilePanX,
+      moved: false,
+    };
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent) => {
+    // Update normalized cursor position for Tolu eye tracking
+    const relX = (e.clientX - cameraLayout.tx) / (cameraLayout.stageW * cameraLayout.scale);
+    const relY =
+      (e.clientY - TOP_BAR_H - cameraLayout.ty) /
+      (cameraLayout.stageH * cameraLayout.scale);
+    if (relX >= 0 && relX <= 1 && relY >= 0 && relY <= 1) {
+      setCursorNorm({ x: relX, y: relY });
+    }
+
+    if (isMobile && panDragRef.current.active && !activeDoorId) {
+      const dx = e.clientX - panDragRef.current.startX;
+      if (Math.abs(dx) > 6) {
+        panDragRef.current.moved = true;
+      }
+      const panDeltaPct = (-dx / cameraLayout.stageW) * 100;
+      const nextPan = Math.max(
+        16,
+        Math.min(84, panDragRef.current.startPan + panDeltaPct)
+      );
+      setMobilePanX(nextPan);
+    }
+  };
+
+  const handleStagePointerUp = () => {
+    panDragRef.current.active = false;
+    setTimeout(() => {
+      panDragRef.current.moved = false;
+    }, 0);
+  };
+
+  const activeHoverSpot = hoveredId ? HOTSPOTS[hoveredId] : null;
+  const activePaintBgUrl = !isNight
+    ? "/scene/desk-day-2600.webp"
+    : lampOn
+    ? "/scene/desk-night-on-2600.webp"
+    : "/scene/desk-night-off-2600.webp";
+
+  const toluSpeechLine =
+    toluSpeechIdx !== null
+      ? PORTFOLIO.homelabSpec.toluLines[toluSpeechIdx] ?? null
+      : null;
+
+  return (
+    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#080C14] text-cream select-none">
+      {/* Preload priority 2600w (1600w mobile) AVIF hero desk render — 4000w is reserved strictly for zooming */}
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        imageSrcSet="/scene/desk-night-on-1600.avif 1600w, /scene/desk-night-on-2600.avif 2600w"
+        imageSizes="(max-width: 1024px) 1600px, 2600px"
+      />
+
+      {/* =====================================================================
+          TINY TOP BAR (Name Left · Shortcuts, 9–5/After 5, Sound, Resume View Right)
+      ===================================================================== */}
+      <header className="relative z-50 h-12 shrink-0 px-3 sm:px-5 border-b border-nightBorder/80 bg-[#080C14]/95 backdrop-blur-md flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (resumeOpen) closeResumeView();
+            if (activeDoorId) closeDoor(false);
+          }}
+          className="font-serif text-lg sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
+        >
+          <span className="sm:hidden">Adrian</span>
+          <span className="hidden sm:inline">{PORTFOLIO.meta.name}</span>
+        </button>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Object Shortcuts Menu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen((o) => !o)}
+              aria-expanded={shortcutsOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-cream transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5 text-amber" />
+              <span className="hidden sm:inline">Desk items</span>
+              <ChevronDown className="w-3 h-3 text-creamMuted" />
+            </button>
+
+            {shortcutsOpen && (
+              <div
+                role="menu"
+                aria-label="Jump to desk item"
+                className="absolute right-0 mt-1.5 w-56 rounded-xl bg-[#0E1524] border border-nightBorder shadow-2xl p-1.5 z-50 grid grid-cols-1 gap-0.5"
+              >
+                {PORTFOLIO.doors.map((door: DeskDoorItem) => {
+                  const isCurrent = activeDoorId === door.id && !resumeOpen;
+                  return (
+                    <button
+                      key={door.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => openDoor(door.id, true)}
+                      className={`w-full text-left px-3 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                        isCurrent
+                          ? "bg-amber text-night font-semibold"
+                          : "text-cream hover:bg-nightSurface"
+                      }`}
+                    >
+                      <span>{door.label}</span>
+                      <span
+                        className={`text-[10px] ${
+                          isCurrent ? "text-night/75" : "text-creamMuted"
+                        }`}
+                      >
+                        #{door.hash}
+                      </span>
+                    </button>
+                  );
+                })}
+                <div className="my-1 border-t border-nightBorder" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    toggleLamp();
+                    setShortcutsOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-creamMuted hover:text-cream hover:bg-nightSurface flex items-center justify-between"
+                >
+                  <span>Desk lamp</span>
+                  <span>{isLampLit ? "On" : "Off"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* After 5 / 9–5 Switch */}
+          <div
+            role="group"
+            aria-label="Time of day lighting"
+            className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-xs"
+          >
+            <button
+              type="button"
+              onClick={() => setTimeMode("night")}
+              aria-pressed={isNight}
+              className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                isNight
+                  ? "bg-amber text-night"
+                  : "text-creamMuted hover:text-cream"
+              }`}
+            >
+              After 5
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimeMode("day")}
+              aria-pressed={!isNight}
+              className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                !isNight
+                  ? "bg-amber text-night"
+                  : "text-creamMuted hover:text-cream"
+              }`}
+            >
+              9–5
+            </button>
+          </div>
+
+          {/* Ambient Sound Toggle (off by default) */}
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            aria-label={
+              soundOn
+                ? "Mute ambient rain, hum, and coffee drip sound"
+                : "Enable ambient rain, hum, and coffee drip sound"
+            }
+            className="inline-flex items-center justify-center min-w-[34px] min-h-[34px] px-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
+          >
+            {soundOn ? (
+              <Volume2 className="w-3.5 h-3.5 text-amber" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-creamMuted/75" />
+            )}
+          </button>
+
+          {/* Resume View Link (Always visible on desktop & mobile) */}
+          <button
+            type="button"
+            onClick={() =>
+              resumeOpen ? closeResumeView() : openResumeView()
+            }
+            aria-pressed={resumeOpen}
+            className={`min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-lg text-xs font-medium transition-colors border ${
+              resumeOpen
+                ? "bg-amber text-night border-amber font-semibold"
+                : "bg-nightSurface hover:bg-nightCard text-cream border-amber/55"
+            }`}
+          >
+            Resume view
+          </button>
+        </div>
+      </header>
+
+      {/* =====================================================================
+          FULL-SCREEN INTERACTIVE PAINTED DESK VIEWPORT
+      ===================================================================== */}
+      <main
+        id="desk-viewport"
+        aria-label="Adrian's interactive studio desk"
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={handleStagePointerUp}
+        onPointerCancel={handleStagePointerUp}
+        className="relative flex-1 w-full overflow-hidden bg-[#080C14] touch-none"
+      >
+        {/* 16:9 Painted Stage with Smooth 700ms Camera Pan & Zoom */}
+        <div
+          id="desk-painted-stage"
+          style={{
+            width: `${cameraLayout.stageW}px`,
+            height: `${cameraLayout.stageH}px`,
+            transformOrigin: "0 0",
+            transform: `translate3d(${cameraLayout.tx.toFixed(
+              1
+            )}px, ${cameraLayout.ty.toFixed(1)}px, 0) scale(${
+              cameraLayout.scale
+            })`,
+            transition:
+              prefersReducedMotion || panDragRef.current.active
+                ? "none"
+                : "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+          className="relative will-change-transform"
+        >
+          {/* BASE RENDER 1 — NIGHT LAMP ON (Loads 2600w on desktop / 1600w on mobile first) */}
+          <picture>
+            <source
+              type="image/avif"
+              srcSet="/scene/desk-night-on-1600.avif 1600w, /scene/desk-night-on-2600.avif 2600w"
+              sizes="(max-width: 1024px) 1600px, 2600px"
+            />
+            <source
+              type="image/webp"
+              srcSet="/scene/desk-night-on-1600.webp 1600w, /scene/desk-night-on-2600.webp 2600px"
+              sizes="(max-width: 1024px) 1600px, 2600px"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/scene/desk-night-on.png"
+              alt="Painted gouache illustration of Adrian's wide desk studio at night with a 34-inch ultrawide monitor, pour-over coffee, ZimaBoard, Raspberry Pi, globe, and plants"
+              width={2600}
+              height={1463}
+              fetchPriority="high"
+              decoding="sync"
+              loading="eager"
+              draggable={false}
+              className="w-full h-full object-cover block"
+            />
+          </picture>
+
+          {/* Lazy 4000w Ultra-Sharp Upgrade for Night Lamp ON (loaded ONLY on zoom) */}
+          {want4000w && (
+            <picture
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                loaded4000.nightOn && isNight && lampOn
+                  ? "opacity-100"
+                  : "opacity-0"
+              }`}
+            >
+              <source
+                type="image/avif"
+                srcSet="/scene/desk-night-on-4000.avif"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/scene/desk-night-on-4000.webp"
+                alt=""
+                onLoad={() =>
+                  setLoaded4000((s) => ({ ...s, nightOn: true }))
+                }
+                draggable={false}
+                className="w-full h-full object-cover block"
+              />
+            </picture>
+          )}
+
+          {/* BASE RENDER 2 — NIGHT LAMP OFF */}
+          <picture
+            aria-hidden={!(isNight && !lampOn)}
+            className={`pointer-events-none absolute inset-0 ${
+              prefersReducedMotion
+                ? ""
+                : "transition-opacity duration-[400ms] ease-in-out"
+            } ${isNight && !lampOn ? "opacity-100" : "opacity-0"}`}
+          >
+            <source
+              type="image/avif"
+              srcSet="/scene/desk-night-off-1600.avif 1600w, /scene/desk-night-off-2600.avif 2600w"
+              sizes="(max-width: 1024px) 1600px, 2600px"
+            />
+            <source
+              type="image/webp"
+              srcSet="/scene/desk-night-off-1600.webp 1600w, /scene/desk-night-off-2600.webp 2600w"
+              sizes="(max-width: 1024px) 1600px, 2600px"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/scene/desk-night-off.png"
+              alt=""
+              width={2600}
+              height={1463}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="w-full h-full object-cover block"
+            />
+          </picture>
+
+          {want4000w && isNight && !lampOn && (
+            <picture
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                loaded4000.nightOff ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <source
+                type="image/avif"
+                srcSet="/scene/desk-night-off-4000.avif"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/scene/desk-night-off-4000.webp"
+                alt=""
+                onLoad={() =>
+                  setLoaded4000((s) => ({ ...s, nightOff: true }))
+                }
+                draggable={false}
+                className="w-full h-full object-cover block"
+              />
+            </picture>
+          )}
+
+          {/* BASE RENDER 3 — 9–5 DAYLIGHT */}
+          <picture
+            aria-hidden={isNight}
+            className={`pointer-events-none absolute inset-0 ${
+              prefersReducedMotion
+                ? ""
+                : "transition-opacity duration-[400ms] ease-in-out"
+            } ${!isNight ? "opacity-100" : "opacity-0"}`}
+          >
+            <source
+              type="image/avif"
+              srcSet="/scene/desk-day-1600.avif 1600w, /scene/desk-day-2600.avif 2600w"
+              sizes="(max-width: 1024px) 1600px, 2600px"
+            />
+            <source
+              type="image/webp"
+              srcSet="/scene/desk-day-1600.webp 1600w, /scene/desk-day-2600.webp 2600w"
+              sizes="(max-width: 1024px) 1600px, 2600px"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/scene/desk-day.png"
+              alt=""
+              width={2600}
+              height={1463}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="w-full h-full object-cover block"
+            />
+          </picture>
+
+          {want4000w && !isNight && (
+            <picture
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                loaded4000.day ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <source type="image/avif" srcSet="/scene/desk-day-4000.avif" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/scene/desk-day-4000.webp"
+                alt=""
+                onLoad={() => setLoaded4000((s) => ({ ...s, day: true }))}
+                draggable={false}
+                className="w-full h-full object-cover block"
+              />
+            </picture>
+          )}
+
+          {/* SOFT WARM HOVER GLOW ON DESK */}
+          {activeHoverSpot && !activeDoorId && (
+            <div
+              aria-hidden="true"
+              style={{
+                background: `radial-gradient(circle 180px at ${activeHoverSpot.centerX}% ${activeHoverSpot.centerY}%, rgba(232,169,81,0.42), rgba(232,169,81,0.1) 52%, transparent 78%)`,
+                mixBlendMode: "soft-light",
+              }}
+              className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
+            />
+          )}
+
+          {/* SECTION 2: LIVE ANIMATED DESK OVERLAYS */}
+          <LiveDeskOverlays
+            isNight={isNight}
+            isLampLit={isLampLit}
+            activePaintBgUrl={activePaintBgUrl}
+            paused={overlaysPaused}
+            cursorNorm={cursorNorm}
+            isMonitorZoomed={activeDoorId === "monitor" && panelSettled}
+            toluSpeechLine={toluSpeechLine}
+          />
+
+          {/* CLICKABLE LAMP HEAD HOTSPOT */}
+          {!activeDoorId && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (panDragRef.current.moved) return;
+                toggleLamp();
+              }}
+              aria-pressed={isLampLit}
+              aria-label={
+                isLampLit ? "Turn desk lamp off" : "Turn desk lamp on"
+              }
+              style={{
+                left: "28.2%",
+                top: "28.8%",
+                width: "8.2%",
+                height: "15.2%",
+              }}
+              className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-full cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+            >
+              <span className="pointer-events-none hidden sm:block absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-night/95 border border-nightBorder text-[11px] text-cream opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                {isLampLit ? "Turn lamp off" : "Turn lamp on"}
+              </span>
+            </button>
+          )}
+
+          {/* SECONDARY TWIN CLICK AREAS (Pi -> Homelab, Keyboard -> Projects, Sticky Note -> Contact) */}
+          {!activeDoorId && (
+            <>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onMouseEnter={() => setHoveredId("homelab")}
+                onMouseLeave={() =>
+                  setHoveredId((p) => (p === "homelab" ? null : p))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (panDragRef.current.moved) return;
+                  openDoor("homelab");
+                }}
+                style={{
+                  left: "38.3%",
+                  top: "64.5%",
+                  width: "6.4%",
+                  height: "8.0%",
+                }}
+                className="absolute z-20 min-w-[44px] min-h-[44px] cursor-pointer bg-transparent rounded-lg"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onMouseEnter={() => setHoveredId("monitor")}
+                onMouseLeave={() =>
+                  setHoveredId((p) => (p === "monitor" ? null : p))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (panDragRef.current.moved) return;
+                  openDoor("monitor");
+                }}
+                style={{
+                  left: "41.0%",
+                  top: "73.0%",
+                  width: "20.8%",
+                  height: "10.0%",
+                }}
+                className="absolute z-20 cursor-pointer bg-transparent rounded-xl"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onMouseEnter={() => setHoveredId("mug")}
+                onMouseLeave={() =>
+                  setHoveredId((p) => (p === "mug" ? null : p))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (panDragRef.current.moved) return;
+                  openDoor("mug");
+                }}
+                style={{
+                  left: "80.2%",
+                  top: "79.0%",
+                  width: "5.5%",
+                  height: "5.4%",
+                }}
+                className="absolute z-20 min-w-[44px] min-h-[44px] cursor-pointer bg-transparent rounded-lg"
+              />
+            </>
+          )}
+
+          {/* ALL 11 ACCESSIBLE DESK OBJECT HOTSPOTS (Ordered Left -> Right for Keyboard Tab) */}
+          {!activeDoorId &&
+            PORTFOLIO.doors.map((door) => {
+              const box = HOTSPOTS[door.id];
+              const isHovered = hoveredId === door.id;
+
+              return (
+                <button
+                  key={door.id}
+                  ref={(el) => {
+                    doorButtonRefs.current[door.id] = el;
+                  }}
+                  type="button"
+                  aria-label={`${door.label} — ${door.objectName}`}
+                  onMouseEnter={() => {
+                    setHoveredId(door.id);
+                    if (door.id === "globe") preloadPaintedGlobe3D();
+                  }}
+                  onMouseLeave={() =>
+                    setHoveredId((p) => (p === door.id ? null : p))
+                  }
+                  onFocus={() => {
+                    setHoveredId(door.id);
+                    if (door.id === "globe") preloadPaintedGlobe3D();
+                    if (isMobile) {
+                      setMobilePanX(
+                        Math.max(16, Math.min(84, box.centerX))
+                      );
+                    }
+                  }}
+                  onBlur={() =>
+                    setHoveredId((p) => (p === door.id ? null : p))
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (panDragRef.current.moved) return;
+                    openDoor(door.id);
+                  }}
+                  style={{
+                    left: `${box.left}%`,
+                    top: `${box.top}%`,
+                    width: `${box.width}%`,
+                    height: `${box.height}%`,
+                  }}
+                  className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                >
+                  {/* Soft warm radial glow behind hovered/focused object */}
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -inset-3 rounded-full transition-opacity duration-200 ${
+                      isHovered ? "opacity-100" : "opacity-0"
+                    }`}
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(232,169,81,0.34) 0%, rgba(232,169,81,0.08) 56%, transparent 78%)",
+                    }}
+                  />
+
+                  {/* Small object label tooltip */}
+                  <span
+                    className={`pointer-events-none absolute -top-9 ${
+                      box.tooltipAlign === "left"
+                        ? "left-2"
+                        : box.tooltipAlign === "right"
+                        ? "right-0"
+                        : "left-1/2 -translate-x-1/2"
+                    } whitespace-nowrap px-3 py-1 rounded-md bg-night/95 border border-amber/70 text-cream shadow-lampGlow transition-all duration-150 flex items-center ${
+                      isHovered
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 translate-y-1"
+                    }`}
+                  >
+                    <span className="font-serif text-base text-cream leading-none">
+                      {door.label}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+        </div>
+
+        {/* MOBILE PAN HINT & QUICK PAN BAR (Only when unzoomed on mobile) */}
+        {isMobile && !activeDoorId && (
+          <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 w-[90vw] max-w-xs pointer-events-none">
+            <div className="px-3.5 py-1.5 rounded-full bg-night/90 border border-nightBorder/90 backdrop-blur-md text-[11px] text-creamMuted shadow-lg">
+              Swipe desk left or right · Tap any item
+            </div>
+            <div className="w-32 h-1 rounded-full bg-white/15 overflow-hidden">
+              <div
+                style={{
+                  width: "34%",
+                  transform: `translateX(${
+                    ((mobilePanX - 16) / 68) * 190
+                  }%)`,
+                }}
+                className="h-full rounded-full bg-amber"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* DESKTOP SUBTLE BOTTOM HINT PILL (Only when unzoomed on desktop) */}
+        {!isMobile && !activeDoorId && (
+          <div className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full bg-night/85 border border-nightBorder/80 backdrop-blur-sm text-xs text-creamMuted">
+            {hoveredId
+              ? PORTFOLIO.doors.find((d) => d.id === hoveredId)?.label
+              : "Click any object on the desk to pick it up"}
+          </div>
+        )}
+
+        {/* IN-SCENE ANCHORED PANELS (Desktop) & BOTTOM SHEETS (Mobile) */}
+        {activeDoorId && (panelSettled || activeDoorId === "globe") && (
+          <ZoomedScenePanels
+            activeDoorId={activeDoorId}
+            isMobile={isMobile}
+            prefersReducedMotion={prefersReducedMotion}
+            monitorScreenRect={monitorScreenRect}
+            phoneScreenRect={phoneScreenRect}
+            globeOriginRect={globeOriginRect}
+            globeExpanded={globeExpanded}
+            onClose={() => closeDoor(true)}
+            onPrevDoor={() => stepDoor(-1)}
+            onNextDoor={() => stepDoor(1)}
+            onTriggerToluTalk={triggerToluTalk}
+          />
+        )}
+      </main>
+
+      {/* ALWAYS-IN-DOM ACCESSIBLE & SEO ONE-PAGE RESUME VIEW */}
+      <ResumeView visible={resumeOpen} onClose={closeResumeView} />
+    </div>
+  );
+}
