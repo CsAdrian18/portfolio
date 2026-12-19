@@ -210,6 +210,7 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   // Phase 4 — 3D Globe Zoom State
   const [globeZoomState, setGlobeZoomState] =
     useState<GlobeZoomState>("closed");
+  const [isMidZoomSnapshot, setIsMidZoomSnapshot] = useState<boolean>(false);
   const [globeCrossfadeIn, setGlobeCrossfadeIn] = useState<boolean>(false);
   const [activeStopIdx, setActiveStopIdx] = useState<number>(0);
   const [globeViewMode, setGlobeViewMode] = useState<"globe" | "list">("globe");
@@ -230,6 +231,12 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
       setIsMobileViewport(window.innerWidth < 768);
     };
     checkViewport();
+    if (new URLSearchParams(window.location.search).get("globe") === "mid") {
+      preloadPaintedGlobe3D();
+      setIsMidZoomSnapshot(true);
+      setGlobeCrossfadeIn(true);
+      setGlobeZoomState("zooming");
+    }
     window.addEventListener("resize", checkViewport);
     return () => window.removeEventListener("resize", checkViewport);
   }, []);
@@ -420,6 +427,11 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
   const isZoomActive = globeZoomState !== "closed";
   const isPaintingScaled =
     globeZoomState === "zooming" || globeZoomState === "open";
+  const activePaintScale = isMidZoomSnapshot
+    ? 2.75
+    : isPaintingScaled
+    ? PAINTED_GLOBE_ZOOM_SCALE
+    : 1;
   const isGlobeExpanded = globeZoomState === "open";
 
   // Dynamic position & size of the 3D globe container from exact painted desk spot -> full view
@@ -427,8 +439,8 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
     isGlobeExpanded && isMobileViewport
       ? {
           left: "50%",
-          top: "198px",
-          width: "226px",
+          top: "264px",
+          width: "212px",
           transform: "translate(-50%, -50%)",
           opacity: globeViewMode === "list" ? 0 : 1,
           pointerEvents: globeViewMode === "list" ? "none" : "auto",
@@ -441,6 +453,15 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
           transform: "translate(-50%, -50%)",
           opacity: globeViewMode === "list" ? 0 : 1,
           pointerEvents: globeViewMode === "list" ? "none" : "auto",
+        }
+      : isMidZoomSnapshot
+      ? {
+          left: `${PAINTED_GLOBE_ORIGIN_X}%`,
+          top: `${PAINTED_GLOBE_ORIGIN_Y}%`,
+          width: `${7.85 * 2.75}%`,
+          transform: "translate(-50%, -50%)",
+          opacity: 0.78,
+          pointerEvents: "none",
         }
       : {
           left: `${PAINTED_GLOBE_ORIGIN_X}%`,
@@ -552,7 +573,7 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
           <div
             className={`relative w-full select-none bg-[#0B101B] overflow-hidden ${
               isGlobeExpanded
-                ? "min-h-[650px] md:min-h-0 md:aspect-video"
+                ? "min-h-[710px] md:min-h-0 md:aspect-video"
                 : "aspect-video"
             }`}
           >
@@ -561,9 +582,7 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               aria-hidden={isZoomActive}
               style={{
                 transformOrigin: `${PAINTED_GLOBE_ORIGIN_X}% ${PAINTED_GLOBE_ORIGIN_Y}%`,
-                transform: isPaintingScaled
-                  ? `scale(${PAINTED_GLOBE_ZOOM_SCALE})`
-                  : "scale(1)",
+                transform: `scale(${activePaintScale})`,
                 transition: prefersReducedMotion
                   ? "none"
                   : "transform 600ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -688,7 +707,7 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
                     "perspective(800px) rotateY(-8deg) rotateX(3deg) rotateZ(2.2deg) skewX(-1.6deg)",
                   transformOrigin: "center center",
                 }}
-                className={`pointer-events-none absolute z-10 overflow-hidden p-1 sm:p-1.5 lg:p-2.5 flex flex-col justify-between transition-opacity duration-300 ${
+                className={`pointer-events-none absolute z-10 overflow-hidden p-1 sm:p-1.5 lg:p-2.5 flex flex-col justify-end sm:justify-between transition-opacity duration-300 ${
                   isNight ? "opacity-95" : "opacity-75"
                 }`}
               >
@@ -1014,7 +1033,7 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
                       <PlacesListView compact />
                     </div>
                   ) : (
-                    <div className="flex-1 flex flex-col justify-end md:justify-center md:items-end mt-[240px] md:mt-0">
+                    <div className="flex-1 flex flex-col justify-start md:justify-center md:items-end mt-[236px] md:mt-0">
                       <div
                         className={`w-full md:w-[46%] flex flex-col gap-3 ${
                           isGlobeExpanded ? "pointer-events-auto" : ""

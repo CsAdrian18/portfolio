@@ -175,7 +175,7 @@ export default function AfterHoursPortfolio() {
                 <button
                   type="button"
                   onClick={() => handleSelectObject("journey")}
-                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans tracking-normal text-cream transition-transform hover:-translate-y-0.5"
                   aria-label="View 3D globe of places lived"
                 >
                   <InlineGlobeDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -187,7 +187,7 @@ export default function AfterHoursPortfolio() {
                 <button
                   type="button"
                   onClick={() => handleSelectObject("work")}
-                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans tracking-normal text-cream transition-transform hover:-translate-y-0.5"
                 >
                   <InlineKeycardDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span>identities &amp; access</span>
@@ -196,7 +196,7 @@ export default function AfterHoursPortfolio() {
                 <button
                   type="button"
                   onClick={() => handleSelectObject("projects", "majorhub")}
-                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans tracking-normal text-cream transition-transform hover:-translate-y-0.5"
                 >
                   <InlinePhoneDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span>an iOS app</span>
@@ -205,7 +205,7 @@ export default function AfterHoursPortfolio() {
                 <button
                   type="button"
                   onClick={() => handleSelectObject("projects", "tolu")}
-                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans tracking-normal text-cream transition-transform hover:-translate-y-0.5"
                 >
                   <InlinePiDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span>a local AI assistant</span>
@@ -214,7 +214,7 @@ export default function AfterHoursPortfolio() {
                 <button
                   type="button"
                   onClick={() => handleSelectObject("projects", "homelab")}
-                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans tracking-normal text-cream transition-transform hover:-translate-y-0.5"
                 >
                   <InlineServerDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span>a homelab</span>
@@ -225,7 +225,7 @@ export default function AfterHoursPortfolio() {
                   onClick={() =>
                     handleSelectObject("projects", "built-after-5")
                   }
-                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans tracking-normal text-cream transition-transform hover:-translate-y-0.5"
                 >
                   <InlineHoodieDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span>a clothing brand</span>
