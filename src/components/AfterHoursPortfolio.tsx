@@ -166,108 +166,77 @@ export default function AfterHoursPortfolio() {
         <DeskScene onSelectObject={handleSelectObject} />
 
         {/* ===================================================================
-            SECTION 1 — CONVERSATIONAL INTRO + REAL PHOTO IN POLAROID
+            SECTION 1 — CONVERSATIONAL INTRO (Intentional Editorial Text Only)
         =================================================================== */}
         <section
           id="intro"
           aria-label="Introduction"
-          className="scroll-mt-16 py-14 sm:py-18 border-t border-nightBorder/60"
+          className="scroll-mt-16 py-16 sm:py-22 border-t border-nightBorder/60"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-8">
-                <p className="font-serif text-2xl sm:text-3xl lg:text-[2.05rem] text-cream leading-[1.48] tracking-tight">
-                  hi, i&apos;m Adrian — a third-culture kid{" "}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectObject("journey", undefined, true)}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
-                    aria-label="View 3D globe of places lived"
-                  >
-                    <InlineGlobeDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>5 countries</span>
-                  </button>{" "}
-                  who grew up between Panama, Germany, Nigeria, Saudi Arabia, and
-                  Spain. by day, i work as a Technical Support Analyst for local
-                  government in FL, keeping people&apos;s{" "}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectObject("work")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
-                  >
-                    <InlineKeycardDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>identities &amp; access</span>
-                  </button>{" "}
-                  secure. after 5, i turn the desk lamp on and build things:{" "}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectObject("projects", "majorhub")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
-                  >
-                    <InlinePhoneDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>an iOS app</span>
-                  </button>
-                  ,{" "}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectObject("projects", "tolu")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
-                  >
-                    <InlinePiDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>a local AI assistant</span>
-                  </button>
-                  ,{" "}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectObject("projects", "homelab")}
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
-                  >
-                    <InlineServerDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>a homelab</span>
-                  </button>
-                  , and{" "}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSelectObject("projects", "built-after-5")
-                    }
-                    className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
-                  >
-                    <InlineHoodieDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>a clothing brand</span>
-                  </button>
-                  .
-                </p>
-              </div>
-
-              {/* Real Headshot Photo in a Compact Polaroid Frame (not oversized, subtle grain) */}
-              <div className="lg:col-span-4 flex justify-center lg:justify-end">
-                <figure className="relative w-44 sm:w-48 rounded-md bg-paperStock text-ink p-2.5 pb-3.5 shadow-polaroid -rotate-1">
-                  <div
-                    aria-hidden="true"
-                    className="absolute -top-2 left-1/2 -translate-x-1/2 w-14 h-3.5 bg-[#EBDEC0]/90 border border-[#D3C49F] rotate-[1.5deg]"
-                  />
-
-                  <div className="relative w-full aspect-square rounded-xs overflow-hidden bg-[#121928] border border-ink/15">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={PORTFOLIO.meta.headshotPath}
-                      alt="Photo of Adrian Williams"
-                      width={180}
-                      height={180}
-                      className="w-full h-full object-cover object-[35%_center] scale-[1.14] contrast-[1.03]"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-[0.09] mix-blend-overlay bg-[radial-gradient(#000_1px,transparent_0)] [background-size:3px_3px]"
-                    />
-                  </div>
-
-                  <figcaption className="mt-2 font-serif text-sm text-ink text-center leading-tight">
-                    {PORTFOLIO.intro.photoCaption}
-                  </figcaption>
-                </figure>
-              </div>
+            <div className="max-w-4xl border-l-2 border-amber/55 pl-5 sm:pl-8">
+              <p className="font-serif text-2xl sm:text-3xl lg:text-[2.2rem] text-cream leading-[1.52] tracking-tight">
+                hi, i&apos;m Adrian — a third-culture kid{" "}
+                <button
+                  type="button"
+                  onClick={() => handleSelectObject("journey", undefined, true)}
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                  aria-label="View 3D globe of places lived"
+                >
+                  <InlineGlobeDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span>5 countries</span>
+                </button>{" "}
+                who grew up between Panama, Germany, Nigeria, Saudi Arabia, and
+                Spain. by day, i work as a Technical Support Analyst for local
+                government in FL, keeping people&apos;s{" "}
+                <button
+                  type="button"
+                  onClick={() => handleSelectObject("work")}
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                >
+                  <InlineKeycardDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span>identities &amp; access</span>
+                </button>{" "}
+                secure. after 5, i turn the desk lamp on and build things:{" "}
+                <button
+                  type="button"
+                  onClick={() => handleSelectObject("projects", "majorhub")}
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                >
+                  <InlinePhoneDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span>an iOS app</span>
+                </button>
+                ,{" "}
+                <button
+                  type="button"
+                  onClick={() => handleSelectObject("projects", "tolu")}
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                >
+                  <InlinePiDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span>a local AI assistant</span>
+                </button>
+                ,{" "}
+                <button
+                  type="button"
+                  onClick={() => handleSelectObject("projects", "homelab")}
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                >
+                  <InlineServerDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span>a homelab</span>
+                </button>
+                , and{" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelectObject("projects", "built-after-5")
+                  }
+                  className="inline-flex items-center gap-1.5 align-middle px-2.5 py-0.5 mx-0.5 rounded-full bg-nightSurface border border-nightBorder hover:border-amber/70 text-sm font-sans text-cream transition-transform hover:-translate-y-0.5"
+                >
+                  <InlineHoodieDoodle className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span>a clothing brand</span>
+                </button>
+                .
+              </p>
             </div>
           </div>
         </section>

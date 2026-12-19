@@ -15,15 +15,14 @@
 ---
 
 ## 2. `playwithvivian.com` — Tactile Playground & Conversational Warmth
-- **Layout:** Combines an immediate personal anchor (a stylized character/avatar holding a laptop) with a scrapbook-like playground of interactive widgets (photobooth/slide projector, retro iPod player, inbox Q&A).
+- **Layout:** Combines an immediate personal anchor with a scrapbook-like playground of interactive widgets (photobooth/slide projector, retro iPod player, inbox Q&A).
 - **Interaction:** Objects invite play without requiring instructions—tapping or dragging tactile widgets produces immediate visual delight. Inline micro-illustrations sit right inside the introductory paragraph next to key nouns, bridging prose and illustration.
 - **Typography:** Lowercase-friendly conversational cadence (`"hi, i'm vivian..."`) balanced with crisp UI labels on widgets so playfulness never sacrifices legibility.
 - **Motion:** Springy, physical micro-interactions (pop, tilt, mechanical clicks) that give flat/3D elements weight on screen.
 - **Tone:** Warm, disarming, human—especially the closing invitation (`"want to make something together? email me at..."`) which replaces sterile contact forms with an open door.
 - **Principle we take:**
   1. Write Adrian's intro as a natural, grounded paragraph sprinkled with **custom hand-drawn inline SVG icons** (globe, ID keycard, Raspberry Pi, iPhone, hoodie, server rack—not system emoji).
-  2. Include an optional/toggleable **stylized avatar frame at the desk** ready for Adrian's headshot/character render.
-  3. Close with a warm, direct conversational sign-off rather than a corporate contact block.
+  2. Close with a warm, direct conversational sign-off rather than a corporate contact block.
 
 ---
 

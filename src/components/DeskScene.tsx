@@ -404,49 +404,6 @@ export default function DeskScene({ onSelectObject }: DeskSceneProps) {
               />
             </picture>
 
-            {/* WALL PORTRAIT OVERLAY inside the right picture frame */}
-            <div
-              aria-hidden="true"
-              style={{
-                left: "53.25%",
-                top: "12.0%",
-                width: "11.35%",
-                height: "29.35%",
-                clipPath: "polygon(0.8% 2.4%, 99.2% 0%, 99.2% 100%, 0.8% 99.2%)",
-              }}
-              className={`pointer-events-none absolute z-10 overflow-hidden shadow-[inset_0_0_14px_rgba(6,10,20,0.72)] ${
-                prefersReducedMotion
-                  ? ""
-                  : "transition-[filter] duration-[400ms] ease-in-out"
-              } ${
-                lampOn
-                  ? "brightness-[0.88] contrast-[0.98]"
-                  : "brightness-[0.4] saturate-[0.72]"
-              }`}
-            >
-              <picture>
-                <source
-                  type="image/avif"
-                  srcSet="/scene/portrait-400.avif 400w, /scene/portrait-800.avif 800w"
-                  sizes="160px"
-                />
-                <source
-                  type="image/webp"
-                  srcSet="/scene/portrait-400.webp 400w, /scene/portrait-800.webp 800w"
-                  sizes="160px"
-                />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/scene/portrait.png"
-                  alt=""
-                  width={800}
-                  height={800}
-                  loading="eager"
-                  className="w-full h-full object-cover object-top block"
-                />
-              </picture>
-            </div>
-
             {/* SOFT RADIAL LAMP-AIM LIGHT MASK (mix-blend soft-light following hovered object) */}
             {lampOn && (
               <div

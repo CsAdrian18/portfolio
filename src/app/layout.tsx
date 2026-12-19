@@ -61,9 +61,9 @@ export const metadata: Metadata = {
     siteName: "Adrian Williams",
     images: [
       {
-        url: "/og-image.svg",
+        url: "/scene/desk-night-on-1200.webp",
         width: 1200,
-        height: 630,
+        height: 675,
         alt: "Adrian Williams — Desk, After Hours illustrated workspace",
       },
     ],
@@ -73,7 +73,7 @@ export const metadata: Metadata = {
     title: "Adrian Williams — Desk, After Hours",
     description:
       "Technical Support Analyst in FL by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
-    images: ["/og-image.svg"],
+    images: ["/scene/desk-night-on-1200.webp"],
   },
   robots: {
     index: true,

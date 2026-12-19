@@ -71,7 +71,6 @@ export const PORTFOLIO = {
     name: "Adrian Williams",
     deskTitle: "Adrian's desk, after hours.",
     terminalPrompt: "adrian@after-hours:~$",
-    headshotPath: "/assets/headshot.jpg",
     // TODO(Adrian): drop your PDF at public/assets/resume.pdf and change "[RESUME_PDF]" to "/assets/resume.pdf"
     resumePdfPath: "[RESUME_PDF]",
   },
@@ -183,10 +182,6 @@ export const PORTFOLIO = {
       showInChipBar: false,
     },
   ] as DeskObjectItem[],
-
-  intro: {
-    photoCaption: "Adrian Williams",
-  },
 
   projects: [
     {
