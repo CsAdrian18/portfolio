@@ -302,6 +302,7 @@ export default function FullScreenDeskApp() {
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingHShortcutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openedByPendingHRef = useRef<boolean>(false);
   const phraseBufferRef = useRef<{ text: string; updatedAt: number }>({
     text: "",
     updatedAt: 0,
@@ -985,40 +986,56 @@ export default function FullScreenDeskApp() {
         const ch = e.key.toLowerCase();
         const now = performance.now();
         const prev =
-          now - phraseBufferRef.current.updatedAt > 2400
+          phraseBufferRef.current.updatedAt === 0 ||
+          now - phraseBufferRef.current.updatedAt > 4500
             ? ""
             : phraseBufferRef.current.text;
-        const candidate = prev + ch;
+        const stream = (prev + ch).slice(-24);
 
-        const isPhrasePrefix = PHRASES.some((p) => p.startsWith(candidate));
-        if (isPhrasePrefix) {
-          phraseBufferRef.current = { text: candidate, updatedAt: now };
+        let matchedPrefix = "";
+        const maxLen = Math.min(stream.length, 16);
+        for (let len = maxLen; len >= 1; len--) {
+          const suffix = stream.slice(-len);
+          if (PHRASES.some((p) => p.startsWith(suffix))) {
+            matchedPrefix = suffix;
+            break;
+          }
+        }
 
-          // If user just typed 'h', wait 240ms to see if 'e' ("hey...") follows before firing Homelab shortcut
-          if (candidate === "h") {
+        if (matchedPrefix.length > 0) {
+          phraseBufferRef.current = { text: stream, updatedAt: now };
+
+          // If user just typed 'h', wait 550ms to see if 'e' ("hey...") follows before firing Homelab shortcut.
+          // Crucially, do NOT clear phraseBufferRef on timeout so slower typists typing 'e' next still match "he".
+          if (matchedPrefix === "h") {
+            openedByPendingHRef.current = false;
             if (pendingHShortcutRef.current) {
               clearTimeout(pendingHShortcutRef.current);
             }
             pendingHShortcutRef.current = setTimeout(() => {
               pendingHShortcutRef.current = null;
-              if (phraseBufferRef.current.text === "h") {
-                phraseBufferRef.current = { text: "", updatedAt: 0 };
+              if (phraseBufferRef.current.text.endsWith("h")) {
                 const homelabKey = KEYCAP_ITEMS.find((k) => k.code === "H");
                 if (homelabKey) {
+                  openedByPendingHRef.current = true;
                   handleActivateKeycap(homelabKey);
                 }
               }
-            }, 240);
+            }, 550);
             return;
           }
 
-          // 'he...' confirmed: cancel pending 'H' shortcut so user can finish typing "hey tolu" or "hey jarvis"
+          // 'he...' confirmed: cancel pending 'H' shortcut (or undo premature 'H' zoom for slow typists)
           if (pendingHShortcutRef.current) {
             clearTimeout(pendingHShortcutRef.current);
             pendingHShortcutRef.current = null;
           }
+          if (openedByPendingHRef.current) {
+            openedByPendingHRef.current = false;
+            closeDoor(false);
+          }
 
-          if (candidate === "hey tolu") {
+          if (matchedPrefix === "hey tolu") {
             phraseBufferRef.current = { text: "", updatedAt: 0 };
             setToluSpeechIdx(null);
             setToluEaster({
@@ -1030,8 +1047,8 @@ export default function FullScreenDeskApp() {
               clearTimeout(toluEasterTimerRef.current);
             }
             toluEasterTimerRef.current = setTimeout(() => {
-              setToluEaster((prev) => ({
-                ...prev,
+              setToluEaster((prevEaster) => ({
+                ...prevEaster,
                 mood: "normal",
                 text: null,
               }));
@@ -1039,7 +1056,7 @@ export default function FullScreenDeskApp() {
             return;
           }
 
-          if (candidate === "hey jarvis") {
+          if (matchedPrefix === "hey jarvis") {
             phraseBufferRef.current = { text: "", updatedAt: 0 };
             setToluSpeechIdx(null);
             setToluEaster({
@@ -1051,8 +1068,8 @@ export default function FullScreenDeskApp() {
               clearTimeout(toluEasterTimerRef.current);
             }
             toluEasterTimerRef.current = setTimeout(() => {
-              setToluEaster((prev) => ({
-                ...prev,
+              setToluEaster((prevEaster) => ({
+                ...prevEaster,
                 mood: "normal",
                 text: null,
               }));
@@ -1072,7 +1089,8 @@ export default function FullScreenDeskApp() {
         }
 
         // Not part of "hey tolu" / "hey jarvis"
-        phraseBufferRef.current = { text: "", updatedAt: 0 };
+        openedByPendingHRef.current = false;
+        phraseBufferRef.current = { text: stream, updatedAt: now };
         if (pendingHShortcutRef.current) {
           clearTimeout(pendingHShortcutRef.current);
           pendingHShortcutRef.current = null;
