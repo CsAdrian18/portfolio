@@ -411,6 +411,8 @@ export const PORTFOLIO = {
 
   notebook: {
     heading: "Desk notebook",
+    // TODO(Adrian): drop real photos at public/photos/polaroid-1.jpg etc. and add { src: "/photos/polaroid-1.jpg", caption: "..." } below. Hidden until added.
+    polaroids: [] as { src: string; caption: string }[],
     entries: [
       {
         id: "note-01",

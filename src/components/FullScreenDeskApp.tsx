@@ -257,6 +257,7 @@ export default function FullScreenDeskApp() {
   const [activeDoorId, setActiveDoorId] = useState<DeskObjectId | null>(null);
   const [pressedKey, setPressedKey] = useState<KeycapCode | null>(null);
   const [panelSettled, setPanelSettled] = useState<boolean>(false);
+  const [panelClosing, setPanelClosing] = useState<boolean>(false);
   const [globeExpanded, setGlobeExpanded] = useState<boolean>(false);
   const [resumeOpen, setResumeOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
@@ -293,6 +294,7 @@ export default function FullScreenDeskApp() {
     Partial<Record<DeskObjectId, HTMLButtonElement | null>>
   >({});
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingHShortcutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const phraseBufferRef = useRef<{ text: string; updatedAt: number }>({
@@ -495,6 +497,7 @@ export default function FullScreenDeskApp() {
       soundEngineRef.current?.dispose();
       if (revealRafRef.current) cancelAnimationFrame(revealRafRef.current);
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       if (keyPressTimerRef.current) clearTimeout(keyPressTimerRef.current);
       if (pendingHShortcutRef.current) clearTimeout(pendingHShortcutRef.current);
       if (toluTimerRef.current) clearTimeout(toluTimerRef.current);
@@ -672,6 +675,9 @@ export default function FullScreenDeskApp() {
       if (id === "globe") {
         preloadPaintedGlobe3D();
       }
+      if (id === "coffee") {
+        soundEngineRef.current?.playCoffeePour();
+      }
 
       const door = PORTFOLIO.doors.find((d) => d.id === id);
       if (updateHash && door && typeof window !== "undefined") {
@@ -679,6 +685,11 @@ export default function FullScreenDeskApp() {
       }
 
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      setPanelClosing(false);
       setActiveDoorId(id);
 
       if (prefersReducedMotion) {
@@ -705,16 +716,7 @@ export default function FullScreenDeskApp() {
     (restoreFocus = true) => {
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
       const prevDoor = activeDoorId;
-      setActiveDoorId(null);
-      setPanelSettled(false);
-      setGlobeExpanded(false);
       setShortcutsOpen(false);
-      if (!prefersReducedMotion) {
-        setCameraMoving(true);
-        settleTimerRef.current = setTimeout(() => {
-          setCameraMoving(false);
-        }, 710);
-      }
 
       if (typeof window !== "undefined" && window.location.hash) {
         window.history.replaceState(
@@ -724,13 +726,44 @@ export default function FullScreenDeskApp() {
         );
       }
 
-      if (restoreFocus && prevDoor) {
-        requestAnimationFrame(() => {
-          doorButtonRefs.current[prevDoor]?.focus();
-        });
+      const finishZoomOut = () => {
+        setPanelClosing(false);
+        setActiveDoorId(null);
+        setPanelSettled(false);
+        setGlobeExpanded(false);
+        if (!prefersReducedMotion) {
+          setCameraMoving(true);
+          settleTimerRef.current = setTimeout(() => {
+            setCameraMoving(false);
+          }, 710);
+        }
+        if (restoreFocus && prevDoor) {
+          requestAnimationFrame(() => {
+            doorButtonRefs.current[prevDoor]?.focus();
+          });
+        }
+      };
+
+      // Paper-slide reverse (280ms) before camera zooms out; instant if reduced motion or mid-zoom
+      if (!prefersReducedMotion && panelSettled && !panelClosing) {
+        setPanelClosing(true);
+        if (activeDoorId === "globe") {
+          setGlobeExpanded(false);
+        }
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null;
+          finishZoomOut();
+        }, 280);
+      } else {
+        if (closeTimerRef.current) {
+          clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        }
+        finishZoomOut();
       }
     },
-    [activeDoorId]
+    [activeDoorId, panelClosing, panelSettled, prefersReducedMotion]
   );
 
   // "Resume view" always skips the pull-chain intro
@@ -740,6 +773,11 @@ export default function FullScreenDeskApp() {
     setChainMounted(false);
     setAliveStarted(true);
     setShortcutsOpen(false);
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setPanelClosing(false);
     setActiveDoorId(null);
     setPanelSettled(false);
     setGlobeExpanded(false);
@@ -1871,6 +1909,7 @@ export default function FullScreenDeskApp() {
         {activeDoorId && (panelSettled || activeDoorId === "globe") && (
           <ZoomedScenePanels
             activeDoorId={activeDoorId}
+            isClosing={panelClosing}
             isMobile={isMobile}
             prefersReducedMotion={prefersReducedMotion}
             monitorScreenRect={monitorScreenRect}
@@ -1881,6 +1920,7 @@ export default function FullScreenDeskApp() {
             onPrevDoor={() => stepDoor(-1)}
             onNextDoor={() => stepDoor(1)}
             onTriggerToluTalk={triggerToluTalk}
+            onPlayPageFlip={() => soundEngineRef.current?.playPageFlip()}
           />
         )}
       </main>

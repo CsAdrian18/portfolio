@@ -10,6 +10,7 @@ import {
 import { GLOBE_COUNTER_LABEL } from "@/data/places";
 import { preloadPaintedGlobe3D } from "./preloadGlobe";
 import PlacesListView from "./PlacesListView";
+import RingBinderNotebook from "./RingBinderNotebook";
 
 const LazyPaintedGlobe3D = React.lazy(() => preloadPaintedGlobe3D());
 
@@ -22,6 +23,7 @@ export interface ViewportRect {
 
 interface ZoomedScenePanelsProps {
   activeDoorId: DeskObjectId;
+  isClosing?: boolean;
   isMobile: boolean;
   prefersReducedMotion: boolean;
   monitorScreenRect: ViewportRect | null;
@@ -32,6 +34,7 @@ interface ZoomedScenePanelsProps {
   onPrevDoor: () => void;
   onNextDoor: () => void;
   onTriggerToluTalk: () => void;
+  onPlayPageFlip?: () => void;
 }
 
 /** Shared compact footer controls for moving between desk objects or returning to the desk */
@@ -258,6 +261,7 @@ function UltrawideProjectsDesktop({
 
 export default function ZoomedScenePanels({
   activeDoorId,
+  isClosing = false,
   isMobile,
   prefersReducedMotion,
   monitorScreenRect,
@@ -268,15 +272,21 @@ export default function ZoomedScenePanels({
   onPrevDoor,
   onNextDoor,
   onTriggerToluTalk,
+  onPlayPageFlip,
 }: ZoomedScenePanelsProps) {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
     null
   );
   const [screenIdx, setScreenIdx] = useState<number>(0);
-  const [notePageIdx, setNotePageIdx] = useState<number>(0);
   const [activeStopIdx, setActiveStopIdx] = useState<number>(0);
   const [globeViewMode, setGlobeViewMode] = useState<"globe" | "list">("globe");
   const swipeStartXRef = useRef<number | null>(null);
+
+  const paperSlideClass = prefersReducedMotion
+    ? ""
+    : isClosing
+    ? "paper-slide-out"
+    : "paper-slide-in";
 
   const hasResumePdf = isFilledValue(PORTFOLIO.meta.resumePdfPath);
   const hasEmail = isFilledValue(PORTFOLIO.contacts.email);
@@ -285,9 +295,6 @@ export default function ZoomedScenePanels({
 
   const screens = PORTFOLIO.majorhubScreens;
   const activeScreen = screens[screenIdx] ?? screens[0];
-
-  const notes = PORTFOLIO.notebook.entries;
-  const activeNote = notes[notePageIdx] ?? notes[0];
 
   const stops = PORTFOLIO.journey.stops;
   const activeStop = stops[activeStopIdx] ?? stops[0];
@@ -321,7 +328,7 @@ export default function ZoomedScenePanels({
           PORTFOLIO.doors.find((d) => d.id === activeDoorId)?.label ??
           "Desk item"
         }
-        className="fixed inset-x-0 bottom-0 z-40 max-h-[68dvh] overflow-y-auto rounded-t-2xl border-t border-amber/45 bg-[#0D1422]/98 backdrop-blur-md p-4 pb-5 shadow-2xl"
+        className={`fixed inset-x-0 bottom-[64px] z-40 max-h-[calc(100dvh-118px)] overflow-y-auto rounded-t-2xl border-t border-amber/45 bg-[#0D1422]/98 backdrop-blur-md p-4 pb-5 shadow-2xl ${paperSlideClass}`}
       >
         <div className="w-10 h-1 rounded-full bg-creamMuted/30 mx-auto mb-3" />
 
@@ -469,41 +476,15 @@ export default function ZoomedScenePanels({
         )}
 
         {activeDoorId === "notebook" && (
-          <div
-            key={activeNote.id}
-            className="notebook-rules rounded-xl text-ink p-4 pl-6 border border-[#D8CCB4] relative"
-          >
-            <div className="flex items-center justify-between text-xs text-inkMuted mb-1.5">
-              <span>{activeNote.tag}</span>
-              <span>
-                Page {notePageIdx + 1} of {notes.length}
-              </span>
-            </div>
-            <h2 className="font-serif text-2xl text-ink leading-snug mb-1.5">
-              {activeNote.title}
-            </h2>
-            <p className="text-xs text-ink/90 leading-relaxed">
-              {activeNote.note}
-            </p>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setNotePageIdx((i) => (i - 1 + notes.length) % notes.length)
-                }
-                className="px-3 py-1 rounded bg-black/10 text-ink text-xs font-medium"
-              >
-                Turn back
-              </button>
-              <button
-                type="button"
-                onClick={() => setNotePageIdx((i) => (i + 1) % notes.length)}
-                className="px-3 py-1 rounded bg-black/10 text-ink text-xs font-medium"
-              >
-                Turn page
-              </button>
-            </div>
-          </div>
+          <RingBinderNotebook
+            isMobile
+            prefersReducedMotion={prefersReducedMotion}
+            polaroids={PORTFOLIO.notebook.polaroids}
+            onPlayPageFlip={onPlayPageFlip}
+            onPrevDoor={onPrevDoor}
+            onNextDoor={onNextDoor}
+            onClose={onClose}
+          />
         )}
 
         {activeDoorId === "hoodie" && (
@@ -789,12 +770,20 @@ export default function ZoomedScenePanels({
           </div>
 
           {globeViewMode === "list" ? (
-            <div className="mt-4 flex-1 overflow-y-auto rounded-2xl border border-nightBorder bg-[#0D1422]/95 p-5 sm:p-7 pointer-events-auto">
+            <div
+              className={`mt-4 mb-14 flex-1 overflow-y-auto rounded-2xl border border-nightBorder bg-[#0D1422]/95 p-5 sm:p-7 pointer-events-auto ${
+                globeExpanded ? paperSlideClass : ""
+              }`}
+            >
               <PlacesListView />
             </div>
           ) : (
-            <div className="flex-1 flex flex-col justify-end md:justify-center md:items-end mt-[225px] md:mt-0">
-              <div className="w-full md:w-[44%] flex flex-col gap-3 pointer-events-auto">
+            <div className="flex-1 flex flex-col justify-end md:justify-center md:items-end mt-[225px] md:mt-0 mb-14 md:mb-0">
+              <div
+                className={`w-full md:w-[44%] flex flex-col gap-3 pointer-events-auto ${
+                  globeExpanded ? paperSlideClass : ""
+                }`}
+              >
                 {/* Compact Plain-Fact Postcard Story Card */}
                 <div className="h-fit rounded-xl bg-paperStock text-ink p-4 sm:p-5 shadow-polaroid border border-[#DFD4BE]">
                   <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-ink/15 text-xs text-inkMuted">
@@ -908,16 +897,18 @@ export default function ZoomedScenePanels({
           }}
           className="fixed z-40 pointer-events-auto"
         >
-          <UltrawideProjectsDesktop
-            selectedProject={selectedProject}
-            onSelectProject={setSelectedProject}
-          />
+          <div className={`w-full h-full ${paperSlideClass}`}>
+            <UltrawideProjectsDesktop
+              selectedProject={selectedProject}
+              onSelectProject={setSelectedProject}
+            />
+          </div>
         </div>
 
-        {/* Unobtrusive floating desk controls beneath the zoomed monitor */}
+        {/* Unobtrusive floating desk controls beneath the zoomed monitor (above KeycapDock) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-night/95 border border-nightBorder shadow-xl text-xs"
+          className="fixed bottom-[70px] left-1/2 -translate-x-1/2 z-40 pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-night/95 border border-nightBorder shadow-xl text-xs"
         >
           <button
             type="button"
@@ -984,12 +975,13 @@ export default function ZoomedScenePanels({
             </div>
           )}
 
-          <div
-            role="dialog"
-            aria-label="MajorHub iOS app"
-            onClick={(e) => e.stopPropagation()}
-            className="fixed right-6 lg:right-12 top-1/2 -translate-y-1/2 z-40 w-[390px] max-w-[44vw] rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-5 text-cream shadow-2xl pointer-events-auto"
-          >
+          <div className="fixed right-6 lg:right-12 top-[47%] -translate-y-1/2 z-40 w-[390px] max-w-[44vw] pointer-events-auto">
+            <div
+              role="dialog"
+              aria-label="MajorHub iOS app"
+              onClick={(e) => e.stopPropagation()}
+              className={`rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-5 text-cream shadow-[0_24px_54px_rgba(3,6,14,0.68)] ${paperSlideClass}`}
+            >
             <div className="flex items-center justify-between gap-2 mb-2">
               <h2 className="font-serif text-3xl text-cream leading-none">
                 MajorHub
@@ -1049,23 +1041,25 @@ export default function ZoomedScenePanels({
               </div>
             </div>
 
-            <PanelNavFooter
-              onPrev={onPrevDoor}
-              onNext={onNextDoor}
-              onClose={onClose}
-            />
+              <PanelNavFooter
+                onPrev={onPrevDoor}
+                onNext={onNextDoor}
+                onClose={onClose}
+              />
+            </div>
           </div>
         </>
       )}
 
       {/* HOMELAB (#homelab): Paper Hardware Tag Card anchored right next to ZimaBoard & Pi */}
       {activeDoorId === "homelab" && (
-        <div
-          role="dialog"
-          aria-label="Homelab and Tolu hardware spec"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed right-6 lg:right-14 top-1/2 -translate-y-1/2 z-40 w-[430px] max-w-[46vw] rounded-xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C7AD] pointer-events-auto"
-        >
+        <div className="fixed right-6 lg:right-14 top-[47%] -translate-y-1/2 z-40 w-[430px] max-w-[46vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="Homelab and Tolu hardware spec"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C7AD] ${paperSlideClass}`}
+          >
           {/* Paper tag brass eyelet hole */}
           <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-dashed border-ink/25">
             <div className="flex items-center gap-2.5">
@@ -1120,23 +1114,25 @@ export default function ZoomedScenePanels({
             Say hey to Tolu — make Pi face talk
           </button>
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-            lightTheme
-          />
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+              lightTheme
+            />
+          </div>
         </div>
       )}
 
       {/* BADGE (#experience): Styled like the back of the hanging ID badge */}
       {activeDoorId === "badge" && (
-        <div
-          role="dialog"
-          aria-label="9-to-5 Experience"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed right-6 lg:right-14 top-1/2 -translate-y-1/2 z-40 w-[450px] max-w-[48vw] max-h-[82dvh] overflow-y-auto rounded-2xl bg-paperStock text-ink p-5 sm:p-6 shadow-2xl border-2 border-[#D4C8B0] pointer-events-auto"
-        >
+        <div className="fixed right-6 lg:right-14 top-[47%] -translate-y-1/2 z-40 w-[450px] max-w-[48vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="9-to-5 Experience"
+            onClick={(e) => e.stopPropagation()}
+            className={`max-h-[76dvh] overflow-y-auto rounded-2xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C8B0] ${paperSlideClass}`}
+          >
           {/* Punched lanyard slot cutout at top of badge back */}
           <div
             aria-hidden="true"
@@ -1194,23 +1190,25 @@ export default function ZoomedScenePanels({
             </div>
           )}
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-            lightTheme
-          />
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+              lightTheme
+            />
+          </div>
         </div>
       )}
 
       {/* WALL FRAMES (#credentials): Diploma & Certificate Placard */}
       {activeDoorId === "frames" && (
-        <div
-          role="dialog"
-          aria-label="Education and certification"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed right-8 lg:right-16 top-1/2 -translate-y-1/2 z-40 w-[420px] max-w-[46vw] rounded-2xl bg-paperStock text-ink p-6 shadow-polaroid border-2 border-[#D4C7AD] pointer-events-auto"
-        >
+        <div className="fixed right-8 lg:right-16 top-[47%] -translate-y-1/2 z-40 w-[420px] max-w-[46vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="Education and certification"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-2xl bg-paperStock text-ink p-6 shadow-polaroid border-2 border-[#D4C7AD] ${paperSlideClass}`}
+          >
           <div className="pb-4 border-b border-ink/15">
             <p className="text-[11px] uppercase tracking-wider text-inkMuted font-semibold mb-1">
               Education
@@ -1242,82 +1240,6 @@ export default function ZoomedScenePanels({
             ))}
           </div>
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-            lightTheme
-          />
-        </div>
-      )}
-
-      {/* NOTEBOOK (#notes): Page-turning spiral notebook */}
-      {activeDoorId === "notebook" && (
-        <div
-          role="dialog"
-          aria-label="Writing and desk notes"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed left-8 lg:left-16 top-1/2 -translate-y-1/2 z-40 w-[430px] max-w-[46vw] pointer-events-auto"
-        >
-          <div
-            key={activeNote.id}
-            className={`notebook-rules relative rounded-xl text-ink pt-7 pb-5 px-6 pl-9 shadow-2xl border border-[#D6CBB4] ${
-              prefersReducedMotion ? "" : "notebook-page-turn"
-            }`}
-          >
-            {/* Spiral binding holes along top */}
-            <div
-              aria-hidden="true"
-              className="absolute top-2.5 left-5 right-5 flex items-center justify-between"
-            >
-              {Array.from({ length: 10 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className="w-2.5 h-2.5 rounded-full bg-[#101724] border border-ink/20"
-                />
-              ))}
-            </div>
-            {/* Notebook red vertical margin rule */}
-            <div
-              aria-hidden="true"
-              className="absolute top-0 bottom-0 left-6 w-[1.5px] bg-[#9E5B45]/45"
-            />
-
-            <div className="flex items-center justify-between text-xs text-inkMuted mb-2">
-              <span className="font-medium text-[#7F4A2B]">
-                {activeNote.tag}
-              </span>
-              <span>
-                Page {notePageIdx + 1} of {notes.length}
-              </span>
-            </div>
-
-            <h2 className="font-serif text-3xl text-ink leading-snug mb-2.5">
-              {activeNote.title}
-            </h2>
-            <p className="text-sm text-ink/90 leading-relaxed">
-              {activeNote.note}
-            </p>
-
-            <div className="mt-4 pt-3 border-t border-ink/15 flex items-center justify-between gap-2 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() =>
-                  setNotePageIdx((i) => (i - 1 + notes.length) % notes.length)
-                }
-                className="min-h-[32px] px-3 py-1 rounded bg-[#E5D9C3] hover:bg-[#D9CCB2] text-ink transition-colors"
-              >
-                Previous page
-              </button>
-              <button
-                type="button"
-                onClick={() => setNotePageIdx((i) => (i + 1) % notes.length)}
-                className="min-h-[32px] px-3 py-1 rounded bg-[#E5D9C3] hover:bg-[#D9CCB2] text-ink transition-colors"
-              >
-                Turn page
-              </button>
-            </div>
-
             <PanelNavFooter
               onPrev={onPrevDoor}
               onNext={onNextDoor}
@@ -1328,14 +1250,32 @@ export default function ZoomedScenePanels({
         </div>
       )}
 
+      {/* NOTEBOOK (#notes): Two-page ring-binder spread with CSS 3D rotateY page flip */}
+      {activeDoorId === "notebook" && (
+        <div className="fixed left-6 lg:left-12 top-[47%] -translate-y-1/2 z-40 pointer-events-auto">
+          <div className={paperSlideClass}>
+            <RingBinderNotebook
+              isMobile={false}
+              prefersReducedMotion={prefersReducedMotion}
+              polaroids={PORTFOLIO.notebook.polaroids}
+              onPlayPageFlip={onPlayPageFlip}
+              onPrevDoor={onPrevDoor}
+              onNextDoor={onNextDoor}
+              onClose={onClose}
+            />
+          </div>
+        </div>
+      )}
+
       {/* HOODIE (#ba5): Built After 5 Hang-Tag Card */}
       {activeDoorId === "hoodie" && (
-        <div
-          role="dialog"
-          aria-label="Built After 5 clothing brand"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed right-8 lg:right-16 top-1/2 -translate-y-1/2 z-40 w-[400px] max-w-[45vw] rounded-2xl bg-[#101623]/96 backdrop-blur-md border border-amber/50 p-6 text-cream shadow-2xl pointer-events-auto"
-        >
+        <div className="fixed right-8 lg:right-16 top-[47%] -translate-y-1/2 z-40 w-[400px] max-w-[45vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="Built After 5 clothing brand"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-2xl bg-[#101623]/96 backdrop-blur-md border border-amber/50 p-6 text-cream shadow-[0_24px_54px_rgba(3,6,14,0.68)] ${paperSlideClass}`}
+          >
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="font-serif text-3xl text-cream leading-none">
               {PORTFOLIO.builtAfter5.heading}
@@ -1368,22 +1308,24 @@ export default function ZoomedScenePanels({
             </a>
           </div>
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-          />
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+            />
+          </div>
         </div>
       )}
 
       {/* CAMERA (#content): TikTok Content Slate */}
       {activeDoorId === "camera" && (
-        <div
-          role="dialog"
-          aria-label="Tech content on TikTok"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed left-8 lg:left-16 top-1/2 -translate-y-1/2 z-40 w-[380px] max-w-[44vw] rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-6 text-cream shadow-2xl pointer-events-auto"
-        >
+        <div className="fixed left-8 lg:left-16 top-[47%] -translate-y-1/2 z-40 w-[380px] max-w-[44vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="Tech content on TikTok"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-6 text-cream shadow-[0_24px_54px_rgba(3,6,14,0.68)] ${paperSlideClass}`}
+          >
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <h2 className="font-serif text-3xl text-cream leading-none">
               {PORTFOLIO.contentCreator.heading}
@@ -1408,22 +1350,24 @@ export default function ZoomedScenePanels({
             </a>
           </div>
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-          />
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+            />
+          </div>
         </div>
       )}
 
       {/* MUG / STICKY NOTE (#contact): Physical Yellow Sticky-Note Card */}
       {activeDoorId === "mug" && (
-        <div
-          role="dialog"
-          aria-label="Contact links"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed left-8 lg:left-16 top-1/2 -translate-y-1/2 z-40 w-[390px] max-w-[44vw] rounded-md bg-[#F3E289] text-[#1D1B16] p-6 shadow-2xl border border-[#DFCC6A] md:-rotate-1 pointer-events-auto"
-        >
+        <div className="fixed left-8 lg:left-16 top-[47%] -translate-y-1/2 z-40 w-[390px] max-w-[44vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="Contact links"
+            onClick={(e) => e.stopPropagation()}
+            className={`relative rounded-md bg-[#F3E289] text-[#1D1B16] p-6 shadow-polaroid border border-[#DFCC6A] ${paperSlideClass}`}
+          >
           <div
             aria-hidden="true"
             className="absolute inset-x-0 top-0 h-3 bg-[#E7D472]/70 rounded-t-md"
@@ -1493,23 +1437,25 @@ export default function ZoomedScenePanels({
             </a>
           </div>
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-            lightTheme
-          />
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+              lightTheme
+            />
+          </div>
         </div>
       )}
 
       {/* COFFEE SETUP (#about): Short About Me while the Pour-Over Brews */}
       {activeDoorId === "coffee" && (
-        <div
-          role="dialog"
-          aria-label="About Adrian"
-          onClick={(e) => e.stopPropagation()}
-          className="fixed right-8 lg:right-16 top-1/2 -translate-y-1/2 z-40 w-[430px] max-w-[46vw] rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-6 text-cream shadow-2xl pointer-events-auto"
-        >
+        <div className="fixed right-8 lg:right-16 top-[47%] -translate-y-1/2 z-40 w-[430px] max-w-[46vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="About Adrian"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-6 text-cream shadow-[0_24px_54px_rgba(3,6,14,0.68)] ${paperSlideClass}`}
+          >
           <h2 className="font-serif text-3xl text-cream leading-none mb-3">
             {PORTFOLIO.about.heading}
           </h2>
@@ -1519,11 +1465,12 @@ export default function ZoomedScenePanels({
             ))}
           </div>
 
-          <PanelNavFooter
-            onPrev={onPrevDoor}
-            onNext={onNextDoor}
-            onClose={onClose}
-          />
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+            />
+          </div>
         </div>
       )}
     </div>

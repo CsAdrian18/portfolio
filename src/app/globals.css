@@ -275,6 +275,58 @@ body {
   animation: clockMinuteSlide 300ms ease-out;
 }
 
+/* Paper-slide panel reveal (420ms expo.out) & close reverse (280ms) */
+@keyframes paperSlideIn {
+  0% {
+    clip-path: inset(100% -24px -28px -24px);
+    transform: translateY(24px) rotate(2deg);
+  }
+  100% {
+    clip-path: inset(-16px -24px -28px -24px);
+    transform: translateY(0px) rotate(0deg);
+  }
+}
+
+@keyframes paperSlideOut {
+  0% {
+    clip-path: inset(-16px -24px -28px -24px);
+    transform: translateY(0px) rotate(0deg);
+  }
+  100% {
+    clip-path: inset(100% -24px -28px -24px);
+    transform: translateY(24px) rotate(2deg);
+  }
+}
+
+.paper-slide-in {
+  transform-origin: 50% 100%;
+  animation: paperSlideIn 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.paper-slide-out {
+  transform-origin: 50% 100%;
+  animation: paperSlideOut 280ms cubic-bezier(0.4, 0, 0.84, 0.4) forwards;
+}
+
+/* Binder 3D page flip (600ms power2.inOut, perspective 1600px, backface-visibility hidden) */
+@keyframes binderFlipForward {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes binderFlipBackward {
+  0% {
+    transform: rotateY(-180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
 :focus-visible {
   outline: 2px solid #E8A951;
   outline-offset: 3px;
