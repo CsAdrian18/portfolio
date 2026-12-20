@@ -37,16 +37,15 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono text-amber hover:text-amberBright transition-colors"
+            className="inline-flex items-center text-xs sm:text-sm font-medium text-amber hover:text-amberBright underline underline-offset-4 transition-colors"
           >
-            <span aria-hidden="true">←</span>
-            <span>Back to the desk</span>
+            Back to the desk
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-h-[32px] px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-creamMuted hover:text-cream text-xs font-mono transition-colors"
+            className="min-h-[32px] px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-creamMuted hover:text-cream text-xs font-medium transition-colors"
           >
             Print 1-page resume
           </button>
@@ -58,13 +57,13 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
             <h1 className="font-serif text-4xl sm:text-5xl text-cream leading-none">
               {PORTFOLIO.meta.name}
             </h1>
-            <p className="font-mono text-xs sm:text-sm text-amber mt-2">
+            <p className="text-xs sm:text-sm text-amber font-medium mt-2">
               {PORTFOLIO.meta.roleLine}
             </p>
           </div>
 
-          <div className="print-hidden flex flex-wrap items-center gap-2.5">
-            {hasResumePdf && (
+          {hasResumePdf && (
+            <div className="print-hidden flex flex-wrap items-center gap-2.5">
               <a
                 href={PORTFOLIO.meta.resumePdfPath}
                 download
@@ -72,15 +71,8 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
               >
                 Download resume PDF
               </a>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[36px] px-4 py-1.5 rounded-lg bg-nightSurface hover:bg-nightCard border border-amber/60 text-cream text-xs font-medium transition-colors"
-            >
-              Back to the desk
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Contact & Links Row */}
@@ -248,7 +240,7 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
                     <h3 className="font-serif text-2xl text-cream">
                       {proj.title}
                     </h3>
-                    <span className="font-mono text-[11px] text-amber">
+                    <span className="text-[11px] font-medium text-amber">
                       {proj.status}
                     </span>
                   </div>
@@ -260,7 +252,7 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
                   </p>
                 </div>
 
-                <div className="mt-2.5 pt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-creamMuted">
+                <div className="mt-2.5 pt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-creamMuted">
                   <span>{proj.stack.join(" · ")}</span>
                   {proj.linkHref && proj.linkLabel && (
                     <a

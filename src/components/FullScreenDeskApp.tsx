@@ -1404,7 +1404,7 @@ export default function FullScreenDeskApp() {
                     notesPinnedOn ? "text-amber" : "text-creamMuted"
                   }`}
                 />
-                <span className="sm:hidden">notes</span>
+                <span className="hidden min-[440px]:inline sm:hidden">notes</span>
                 <span className="hidden sm:inline">
                   {notesPinnedOn ? "notes on" : "notes off"}
                 </span>

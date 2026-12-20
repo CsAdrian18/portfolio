@@ -65,7 +65,7 @@ export default function NotFound() {
             className="absolute inset-x-0 top-0 h-3.5 bg-[#E6D26E]/80 rounded-t-md"
           />
 
-          <p className="font-mono text-[11px] uppercase tracking-widest text-[#6B5F35] mb-2">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#6B5F35] mb-2">
             404
           </p>
 

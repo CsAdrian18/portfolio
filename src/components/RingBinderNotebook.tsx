@@ -166,7 +166,7 @@ export default function RingBinderNotebook({
                   />
                 </svg>
               </div>
-              <span className="font-mono text-[10.5px] text-inkMuted">
+              <span className="font-hand text-sm text-inkMuted">
                 p. 01
               </span>
             </div>
@@ -207,7 +207,7 @@ export default function RingBinderNotebook({
 
           <div className="pt-3 mt-4 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-inkMuted">
             <span className="font-hand text-sm text-[#6E492D]">
-              Panama · Germany · Nigeria · Saudi · Spain → FL
+              Panama · Germany · Nigeria · Saudi · Spain · FL
             </span>
           </div>
         </div>
@@ -223,7 +223,7 @@ export default function RingBinderNotebook({
             <span className="font-hand text-2xl text-[#1C2434]">
               Desk notes — close-up
             </span>
-            <span className="font-mono text-[10.5px] text-inkMuted">p. 03</span>
+            <span className="font-hand text-sm text-inkMuted">p. 03</span>
           </div>
 
           <TornSheetCard entry={activeEntry} index={focusedNoteIdx} />
@@ -252,7 +252,7 @@ export default function RingBinderNotebook({
             onClick={() => triggerSpreadFlip(0)}
             className="px-3 py-1 rounded bg-[#E5D9C3] hover:bg-[#D9CCB2] text-ink font-medium transition-colors"
           >
-            ← Flip back to About
+            Flip back to About
           </button>
         </div>
       </div>
@@ -268,7 +268,7 @@ export default function RingBinderNotebook({
               <h3 className="font-hand text-2xl sm:text-3xl text-[#1C2434] leading-none">
                 Notes to self
               </h3>
-              <span className="font-mono text-[10.5px] text-inkMuted">
+              <span className="font-hand text-sm text-inkMuted">
                 p. 02 · 3 sheets
               </span>
             </div>
@@ -295,7 +295,7 @@ export default function RingBinderNotebook({
               onClick={() => triggerSpreadFlip(1, 0)}
               className="min-h-[30px] px-3 py-1 rounded bg-[#1C2434] hover:bg-[#283349] text-paperStock font-medium transition-colors"
             >
-              Flip page →
+              Flip page
             </button>
           </div>
         </div>
@@ -310,7 +310,7 @@ export default function RingBinderNotebook({
             <h3 className="font-hand text-2xl sm:text-3xl text-[#1C2434] leading-none">
               All 3 sheets
             </h3>
-            <span className="font-mono text-[10.5px] text-inkMuted">p. 04</span>
+            <span className="font-hand text-sm text-inkMuted">p. 04</span>
           </div>
 
           <div className="space-y-2.5 mt-2">
@@ -345,10 +345,10 @@ export default function RingBinderNotebook({
             onClick={() => triggerSpreadFlip(0)}
             className="min-h-[30px] px-3 py-1 rounded bg-[#E5D9C3] hover:bg-[#D9CCB2] text-ink font-medium transition-colors"
           >
-            ← Prev spread
+            Prev spread
           </button>
-          <span className="font-mono text-[10.5px] text-inkMuted">
-            Spread 2 / 2
+          <span className="font-hand text-sm text-inkMuted">
+            Spread 2 of 2
           </span>
         </div>
       </div>
@@ -515,7 +515,7 @@ export default function RingBinderNotebook({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-creamMuted/80 hidden sm:inline">
+          <span className="text-[11px] text-creamMuted/80 hidden sm:inline">
             Spread {spreadIdx + 1} of 2
           </span>
           <button
