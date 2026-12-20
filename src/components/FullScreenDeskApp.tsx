@@ -13,23 +13,25 @@ import { Volume2, VolumeX, Compass, ChevronDown } from "lucide-react";
 import LiveDeskOverlays from "./LiveDeskOverlays";
 import ZoomedScenePanels, { ViewportRect } from "./ZoomedScenePanels";
 import ResumeView from "./ResumeView";
+import PullChainIntro from "./PullChainIntro";
 import { AmbientSoundEngine } from "./AmbientSoundEngine";
 import { preloadPaintedGlobe3D } from "./preloadGlobe";
 
 type TimeMode = "night" | "day";
+type IntroState = "dark" | "revealing" | "lit";
+
+const SESSION_LIT_KEY = "adrian_desk_v6_lit";
 
 interface HotspotConfig {
-  left: number; // %
-  top: number; // %
-  width: number; // %
-  height: number; // %
-  centerX: number; // %
-  centerY: number; // %
-  /** Camera focus point in % of stage and zoom factor on desktop */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
   camX: number;
   camY: number;
   zoom: number;
-  /** Viewport anchor ratio (0..1) where camX/camY lands on desktop so anchored card fits cleanly */
   anchorX: number;
   anchorY: number;
   tooltipAlign?: "left" | "center" | "right";
@@ -197,6 +199,12 @@ const TOP_BAR_H = 48;
 export default function FullScreenDeskApp() {
   const prefersReducedMotion = Boolean(useReducedMotion());
 
+  // Signature Pull-Chain Intro State ("dark" -> "revealing" -> "lit")
+  const [introState, setIntroState] = useState<IntroState>("dark");
+  const [chainMounted, setChainMounted] = useState<boolean>(true);
+  const [aliveStarted, setAliveStarted] = useState<boolean>(false);
+  const [showOnceHint, setShowOnceHint] = useState<boolean>(false);
+
   const [timeMode, setTimeMode] = useState<TimeMode>("night");
   const [lampOn, setLampOn] = useState<boolean>(true);
   const [soundOn, setSoundOn] = useState<boolean>(false);
@@ -222,7 +230,7 @@ export default function FullScreenDeskApp() {
     w: 1440,
     h: 900,
   });
-  const [mobilePanX, setMobilePanX] = useState<number>(50); // starts zoomed on center of desk (50%)
+  const [mobilePanX, setMobilePanX] = useState<number>(50);
   const [cursorNorm, setCursorNorm] = useState<{ x: number; y: number }>({
     x: 0.5,
     y: 0.55,
@@ -230,9 +238,17 @@ export default function FullScreenDeskApp() {
   const [toluSpeechIdx, setToluSpeechIdx] = useState<number | null>(null);
 
   const soundEngineRef = useRef<AmbientSoundEngine | null>(null);
-  const doorButtonRefs = useRef<Partial<Record<DeskObjectId, HTMLButtonElement | null>>>({});
+  const nightOffBaseRef = useRef<HTMLPictureElement | null>(null);
+  const nightOnRevealRef = useRef<HTMLDivElement | null>(null);
+  const lampBloomRef = useRef<HTMLDivElement | null>(null);
+  const programmaticFocusRef = useRef<boolean>(false);
+  const revealRafRef = useRef<number>(0);
+  const doorButtonRefs = useRef<
+    Partial<Record<DeskObjectId, HTMLButtonElement | null>>
+  >({});
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toluTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panDragRef = useRef<{
     active: boolean;
     startX: number;
@@ -242,8 +258,10 @@ export default function FullScreenDeskApp() {
 
   const isMobile = viewport.w < 768;
   const isNight = timeMode === "night";
-  const isLampLit = isNight && lampOn;
-  const overlaysPaused = prefersReducedMotion || tabHidden || resumeOpen;
+  const isLampLit = isNight && lampOn && introState !== "dark";
+  const introBlocking = introState === "dark" && !resumeOpen;
+  const overlaysPaused =
+    prefersReducedMotion || tabHidden || resumeOpen || !aliveStarted;
 
   // Measure viewport
   useEffect(() => {
@@ -253,6 +271,64 @@ export default function FullScreenDeskApp() {
     updateSize();
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
+  // Skip intro immediately on second visit in same session, or when opening a deep link (#projects, #resume, etc.)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rawHash = window.location.hash.replace(/^#/, "").trim();
+    const params = new URLSearchParams(window.location.search);
+    const revealParam = params.get("reveal");
+    if (revealParam !== null) {
+      const t = Math.max(0, Math.min(1, Number(revealParam)));
+      const eased = 1 - Math.pow(1 - t, 3);
+      setIntroState("revealing");
+      const applyStaticMask = () => {
+        const inner = eased * 96;
+        const mid = eased * 98 + 4;
+        const outer = eased * 96 + 12;
+        const mask = `radial-gradient(circle at 32.5% 38%, rgba(0,0,0,1) ${inner.toFixed(
+          1
+        )}%, rgba(0,0,0,0.48) ${mid.toFixed(1)}%, rgba(0,0,0,0) ${outer.toFixed(
+          1
+        )}%)`;
+        if (nightOffBaseRef.current) {
+          const b = 0.085 + Math.pow(t, 1.35) * 0.915;
+          nightOffBaseRef.current.style.filter = `brightness(${b.toFixed(3)}) contrast(1.04)`;
+        }
+        if (nightOnRevealRef.current) {
+          nightOnRevealRef.current.style.webkitMaskImage = mask;
+          nightOnRevealRef.current.style.maskImage = mask;
+        }
+        if (lampBloomRef.current) {
+          const bloomAlpha = Math.sin(t * Math.PI) * 0.45;
+          const bloomRadius = 10 + eased * 82;
+          lampBloomRef.current.style.opacity = bloomAlpha.toFixed(3);
+          lampBloomRef.current.style.background = `radial-gradient(circle at 32.5% 38%, rgba(244,188,102,0.78) 0%, rgba(232,169,81,0.3) ${(
+            bloomRadius * 0.55
+          ).toFixed(1)}%, transparent ${bloomRadius.toFixed(1)}%)`;
+        }
+      };
+      setTimeout(applyStaticMask, 120);
+      return;
+    }
+
+    const forcePull = params.has("pull") || params.get("intro") === "1";
+
+    let seenInSession = false;
+    if (!forcePull) {
+      try {
+        seenInSession = sessionStorage.getItem(SESSION_LIT_KEY) === "1";
+      } catch {
+        seenInSession = false;
+      }
+    }
+
+    if (rawHash.length > 0 || seenInSession) {
+      setIntroState("lit");
+      setChainMounted(false);
+      setAliveStarted(true);
+    }
   }, []);
 
   // Pause overlays & audio when browser tab is hidden
@@ -266,13 +342,115 @@ export default function FullScreenDeskApp() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  // Cleanup audio & timers on unmount
+  // Cleanup audio, timers, & rAF on unmount
   useEffect(() => {
     return () => {
       soundEngineRef.current?.dispose();
+      if (revealRafRef.current) cancelAnimationFrame(revealRafRef.current);
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
       if (toluTimerRef.current) clearTimeout(toluTimerRef.current);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
     };
+  }, []);
+
+  const markSessionLit = () => {
+    try {
+      sessionStorage.setItem(SESSION_LIT_KEY, "1");
+    } catch {}
+  };
+
+  // Triggered when pull-chain clicks on: 900ms power3.out radial mask reveal from lamp shade (32.5%, 38%)
+  const handleTriggerLampReveal = useCallback(() => {
+    markSessionLit();
+    setTimeMode("night");
+    setLampOn(true);
+
+    if (prefersReducedMotion) {
+      setIntroState("lit");
+      setChainMounted(false);
+      setAliveStarted(true);
+      setShowOnceHint(true);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = setTimeout(() => setShowOnceHint(false), 6000);
+      return;
+    }
+
+    setIntroState("revealing");
+    const start = performance.now();
+    const duration = 900;
+
+    const animateMask = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      // power3.out easing: 1 - (1 - t)^3
+      const eased = 1 - Math.pow(1 - t, 3);
+
+      const inner = eased * 96;
+      const mid = eased * 98 + 4;
+      const outer = eased * 96 + 12;
+      const mask = `radial-gradient(circle at 32.5% 38%, rgba(0,0,0,1) ${inner.toFixed(
+        1
+      )}%, rgba(0,0,0,0.48) ${mid.toFixed(1)}%, rgba(0,0,0,0) ${outer.toFixed(
+        1
+      )}%)`;
+
+      if (nightOffBaseRef.current) {
+        const b = 0.085 + Math.pow(t, 1.35) * 0.915;
+        nightOffBaseRef.current.style.filter = `brightness(${b.toFixed(
+          3
+        )}) contrast(1.04)`;
+      }
+
+      if (nightOnRevealRef.current) {
+        nightOnRevealRef.current.style.webkitMaskImage = mask;
+        nightOnRevealRef.current.style.maskImage = mask;
+      }
+
+      if (lampBloomRef.current) {
+        const bloomAlpha = Math.sin(t * Math.PI) * 0.42;
+        const bloomRadius = 8 + eased * 85;
+        lampBloomRef.current.style.opacity = bloomAlpha.toFixed(3);
+        lampBloomRef.current.style.background = `radial-gradient(circle at 32.5% 38%, rgba(244,188,102,0.75) 0%, rgba(232,169,81,0.28) ${(
+          bloomRadius * 0.55
+        ).toFixed(1)}%, transparent ${bloomRadius.toFixed(1)}%)`;
+      }
+
+      if (t < 1) {
+        revealRafRef.current = requestAnimationFrame(animateMask);
+      } else {
+        if (nightOffBaseRef.current) {
+          nightOffBaseRef.current.style.filter = "brightness(1)";
+        }
+        if (nightOnRevealRef.current) {
+          nightOnRevealRef.current.style.webkitMaskImage = "none";
+          nightOnRevealRef.current.style.maskImage = "none";
+        }
+        if (lampBloomRef.current) {
+          lampBloomRef.current.style.opacity = "0";
+        }
+        setIntroState("lit");
+        setAliveStarted(true);
+        setShowOnceHint(true);
+        if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = setTimeout(() => setShowOnceHint(false), 6500);
+      }
+    };
+
+    revealRafRef.current = requestAnimationFrame(animateMask);
+  }, [prefersReducedMotion]);
+
+  // After pull-chain finishes retracting (or instant reduced-motion press), move focus to first desk object
+  const handleChainFullyRetracted = useCallback(() => {
+    setChainMounted(false);
+    requestAnimationFrame(() => {
+      const firstDoorId = PORTFOLIO.doors[0]?.id;
+      if (firstDoorId) {
+        programmaticFocusRef.current = true;
+        doorButtonRefs.current[firstDoorId]?.focus();
+        setTimeout(() => {
+          programmaticFocusRef.current = false;
+        }, 80);
+      }
+    });
   }, []);
 
   const toggleSound = () => {
@@ -318,6 +496,11 @@ export default function FullScreenDeskApp() {
 
   const openDoor = useCallback(
     (id: DeskObjectId, updateHash = true) => {
+      markSessionLit();
+      setIntroState("lit");
+      setChainMounted(false);
+      setAliveStarted(true);
+      setShowOnceHint(false);
       setShortcutsOpen(false);
       setResumeOpen(false);
       setHoveredId(null);
@@ -378,7 +561,12 @@ export default function FullScreenDeskApp() {
     [activeDoorId]
   );
 
+  // "Resume view" always skips the pull-chain intro
   const openResumeView = useCallback(() => {
+    markSessionLit();
+    setIntroState("lit");
+    setChainMounted(false);
+    setAliveStarted(true);
     setShortcutsOpen(false);
     setActiveDoorId(null);
     setPanelSettled(false);
@@ -400,7 +588,7 @@ export default function FullScreenDeskApp() {
     }
   }, []);
 
-  // Deep-link URL hash sync (#projects, #homelab, #majorhub, #experience, #credentials, #notes, #travel, #ba5, #content, #contact, #about, #resume)
+  // Deep-link URL hash sync
   useEffect(() => {
     const applyHash = () => {
       const raw = window.location.hash.replace(/^#/, "").trim().toLowerCase();
@@ -422,7 +610,6 @@ export default function FullScreenDeskApp() {
     return () => window.removeEventListener("hashchange", applyHash);
   }, [openDoor, openResumeView]);
 
-  // Step prev/next object door
   const stepDoor = useCallback(
     (dir: -1 | 1) => {
       if (!activeDoorId) return;
@@ -435,7 +622,7 @@ export default function FullScreenDeskApp() {
     [activeDoorId, openDoor]
   );
 
-  // Global keyboard controls: Esc closes menu / Resume / zoomed door; Left/Right arrows cycle doors
+  // Global keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -475,14 +662,13 @@ export default function FullScreenDeskApp() {
   ]);
 
   /* =========================================================================
-     UNIFIED 16:9 STAGE & CAMERA TRANSFORM MATH (Desktop + Mobile Pan/Zoom)
+     UNIFIED 16:9 STAGE & CAMERA TRANSFORM MATH
   ========================================================================= */
   const areaW = Math.max(320, viewport.w);
   const areaH = Math.max(320, viewport.h - TOP_BAR_H);
 
   const cameraLayout = useMemo(() => {
     if (isMobile) {
-      // Mobile: Start zoomed on center of desk; swipe left/right pans across desk; tap object zooms into upper viewport above bottom sheet
       const baseH = Math.round(areaH * 0.92);
       const baseW = Math.round((baseH * 16) / 9);
 
@@ -514,7 +700,6 @@ export default function FullScreenDeskApp() {
       };
     }
 
-    // Desktop: Full uncropped 16:9 stage fitted inside areaW x areaH
     const fitByWidthH = (areaW * 9) / 16;
     const stageW = fitByWidthH <= areaH ? areaW : (areaH * 16) / 9;
     const stageH = (stageW * 9) / 16;
@@ -534,7 +719,6 @@ export default function FullScreenDeskApp() {
     const rawTx = areaW * spot.anchorX - (spot.camX / 100) * stageW * z;
     const rawTy = areaH * spot.anchorY - (spot.camY / 100) * stageH * z;
 
-    // Gentle bounds clamp so zooming near edges doesn't expose huge blank margins
     const minTx = areaW - stageW * z - areaW * 0.08;
     const maxTx = areaW * 0.08;
     const minTy = areaH - stageH * z - areaH * 0.1;
@@ -549,9 +733,13 @@ export default function FullScreenDeskApp() {
     };
   }, [activeDoorId, areaH, areaW, isMobile, mobilePanX]);
 
-  // Project key painted screen rectangles to exact fixed viewport pixels for crisp 1:1 DOM rendering
   const projectStageBox = useCallback(
-    (leftPct: number, topPct: number, wPct: number, hPct: number): ViewportRect => {
+    (
+      leftPct: number,
+      topPct: number,
+      wPct: number,
+      hPct: number
+    ): ViewportRect => {
       const { stageW, stageH, tx, ty, scale } = cameraLayout;
       return {
         left: tx + (leftPct / 100) * stageW * scale,
@@ -578,9 +766,8 @@ export default function FullScreenDeskApp() {
     [projectStageBox]
   );
 
-  // Mobile swipe left/right pan handlers
   const handleStagePointerDown = (e: React.PointerEvent) => {
-    if (!isMobile || activeDoorId) return;
+    if (!isMobile || activeDoorId || introBlocking) return;
     panDragRef.current = {
       active: true,
       startX: e.clientX,
@@ -590,8 +777,9 @@ export default function FullScreenDeskApp() {
   };
 
   const handleStagePointerMove = (e: React.PointerEvent) => {
-    // Update normalized cursor position for Tolu eye tracking
-    const relX = (e.clientX - cameraLayout.tx) / (cameraLayout.stageW * cameraLayout.scale);
+    const relX =
+      (e.clientX - cameraLayout.tx) /
+      (cameraLayout.stageW * cameraLayout.scale);
     const relY =
       (e.clientY - TOP_BAR_H - cameraLayout.ty) /
       (cameraLayout.stageH * cameraLayout.scale);
@@ -633,8 +821,15 @@ export default function FullScreenDeskApp() {
       : null;
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#080C14] text-cream select-none">
-      {/* Preload priority 2600w (1600w mobile) AVIF hero desk render — 4000w is reserved strictly for zooming */}
+    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#05080F] text-cream select-none">
+      {/* LCP = dark scene image (desk-night-off), while desk-night-on preloads in parallel so pull reveal is instant */}
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        imageSrcSet="/scene/desk-night-off-1600.avif 1600w, /scene/desk-night-off-2600.avif 2600w"
+        imageSizes="(max-width: 1024px) 1600px, 2600px"
+      />
       <link
         rel="preload"
         as="image"
@@ -644,9 +839,15 @@ export default function FullScreenDeskApp() {
       />
 
       {/* =====================================================================
-          TINY TOP BAR (Name Left · Shortcuts, 9–5/After 5, Sound, Resume View Right)
+          TINY TOP BAR — Name top-left & "Resume view" top-right ALWAYS visible
       ===================================================================== */}
-      <header className="relative z-50 h-12 shrink-0 px-3 sm:px-5 border-b border-nightBorder/80 bg-[#080C14]/95 backdrop-blur-md flex items-center justify-between gap-2">
+      <header
+        className={`relative z-50 h-12 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 transition-colors duration-500 ${
+          introBlocking
+            ? "bg-transparent border-b border-transparent"
+            : "bg-[#080C14]/95 border-b border-nightBorder/80 backdrop-blur-md"
+        }`}
+      >
         <button
           type="button"
           onClick={() => {
@@ -655,116 +856,124 @@ export default function FullScreenDeskApp() {
           }}
           className="font-serif text-lg sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
         >
-          <span className="sm:hidden">Adrian</span>
+          <span className="sm:hidden">
+            {introBlocking ? PORTFOLIO.meta.name : "Adrian"}
+          </span>
           <span className="hidden sm:inline">{PORTFOLIO.meta.name}</span>
         </button>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Object Shortcuts Menu */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShortcutsOpen((o) => !o)}
-              aria-expanded={shortcutsOpen}
-              aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-cream transition-colors"
-            >
-              <Compass className="w-3.5 h-3.5 text-amber" />
-              <span className="hidden sm:inline">Desk items</span>
-              <ChevronDown className="w-3 h-3 text-creamMuted" />
-            </button>
-
-            {shortcutsOpen && (
-              <div
-                role="menu"
-                aria-label="Jump to desk item"
-                className="absolute right-0 mt-1.5 w-56 rounded-xl bg-[#0E1524] border border-nightBorder shadow-2xl p-1.5 z-50 grid grid-cols-1 gap-0.5"
-              >
-                {PORTFOLIO.doors.map((door: DeskDoorItem) => {
-                  const isCurrent = activeDoorId === door.id && !resumeOpen;
-                  return (
-                    <button
-                      key={door.id}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => openDoor(door.id, true)}
-                      className={`w-full text-left px-3 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-                        isCurrent
-                          ? "bg-amber text-night font-semibold"
-                          : "text-cream hover:bg-nightSurface"
-                      }`}
-                    >
-                      <span>{door.label}</span>
-                      <span
-                        className={`text-[10px] ${
-                          isCurrent ? "text-night/75" : "text-creamMuted"
-                        }`}
-                      >
-                        #{door.hash}
-                      </span>
-                    </button>
-                  );
-                })}
-                <div className="my-1 border-t border-nightBorder" />
+          {/* Desk controls appear once lamp is switched on */}
+          {!introBlocking && (
+            <>
+              {/* Object Shortcuts Menu */}
+              <div className="relative">
                 <button
                   type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    toggleLamp();
-                    setShortcutsOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-creamMuted hover:text-cream hover:bg-nightSurface flex items-center justify-between"
+                  onClick={() => setShortcutsOpen((o) => !o)}
+                  aria-expanded={shortcutsOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-cream transition-colors"
                 >
-                  <span>Desk lamp</span>
-                  <span>{isLampLit ? "On" : "Off"}</span>
+                  <Compass className="w-3.5 h-3.5 text-amber" />
+                  <span className="hidden sm:inline">Desk items</span>
+                  <ChevronDown className="w-3 h-3 text-creamMuted" />
+                </button>
+
+                {shortcutsOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Jump to desk item"
+                    className="absolute right-0 mt-1.5 w-56 rounded-xl bg-[#0E1524] border border-nightBorder shadow-2xl p-1.5 z-50 grid grid-cols-1 gap-0.5"
+                  >
+                    {PORTFOLIO.doors.map((door: DeskDoorItem) => {
+                      const isCurrent =
+                        activeDoorId === door.id && !resumeOpen;
+                      return (
+                        <button
+                          key={door.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openDoor(door.id, true)}
+                          className={`w-full text-left px-3 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                            isCurrent
+                              ? "bg-amber text-night font-semibold"
+                              : "text-cream hover:bg-nightSurface"
+                          }`}
+                        >
+                          <span>{door.label}</span>
+                          <span
+                            className={`text-[10px] ${
+                              isCurrent ? "text-night/75" : "text-creamMuted"
+                            }`}
+                          >
+                            #{door.hash}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <div className="my-1 border-t border-nightBorder" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        toggleLamp();
+                        setShortcutsOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-creamMuted hover:text-cream hover:bg-nightSurface flex items-center justify-between"
+                    >
+                      <span>Desk lamp</span>
+                      <span>{isLampLit ? "On" : "Off"}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* After 5 / 9–5 Switch */}
+              <div
+                role="group"
+                aria-label="Time of day lighting"
+                className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setTimeMode("night")}
+                  aria-pressed={isNight}
+                  className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                    isNight
+                      ? "bg-amber text-night"
+                      : "text-creamMuted hover:text-cream"
+                  }`}
+                >
+                  After 5
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimeMode("day")}
+                  aria-pressed={!isNight}
+                  className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                    !isNight
+                      ? "bg-amber text-night"
+                      : "text-creamMuted hover:text-cream"
+                  }`}
+                >
+                  9–5
                 </button>
               </div>
-            )}
-          </div>
+            </>
+          )}
 
-          {/* After 5 / 9–5 Switch */}
-          <div
-            role="group"
-            aria-label="Time of day lighting"
-            className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-xs"
-          >
-            <button
-              type="button"
-              onClick={() => setTimeMode("night")}
-              aria-pressed={isNight}
-              className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
-                isNight
-                  ? "bg-amber text-night"
-                  : "text-creamMuted hover:text-cream"
-              }`}
-            >
-              After 5
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimeMode("day")}
-              aria-pressed={!isNight}
-              className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
-                !isNight
-                  ? "bg-amber text-night"
-                  : "text-creamMuted hover:text-cream"
-              }`}
-            >
-              9–5
-            </button>
-          </div>
-
-          {/* Ambient Sound Toggle (off by default) */}
+          {/* Optional sound toggle (muted by default; enables pull-switch click + ambient rain/hum/drip) */}
           <button
             type="button"
             onClick={toggleSound}
             aria-pressed={soundOn}
             aria-label={
               soundOn
-                ? "Mute ambient rain, hum, and coffee drip sound"
-                : "Enable ambient rain, hum, and coffee drip sound"
+                ? "Mute ambient rain, hum, and lamp click sound"
+                : "Enable ambient rain, hum, and lamp click sound"
             }
-            className="inline-flex items-center justify-center min-w-[34px] min-h-[34px] px-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
+            className="inline-flex items-center justify-center min-w-[34px] min-h-[34px] px-2 rounded-lg bg-nightSurface/90 hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
           >
             {soundOn ? (
               <Volume2 className="w-3.5 h-3.5 text-amber" />
@@ -773,17 +982,15 @@ export default function FullScreenDeskApp() {
             )}
           </button>
 
-          {/* Resume View Link (Always visible on desktop & mobile) */}
+          {/* Resume View Link — Always visible & clickable so recruiters can skip */}
           <button
             type="button"
-            onClick={() =>
-              resumeOpen ? closeResumeView() : openResumeView()
-            }
+            onClick={() => (resumeOpen ? closeResumeView() : openResumeView())}
             aria-pressed={resumeOpen}
             className={`min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-lg text-xs font-medium transition-colors border ${
               resumeOpen
                 ? "bg-amber text-night border-amber font-semibold"
-                : "bg-nightSurface hover:bg-nightCard text-cream border-amber/55"
+                : "bg-nightSurface/90 hover:bg-nightCard text-cream border-amber/55"
             }`}
           >
             Resume view
@@ -792,7 +999,21 @@ export default function FullScreenDeskApp() {
       </header>
 
       {/* =====================================================================
-          FULL-SCREEN INTERACTIVE PAINTED DESK VIEWPORT
+          SIGNATURE PULL-CHAIN INTRO OVERLAY (Visual layer, aria-hidden except button)
+      ===================================================================== */}
+      {chainMounted && !resumeOpen && (
+        <PullChainIntro
+          viewportH={viewport.h}
+          isMobile={isMobile}
+          prefersReducedMotion={prefersReducedMotion}
+          onPlayClickSound={() => soundEngineRef.current?.playLampClick(true)}
+          onTriggerReveal={handleTriggerLampReveal}
+          onFullyRetracted={handleChainFullyRetracted}
+        />
+      )}
+
+      {/* =====================================================================
+          FULL-SCREEN INTERACTIVE PAINTED DESK VIEWPORT (All content stays in DOM)
       ===================================================================== */}
       <main
         id="desk-viewport"
@@ -801,9 +1022,8 @@ export default function FullScreenDeskApp() {
         onPointerMove={handleStagePointerMove}
         onPointerUp={handleStagePointerUp}
         onPointerCancel={handleStagePointerUp}
-        className="relative flex-1 w-full overflow-hidden bg-[#080C14] touch-none"
+        className="relative flex-1 w-full overflow-hidden bg-[#05080F] touch-none"
       >
-        {/* 16:9 Painted Stage with Smooth 700ms Camera Pan & Zoom */}
         <div
           id="desk-painted-stage"
           style={{
@@ -822,67 +1042,18 @@ export default function FullScreenDeskApp() {
           }}
           className="relative will-change-transform"
         >
-          {/* BASE RENDER 1 — NIGHT LAMP ON (Loads 2600w on desktop / 1600w on mobile first) */}
-          <picture>
-            <source
-              type="image/avif"
-              srcSet="/scene/desk-night-on-1600.avif 1600w, /scene/desk-night-on-2600.avif 2600w"
-              sizes="(max-width: 1024px) 1600px, 2600px"
-            />
-            <source
-              type="image/webp"
-              srcSet="/scene/desk-night-on-1600.webp 1600w, /scene/desk-night-on-2600.webp 2600px"
-              sizes="(max-width: 1024px) 1600px, 2600px"
-            />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/scene/desk-night-on.png"
-              alt="Painted gouache illustration of Adrian's wide desk studio at night with a 34-inch ultrawide monitor, pour-over coffee, ZimaBoard, Raspberry Pi, globe, and plants"
-              width={2600}
-              height={1463}
-              fetchPriority="high"
-              decoding="sync"
-              loading="eager"
-              draggable={false}
-              className="w-full h-full object-cover block"
-            />
-          </picture>
-
-          {/* Lazy 4000w Ultra-Sharp Upgrade for Night Lamp ON (loaded ONLY on zoom) */}
-          {want4000w && (
-            <picture
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
-                loaded4000.nightOn && isNight && lampOn
-                  ? "opacity-100"
-                  : "opacity-0"
-              }`}
-            >
-              <source
-                type="image/avif"
-                srcSet="/scene/desk-night-on-4000.avif"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/scene/desk-night-on-4000.webp"
-                alt=""
-                onLoad={() =>
-                  setLoaded4000((s) => ({ ...s, nightOn: true }))
-                }
-                draggable={false}
-                className="w-full h-full object-cover block"
-              />
-            </picture>
-          )}
-
-          {/* BASE RENDER 2 — NIGHT LAMP OFF */}
+          {/* LAYER 1 (LCP BASE): DESK NIGHT OFF (~8% brightness during dark state, lifting synchronously with radial reveal) */}
           <picture
-            aria-hidden={!(isNight && !lampOn)}
-            className={`pointer-events-none absolute inset-0 ${
-              prefersReducedMotion
-                ? ""
-                : "transition-opacity duration-[400ms] ease-in-out"
-            } ${isNight && !lampOn ? "opacity-100" : "opacity-0"}`}
+            ref={nightOffBaseRef}
+            style={{
+              filter:
+                introState === "dark"
+                  ? "brightness(0.085) contrast(1.06)"
+                  : introState === "lit"
+                  ? "brightness(1)"
+                  : undefined,
+            }}
+            className="block w-full h-full"
           >
             <source
               type="image/avif"
@@ -897,11 +1068,12 @@ export default function FullScreenDeskApp() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/scene/desk-night-off.png"
-              alt=""
+              alt="Painted gouache illustration of Adrian's wide desk studio with a 34-inch ultrawide monitor, pour-over coffee, ZimaBoard, Raspberry Pi, globe, and plants"
               width={2600}
               height={1463}
-              loading="lazy"
-              decoding="async"
+              fetchPriority="high"
+              decoding="sync"
+              loading="eager"
               draggable={false}
               className="w-full h-full object-cover block"
             />
@@ -931,14 +1103,89 @@ export default function FullScreenDeskApp() {
             </picture>
           )}
 
-          {/* BASE RENDER 3 — 9–5 DAYLIGHT */}
+          {/* LAYER 2 (PRELOADED EAGER): DESK NIGHT ON (Revealed via 900ms radial mask from lamp shade) */}
+          <div
+            ref={nightOnRevealRef}
+            aria-hidden={!(isNight && lampOn && introState !== "dark")}
+            className={`pointer-events-none absolute inset-0 ${
+              introState === "lit" && !prefersReducedMotion
+                ? "transition-opacity duration-[400ms] ease-in-out"
+                : ""
+            } ${
+              introState === "dark"
+                ? "opacity-0"
+                : isNight && lampOn
+                ? "opacity-100"
+                : "opacity-0"
+            }`}
+          >
+            <picture>
+              <source
+                type="image/avif"
+                srcSet="/scene/desk-night-on-1600.avif 1600w, /scene/desk-night-on-2600.avif 2600w"
+                sizes="(max-width: 1024px) 1600px, 2600px"
+              />
+              <source
+                type="image/webp"
+                srcSet="/scene/desk-night-on-1600.webp 1600w, /scene/desk-night-on-2600.webp 2600w"
+                sizes="(max-width: 1024px) 1600px, 2600px"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/scene/desk-night-on.png"
+                alt=""
+                width={2600}
+                height={1463}
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                className="w-full h-full object-cover block"
+              />
+            </picture>
+
+            {want4000w && (
+              <picture
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                  loaded4000.nightOn && isNight && lampOn
+                    ? "opacity-100"
+                    : "opacity-0"
+                }`}
+              >
+                <source
+                  type="image/avif"
+                  srcSet="/scene/desk-night-on-4000.avif"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/scene/desk-night-on-4000.webp"
+                  alt=""
+                  onLoad={() =>
+                    setLoaded4000((s) => ({ ...s, nightOn: true }))
+                  }
+                  draggable={false}
+                  className="w-full h-full object-cover block"
+                />
+              </picture>
+            )}
+          </div>
+
+          {/* Warm Tungsten Bloom Radiating from the Lamp Shade during the 900ms Reveal */}
+          <div
+            ref={lampBloomRef}
+            aria-hidden="true"
+            style={{ opacity: 0, mixBlendMode: "screen" }}
+            className="pointer-events-none absolute inset-0 z-10"
+          />
+
+          {/* LAYER 3 — 9–5 DAYLIGHT */}
           <picture
             aria-hidden={isNight}
             className={`pointer-events-none absolute inset-0 ${
               prefersReducedMotion
                 ? ""
                 : "transition-opacity duration-[400ms] ease-in-out"
-            } ${!isNight ? "opacity-100" : "opacity-0"}`}
+            } ${!isNight && introState === "lit" ? "opacity-100" : "opacity-0"}`}
           >
             <source
               type="image/avif"
@@ -983,7 +1230,7 @@ export default function FullScreenDeskApp() {
           )}
 
           {/* SOFT WARM HOVER GLOW ON DESK */}
-          {activeHoverSpot && !activeDoorId && (
+          {activeHoverSpot && !activeDoorId && !introBlocking && (
             <div
               aria-hidden="true"
               style={{
@@ -994,24 +1241,27 @@ export default function FullScreenDeskApp() {
             />
           )}
 
-          {/* SECTION 2: LIVE ANIMATED DESK OVERLAYS */}
-          <LiveDeskOverlays
-            isNight={isNight}
-            isLampLit={isLampLit}
-            activePaintBgUrl={activePaintBgUrl}
-            paused={overlaysPaused}
-            cursorNorm={cursorNorm}
-            isMonitorZoomed={activeDoorId === "monitor" && panelSettled}
-            toluSpeechLine={toluSpeechLine}
-          />
+          {/* SECTION 2: LIVE ANIMATED DESK OVERLAYS (Start AFTER lamp reveal completes) */}
+          {aliveStarted && (
+            <LiveDeskOverlays
+              isNight={isNight}
+              isLampLit={isLampLit}
+              activePaintBgUrl={activePaintBgUrl}
+              paused={overlaysPaused}
+              cursorNorm={cursorNorm}
+              isMonitorZoomed={activeDoorId === "monitor" && panelSettled}
+              toluSpeechLine={toluSpeechLine}
+            />
+          )}
 
           {/* CLICKABLE LAMP HEAD HOTSPOT */}
           {!activeDoorId && (
             <button
               type="button"
+              tabIndex={introBlocking ? -1 : 0}
               onClick={(e) => {
                 e.stopPropagation();
-                if (panDragRef.current.moved) return;
+                if (panDragRef.current.moved || introBlocking) return;
                 toggleLamp();
               }}
               aria-pressed={isLampLit}
@@ -1032,14 +1282,17 @@ export default function FullScreenDeskApp() {
             </button>
           )}
 
-          {/* SECONDARY TWIN CLICK AREAS (Pi -> Homelab, Keyboard -> Projects, Sticky Note -> Contact) */}
-          {!activeDoorId && (
+          {/* SECONDARY TWIN CLICK AREAS */}
+          {!activeDoorId && !introBlocking && (
             <>
               <button
                 type="button"
                 tabIndex={-1}
                 aria-hidden="true"
-                onMouseEnter={() => setHoveredId("homelab")}
+                onMouseEnter={() => {
+                  setHoveredId("homelab");
+                  setShowOnceHint(false);
+                }}
                 onMouseLeave={() =>
                   setHoveredId((p) => (p === "homelab" ? null : p))
                 }
@@ -1060,7 +1313,10 @@ export default function FullScreenDeskApp() {
                 type="button"
                 tabIndex={-1}
                 aria-hidden="true"
-                onMouseEnter={() => setHoveredId("monitor")}
+                onMouseEnter={() => {
+                  setHoveredId("monitor");
+                  setShowOnceHint(false);
+                }}
                 onMouseLeave={() =>
                   setHoveredId((p) => (p === "monitor" ? null : p))
                 }
@@ -1081,7 +1337,10 @@ export default function FullScreenDeskApp() {
                 type="button"
                 tabIndex={-1}
                 aria-hidden="true"
-                onMouseEnter={() => setHoveredId("mug")}
+                onMouseEnter={() => {
+                  setHoveredId("mug");
+                  setShowOnceHint(false);
+                }}
                 onMouseLeave={() =>
                   setHoveredId((p) => (p === "mug" ? null : p))
                 }
@@ -1101,11 +1360,11 @@ export default function FullScreenDeskApp() {
             </>
           )}
 
-          {/* ALL 11 ACCESSIBLE DESK OBJECT HOTSPOTS (Ordered Left -> Right for Keyboard Tab) */}
+          {/* ALL 11 ACCESSIBLE DESK OBJECT HOTSPOTS (Remain in DOM behind intro for SEO & AT) */}
           {!activeDoorId &&
             PORTFOLIO.doors.map((door) => {
               const box = HOTSPOTS[door.id];
-              const isHovered = hoveredId === door.id;
+              const isHovered = hoveredId === door.id && !introBlocking;
 
               return (
                 <button
@@ -1114,21 +1373,25 @@ export default function FullScreenDeskApp() {
                     doorButtonRefs.current[door.id] = el;
                   }}
                   type="button"
+                  tabIndex={introBlocking ? -1 : 0}
                   aria-label={`${door.label} — ${door.objectName}`}
                   onMouseEnter={() => {
+                    if (introBlocking) return;
                     setHoveredId(door.id);
+                    setShowOnceHint(false);
                     if (door.id === "globe") preloadPaintedGlobe3D();
                   }}
                   onMouseLeave={() =>
                     setHoveredId((p) => (p === door.id ? null : p))
                   }
                   onFocus={() => {
-                    setHoveredId(door.id);
+                    if (introBlocking) return;
+                    if (!programmaticFocusRef.current) {
+                      setHoveredId(door.id);
+                    }
                     if (door.id === "globe") preloadPaintedGlobe3D();
                     if (isMobile) {
-                      setMobilePanX(
-                        Math.max(16, Math.min(84, box.centerX))
-                      );
+                      setMobilePanX(Math.max(16, Math.min(84, box.centerX)));
                     }
                   }}
                   onBlur={() =>
@@ -1136,7 +1399,7 @@ export default function FullScreenDeskApp() {
                   }
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (panDragRef.current.moved) return;
+                    if (panDragRef.current.moved || introBlocking) return;
                     openDoor(door.id);
                   }}
                   style={{
@@ -1147,7 +1410,6 @@ export default function FullScreenDeskApp() {
                   }}
                   className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                 >
-                  {/* Soft warm radial glow behind hovered/focused object */}
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute -inset-3 rounded-full transition-opacity duration-200 ${
@@ -1159,7 +1421,6 @@ export default function FullScreenDeskApp() {
                     }}
                   />
 
-                  {/* Small object label tooltip */}
                   <span
                     className={`pointer-events-none absolute -top-9 ${
                       box.tooltipAlign === "left"
@@ -1182,19 +1443,19 @@ export default function FullScreenDeskApp() {
             })}
         </div>
 
-        {/* MOBILE PAN HINT & QUICK PAN BAR (Only when unzoomed on mobile) */}
-        {isMobile && !activeDoorId && (
+        {/* MOBILE PAN HINT & QUICK PAN BAR (After lamp is lit) */}
+        {isMobile && !activeDoorId && introState === "lit" && (
           <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 w-[90vw] max-w-xs pointer-events-none">
             <div className="px-3.5 py-1.5 rounded-full bg-night/90 border border-nightBorder/90 backdrop-blur-md text-[11px] text-creamMuted shadow-lg">
-              Swipe desk left or right · Tap any item
+              {showOnceHint
+                ? "click anything on the desk"
+                : "Swipe desk left or right · Tap any item"}
             </div>
             <div className="w-32 h-1 rounded-full bg-white/15 overflow-hidden">
               <div
                 style={{
                   width: "34%",
-                  transform: `translateX(${
-                    ((mobilePanX - 16) / 68) * 190
-                  }%)`,
+                  transform: `translateX(${((mobilePanX - 16) / 68) * 190}%)`,
                 }}
                 className="h-full rounded-full bg-amber"
               />
@@ -1202,14 +1463,17 @@ export default function FullScreenDeskApp() {
           </div>
         )}
 
-        {/* DESKTOP SUBTLE BOTTOM HINT PILL (Only when unzoomed on desktop) */}
-        {!isMobile && !activeDoorId && (
-          <div className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full bg-night/85 border border-nightBorder/80 backdrop-blur-sm text-xs text-creamMuted">
-            {hoveredId
-              ? PORTFOLIO.doors.find((d) => d.id === hoveredId)?.label
-              : "Click any object on the desk to pick it up"}
-          </div>
-        )}
+        {/* DESKTOP ONE-TIME REVEAL HINT ("click anything on the desk") */}
+        {!isMobile &&
+          !activeDoorId &&
+          introState === "lit" &&
+          (showOnceHint || hoveredId) && (
+            <div className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1 rounded-full bg-night/85 border border-amber/40 backdrop-blur-sm text-xs text-cream transition-opacity duration-300">
+              {hoveredId
+                ? PORTFOLIO.doors.find((d) => d.id === hoveredId)?.label
+                : "click anything on the desk"}
+            </div>
+          )}
 
         {/* IN-SCENE ANCHORED PANELS (Desktop) & BOTTOM SHEETS (Mobile) */}
         {activeDoorId && (panelSettled || activeDoorId === "globe") && (

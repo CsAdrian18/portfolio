@@ -227,6 +227,30 @@ body {
   animation: notebookPageTurn 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Single 2s gentle pendulum invite sway after 6s idle on the lamp pull-chain */
+@keyframes pullChainInviteSway {
+  0% {
+    transform: rotate(0deg);
+  }
+  24% {
+    transform: rotate(4.2deg);
+  }
+  52% {
+    transform: rotate(-3.1deg);
+  }
+  78% {
+    transform: rotate(1.3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.pull-chain-invite-sway {
+  transform-origin: 50% 0%;
+  animation: pullChainInviteSway 2s ease-in-out 1;
+}
+
 :focus-visible {
   outline: 2px solid #E8A951;
   outline-offset: 3px;

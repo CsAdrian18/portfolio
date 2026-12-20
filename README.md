@@ -6,6 +6,9 @@ A full-screen interactive painted-desk portfolio built with **Next.js (App Route
 
 ## Architecture (Desk v6)
 
+0. **Signature Pull-Chain Intro (`src/components/PullChainIntro.tsx`):**
+   - Opens in a dark studio (`desk-night-off` at `~8%` brightness as LCP while preloading `desk-night-on`) with an SVG beaded brass pull-chain and `"pull me"` serif paper tag (`<button aria-label="Turn on the lamp">`), keeping `Adrian Williams` (top-left) and `Resume view` (top-right) always clickable.
+   - Dragging past `~120px` (with Hooke spring resistance `k=180, c=14`) clicks, vibrates on mobile, bounces elastically (`0.6s`), retracts (`0.4s`), and radiates a `900ms` `power3.out` warm glow from the lamp shade before starting the alive layers and focusing the first desk item. Skips automatically on repeat visits in the same session, deep links (`#projects`, etc.), and `Resume view`.
 1. **High-Res 4000w Gouache Desk Paintings (`public/scene/`):**
    - `desk-night-on-{1600,2600,4000}.{avif,webp}` — priority loads `2600w` (`1600w` on mobile) first for `< 2.5s` LCP, upgrading seamlessly to `4000w` only when zooming into an object.
    - `desk-night-off-{1600,2600,4000}.{avif,webp}` — pixel-aligned Lamp-OFF night state.
