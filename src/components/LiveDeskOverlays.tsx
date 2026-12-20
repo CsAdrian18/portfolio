@@ -10,25 +10,14 @@ interface LiveDeskOverlaysProps {
   cursorNorm: { x: number; y: number }; // 0..1 across stage
   isMonitorZoomed: boolean;
   toluSpeechLine: string | null;
+  flTimeText?: string;
+  flStatusText?: string;
 }
 
-const CODE_LINES = [
-  "async def audit_conditional_access(graph_client):",
-  "    policies = await graph_client.identity.conditional_access.get()",
-  "    findings = []",
-  "    for policy in policies.value:",
-  "        if policy.state != 'enabled':",
-  "            findings.append({'id': policy.id, 'state': policy.state})",
-  "    return {'mode': 'read_only', 'count': len(findings)}",
-  "",
-  "# tolu wake-word bridge -> zimaboard.local",
-  "def forward_utterance(pcm_chunk):",
-  "    return lan_llm.respond(pcm_chunk, cloud=False)",
-  "",
-  "// MajorHub score engine (on-device, zero account)",
-  "export function computeHolisticScore(major: MajorRecord) {",
-  "  return weightPay(major) + weightAiResilience(major);",
-  "}",
+const MONITOR_STATUS_LINES = [
+  "sentinel-id   :: read-only graph checks (7/7 ok)",
+  "majorhub-ios  :: local asyncstorage · zero accounts",
+  "tolu-pi       :: lan ollama brain @ zimaboard",
 ];
 
 /** Rain streaks clipped strictly to the upper and lower right-window glass panes */
@@ -159,9 +148,11 @@ export default function LiveDeskOverlays({
   cursorNorm,
   isMonitorZoomed,
   toluSpeechLine,
+  flTimeText,
+  flStatusText,
 }: LiveDeskOverlaysProps) {
   const [typedCmd, setTypedCmd] = useState<string>("$ build --after-5");
-  const [clockText, setClockText] = useState<string>("17:00");
+  const [clockText, setClockText] = useState<string>("");
   const [toluBlink, setToluBlink] = useState<boolean>(false);
   const [idleHeyBubble, setIdleHeyBubble] = useState<boolean>(false);
   const [zimaLeds, setZimaLeds] = useState<[boolean, boolean, boolean]>([
@@ -191,21 +182,33 @@ export default function LiveDeskOverlays({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Live current local clock on the ultrawide monitor
+  // Live Florida (America/New_York) clock fallback if parent hasn't supplied flTimeText
   useEffect(() => {
+    if (flTimeText) return;
     const updateClock = () => {
-      const now = new Date();
-      setClockText(
-        now.toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      );
+      try {
+        setClockText(
+          new Intl.DateTimeFormat("en-US", {
+            timeZone: "America/New_York",
+            hour: "numeric",
+            minute: "2-digit",
+          }).format(new Date())
+        );
+      } catch {
+        setClockText(
+          new Date().toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit",
+          })
+        );
+      }
     };
     updateClock();
     const timer = setInterval(updateClock, 15000);
     return () => clearInterval(timer);
-  }, []);
+  }, [flTimeText]);
+
+  const displayedClock = flTimeText ?? clockText;
 
   // Terminal typewriter on the idle ultrawide monitor
   useEffect(() => {
@@ -339,7 +342,28 @@ export default function LiveDeskOverlays({
         </>
       )}
 
-      {/* 3. CALM LIVE HTML DESKTOP ON THE 34" ULTRAWIDE MONITOR (hidden when interactive zoomed OS takes over) */}
+      {/* 2B. TONAL SCREEN-PRINTED "BA5" CHEST MARK ON THE BLACK HOODIE */}
+      <div
+        aria-hidden="true"
+        style={{
+          left: "15.55%",
+          top: "68.4%",
+          transform: "rotate(-6deg) skewY(-2deg)",
+          opacity: !isNight ? 0.56 : isLampLit ? 0.48 : 0.18,
+        }}
+        className="pointer-events-none absolute z-10 select-none transition-opacity duration-500"
+      >
+        <div className="flex flex-col items-start leading-none">
+          <span className="font-sans font-extrabold tracking-[0.14em] text-[7px] sm:text-[9px] lg:text-[11px] text-[#DFD6C7] drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]">
+            BA5
+          </span>
+          <span className="font-mono tracking-[0.18em] text-[3.5px] sm:text-[4.5px] lg:text-[5.5px] text-[#C8BEAE]/80 mt-[1px]">
+            17:00
+          </span>
+        </div>
+      </div>
+
+      {/* 3. CLEAN READABLE TERMINAL & LIVE FL CLOCK ON THE 34" ULTRAWIDE MONITOR */}
       <div
         aria-hidden="true"
         style={{
@@ -348,50 +372,42 @@ export default function LiveDeskOverlays({
           width: "24.4%",
           height: "18.2%",
         }}
-        className={`pointer-events-none absolute z-10 overflow-hidden rounded-[2px] bg-[#0C111B]/95 text-cream flex flex-col justify-between p-[0.45%] transition-opacity duration-300 ${
-          isMonitorZoomed ? "opacity-0" : isNight ? "opacity-95" : "opacity-85"
+        className={`pointer-events-none absolute z-10 overflow-hidden rounded-[2px] bg-[#0B101A]/95 text-cream flex flex-col justify-between px-[1.1%] py-[0.85%] transition-opacity duration-300 ${
+          isMonitorZoomed ? "opacity-0" : isNight ? "opacity-95" : "opacity-88"
         }`}
       >
-        {/* Top OS status bar */}
-        <div className="flex items-center justify-between px-1 py-0.5 border-b border-white/10 text-[5px] sm:text-[7px] lg:text-[8.5px] text-creamMuted leading-none">
-          <span className="truncate">after-hours</span>
-          <span>{clockText}</span>
+        {/* Top OS status bar with synchronized Florida time */}
+        <div className="flex items-center justify-between pb-[0.35%] border-b border-white/10 font-mono text-[6px] sm:text-[8px] lg:text-[10px] text-creamMuted leading-none">
+          <span className="inline-flex items-center gap-1 truncate">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber/90 shrink-0" />
+            <span className="truncate">adrian@desk</span>
+          </span>
+          <span className="text-cream font-medium tracking-tight shrink-0">
+            {displayedClock ? `FL · ${displayedClock}` : "FL"}
+          </span>
         </div>
 
-        {/* 3 Calm Windows: Terminal + Scrolling Code Editor + Time Card */}
-        <div className="flex-1 grid grid-cols-12 gap-[3%] pt-[1.5%] overflow-hidden">
-          {/* Left: Terminal typing "$ build --after-5" */}
-          <div className="col-span-5 rounded-[2px] bg-[#080C14] border border-white/10 p-1 flex flex-col justify-between overflow-hidden">
-            <div className="flex items-center gap-0.5 opacity-55">
-              <span className="w-1 h-1 rounded-full bg-amber/80" />
-              <span className="w-1 h-1 rounded-full bg-creamMuted/50" />
-            </div>
-            <div className="font-mono text-[4.5px] sm:text-[6px] lg:text-[8px] leading-tight text-amberBright truncate">
-              <span>{typedCmd}</span>
-              <span className="terminal-cursor" />
-            </div>
+        {/* Center readable terminal prompt + clean build lines */}
+        <div className="flex-1 flex flex-col justify-center gap-[4%] overflow-hidden px-[0.4%]">
+          <div className="font-mono text-[7px] sm:text-[9.5px] lg:text-[12px] font-medium leading-tight text-amberBright truncate">
+            <span>{typedCmd}</span>
+            <span className="terminal-cursor" />
           </div>
+          <div className="hidden sm:flex flex-col gap-[2px] font-mono text-[5.5px] lg:text-[7.5px] leading-snug text-creamMuted/80 truncate">
+            {MONITOR_STATUS_LINES.map((ln) => (
+              <span key={ln} className="truncate">
+                {ln}
+              </span>
+            ))}
+          </div>
+        </div>
 
-          {/* Center: Slowly scrolling code editor */}
-          <div className="col-span-5 rounded-[2px] bg-[#0E1522] border border-white/10 p-1 overflow-hidden relative">
-            <div
-              className={`font-mono text-[3.8px] sm:text-[5px] lg:text-[6.2px] leading-[1.35] text-creamMuted/80 whitespace-pre ${
-                paused ? "" : "monitor-code-scroll"
-              }`}
-            >
-              {[...CODE_LINES, ...CODE_LINES].join("\n")}
-            </div>
-          </div>
-
-          {/* Right: Tiny clock widget */}
-          <div className="col-span-2 rounded-[2px] bg-[#131C2D] border border-amber/25 p-0.5 flex flex-col items-center justify-center text-center overflow-hidden">
-            <span className="text-[4.5px] sm:text-[6px] lg:text-[7.5px] font-medium text-amber leading-none">
-              {clockText}
-            </span>
-            <span className="hidden sm:block text-[4px] lg:text-[5.5px] text-creamMuted mt-0.5 leading-none">
-              FL
-            </span>
-          </div>
+        {/* Bottom subtle footer hint */}
+        <div className="flex items-center justify-between pt-[0.25%] border-t border-white/5 font-mono text-[5px] sm:text-[6.8px] lg:text-[8.5px] text-creamMuted/75 leading-none">
+          <span className="truncate">
+            {flStatusText ?? "7 projects on workbench"}
+          </span>
+          <span className="text-amber/85 shrink-0">click to open ↗</span>
         </div>
       </div>
 

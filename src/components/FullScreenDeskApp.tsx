@@ -217,8 +217,10 @@ export default function FullScreenDeskApp() {
   const [resumeOpen, setResumeOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
 
-  // Progressive 4000w high-res image upgrade loaded ONLY when zooming in
+  // Progressive 4000w high-res image upgrade preloaded in idle time & on hover so zoom is sharp
   const [want4000w, setWant4000w] = useState<boolean>(false);
+  const [cameraMoving, setCameraMoving] = useState<boolean>(false);
+  const [lampFocused, setLampFocused] = useState<boolean>(false);
   const [loaded4000, setLoaded4000] = useState<{
     nightOn: boolean;
     nightOff: boolean;
@@ -330,6 +332,13 @@ export default function FullScreenDeskApp() {
       setAliveStarted(true);
     }
   }, []);
+
+  // Warm 4000w high-res painting in background once scene is lit so zoom lands razor-sharp
+  useEffect(() => {
+    if (!aliveStarted || want4000w) return;
+    const t = setTimeout(() => setWant4000w(true), 1200);
+    return () => clearTimeout(t);
+  }, [aliveStarted, want4000w]);
 
   // Pause overlays & audio when browser tab is hidden
   useEffect(() => {
@@ -519,17 +528,20 @@ export default function FullScreenDeskApp() {
       setActiveDoorId(id);
 
       if (prefersReducedMotion) {
+        setCameraMoving(false);
         setPanelSettled(true);
         setGlobeExpanded(id === "globe");
       } else {
+        setCameraMoving(true);
         setPanelSettled(false);
         setGlobeExpanded(false);
         settleTimerRef.current = setTimeout(() => {
+          setCameraMoving(false);
           setPanelSettled(true);
           if (id === "globe") {
             setGlobeExpanded(true);
           }
-        }, 650);
+        }, 700);
       }
     },
     [prefersReducedMotion]
@@ -543,6 +555,12 @@ export default function FullScreenDeskApp() {
       setPanelSettled(false);
       setGlobeExpanded(false);
       setShortcutsOpen(false);
+      if (!prefersReducedMotion) {
+        setCameraMoving(true);
+        settleTimerRef.current = setTimeout(() => {
+          setCameraMoving(false);
+        }, 710);
+      }
 
       if (typeof window !== "undefined" && window.location.hash) {
         window.history.replaceState(
@@ -662,21 +680,21 @@ export default function FullScreenDeskApp() {
   ]);
 
   /* =========================================================================
-     UNIFIED 16:9 STAGE & CAMERA TRANSFORM MATH
+     FULL-BLEED 16:9 STAGE (COVER) & CAMERA TRANSFORM MATH
   ========================================================================= */
   const areaW = Math.max(320, viewport.w);
-  const areaH = Math.max(320, viewport.h - TOP_BAR_H);
+  const areaH = Math.max(320, viewport.h);
 
   const cameraLayout = useMemo(() => {
     if (isMobile) {
-      const baseH = Math.round(areaH * 0.92);
+      const baseH = Math.max(areaH, Math.round((areaW * 9) / 16));
       const baseW = Math.round((baseH * 16) / 9);
 
       if (activeDoorId) {
         const spot = HOTSPOTS[activeDoorId];
-        const z = 1.38;
+        const z = 1.42;
         const tx = areaW * 0.5 - (spot.centerX / 100) * baseW * z;
-        const ty = areaH * 0.22 - (spot.centerY / 100) * baseH * z;
+        const ty = TOP_BAR_H + (areaH - TOP_BAR_H) * 0.22 - (spot.centerY / 100) * baseH * z;
         return {
           stageW: baseW,
           stageH: baseH,
@@ -689,7 +707,7 @@ export default function FullScreenDeskApp() {
       const rawTx = areaW * 0.5 - (mobilePanX / 100) * baseW;
       const minTx = Math.min(0, areaW - baseW);
       const tx = Math.max(minTx, Math.min(0, rawTx));
-      const ty = Math.round((areaH - baseH) * 0.35);
+      const ty = Math.round((areaH - baseH) * 0.5);
 
       return {
         stageW: baseW,
@@ -700,8 +718,9 @@ export default function FullScreenDeskApp() {
       };
     }
 
+    // Full-bleed cover sizing: fills 100% of viewport width AND height with zero letterbox bars
     const fitByWidthH = (areaW * 9) / 16;
-    const stageW = fitByWidthH <= areaH ? areaW : (areaH * 16) / 9;
+    const stageW = fitByWidthH >= areaH ? areaW : (areaH * 16) / 9;
     const stageH = (stageW * 9) / 16;
 
     if (!activeDoorId) {
@@ -719,10 +738,10 @@ export default function FullScreenDeskApp() {
     const rawTx = areaW * spot.anchorX - (spot.camX / 100) * stageW * z;
     const rawTy = areaH * spot.anchorY - (spot.camY / 100) * stageH * z;
 
-    const minTx = areaW - stageW * z - areaW * 0.08;
-    const maxTx = areaW * 0.08;
-    const minTy = areaH - stageH * z - areaH * 0.1;
-    const maxTy = areaH * 0.1;
+    const minTx = areaW - stageW * z;
+    const maxTx = 0;
+    const minTy = areaH - stageH * z;
+    const maxTy = 0;
 
     return {
       stageW,
@@ -743,7 +762,7 @@ export default function FullScreenDeskApp() {
       const { stageW, stageH, tx, ty, scale } = cameraLayout;
       return {
         left: tx + (leftPct / 100) * stageW * scale,
-        top: TOP_BAR_H + ty + (topPct / 100) * stageH * scale,
+        top: ty + (topPct / 100) * stageH * scale,
         width: (wPct / 100) * stageW * scale,
         height: (hPct / 100) * stageH * scale,
       };
@@ -781,7 +800,7 @@ export default function FullScreenDeskApp() {
       (e.clientX - cameraLayout.tx) /
       (cameraLayout.stageW * cameraLayout.scale);
     const relY =
-      (e.clientY - TOP_BAR_H - cameraLayout.ty) /
+      (e.clientY - cameraLayout.ty) /
       (cameraLayout.stageH * cameraLayout.scale);
     if (relX >= 0 && relX <= 1 && relY >= 0 && relY <= 1) {
       setCursorNorm({ x: relX, y: relY });
@@ -821,7 +840,7 @@ export default function FullScreenDeskApp() {
       : null;
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#05080F] text-cream select-none">
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#05080F] text-cream select-none">
       {/* LCP = dark scene image (desk-night-off), while desk-night-on preloads in parallel so pull reveal is instant */}
       <link
         rel="preload"
@@ -842,10 +861,10 @@ export default function FullScreenDeskApp() {
           TINY TOP BAR — Name top-left & "Resume view" top-right ALWAYS visible
       ===================================================================== */}
       <header
-        className={`relative z-50 h-12 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 transition-colors duration-500 ${
+        className={`fixed top-0 inset-x-0 z-50 h-12 px-3 sm:px-5 flex items-center justify-between gap-2 transition-colors duration-500 ${
           introBlocking
             ? "bg-transparent border-b border-transparent"
-            : "bg-[#080C14]/95 border-b border-nightBorder/80 backdrop-blur-md"
+            : "bg-[#080C14]/78 border-b border-white/10 backdrop-blur-md"
         }`}
       >
         <button
@@ -1022,7 +1041,7 @@ export default function FullScreenDeskApp() {
         onPointerMove={handleStagePointerMove}
         onPointerUp={handleStagePointerUp}
         onPointerCancel={handleStagePointerUp}
-        className="relative flex-1 w-full overflow-hidden bg-[#05080F] touch-none"
+        className="fixed inset-0 w-full h-full overflow-hidden bg-[#05080F] touch-none"
       >
         <div
           id="desk-painted-stage"
@@ -1035,12 +1054,13 @@ export default function FullScreenDeskApp() {
             )}px, ${cameraLayout.ty.toFixed(1)}px, 0) scale(${
               cameraLayout.scale
             })`,
+            willChange: cameraMoving ? "transform" : "auto",
             transition:
               prefersReducedMotion || panDragRef.current.active
                 ? "none"
                 : "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-          className="relative will-change-transform"
+          className="relative"
         >
           {/* LAYER 1 (LCP BASE): DESK NIGHT OFF (~8% brightness during dark state, lifting synchronously with radial reveal) */}
           <picture
@@ -1259,6 +1279,8 @@ export default function FullScreenDeskApp() {
             <button
               type="button"
               tabIndex={introBlocking ? -1 : 0}
+              onFocus={() => setLampFocused(true)}
+              onBlur={() => setLampFocused(false)}
               onClick={(e) => {
                 e.stopPropagation();
                 if (panDragRef.current.moved || introBlocking) return;
@@ -1274,9 +1296,19 @@ export default function FullScreenDeskApp() {
                 width: "8.2%",
                 height: "15.2%",
               }}
-              className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-full cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+              className="desk-hotspot group absolute z-20 min-w-[44px] min-h-[44px] rounded-full cursor-pointer bg-transparent"
             >
-              <span className="pointer-events-none hidden sm:block absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-night/95 border border-nightBorder text-[11px] text-cream opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+              <span
+                aria-hidden="true"
+                style={{
+                  background:
+                    "radial-gradient(circle, rgba(232,169,81,0.38) 0%, rgba(232,169,81,0.08) 58%, transparent 78%)",
+                }}
+                className={`pointer-events-none absolute -inset-3 rounded-full transition-opacity duration-200 ${
+                  lampFocused ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                }`}
+              />
+              <span className="pointer-events-none hidden sm:block absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-night/95 border border-amber/65 text-[11px] text-cream opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                 {isLampLit ? "Turn lamp off" : "Turn lamp on"}
               </span>
             </button>
@@ -1378,6 +1410,7 @@ export default function FullScreenDeskApp() {
                   onMouseEnter={() => {
                     if (introBlocking) return;
                     setHoveredId(door.id);
+                    setWant4000w(true);
                     setShowOnceHint(false);
                     if (door.id === "globe") preloadPaintedGlobe3D();
                   }}
@@ -1386,6 +1419,7 @@ export default function FullScreenDeskApp() {
                   }
                   onFocus={() => {
                     if (introBlocking) return;
+                    setWant4000w(true);
                     if (!programmaticFocusRef.current) {
                       setHoveredId(door.id);
                     }
@@ -1408,7 +1442,7 @@ export default function FullScreenDeskApp() {
                     width: `${box.width}%`,
                     height: `${box.height}%`,
                   }}
-                  className="group absolute z-20 min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                  className="desk-hotspot group absolute z-20 min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent"
                 >
                   <span
                     aria-hidden="true"

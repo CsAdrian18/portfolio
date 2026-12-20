@@ -167,7 +167,7 @@ export const PORTFOLIO = {
     whatRunsWhere: [
       {
         node: "Raspberry Pi (Tolu)",
-        role: "Desk mic + speaker node running custom wake-word detection (\"hey tolu?\") and driving the mini OLED face.",
+        role: "Desk mic + speaker node driving the mini OLED face — currently using the 'hey jarvis' placeholder wake word while custom 'hey tolu' model training wraps up.",
       },
       {
         node: "ZimaBoard x86 Server",
@@ -180,8 +180,8 @@ export const PORTFOLIO = {
       "Local LAN inference (Python + local LLM)",
     ],
     toluLines: [
-      "hey — wake word active, ZimaBoard brain online.",
-      "everything stays on the local network. zero cloud audio.",
+      "still learning 'hey tolu' — try 'hey jarvis' for now.",
+      "ZimaBoard brain online over the local network. zero cloud audio.",
       "still wiring up new local skills after 5.",
     ],
   },
@@ -193,7 +193,7 @@ export const PORTFOLIO = {
     },
     {
       src: "/majorhub/02-score.webp",
-      caption: "Holistic MajorHub Score — 8-factor ROI & AI resilience",
+      caption: "MajorHub Score — transparent pay, job growth & affordability weights",
     },
     {
       src: "/majorhub/03-compare.webp",
@@ -213,9 +213,11 @@ export const PORTFOLIO = {
       oneLiner:
         "Privacy-first iOS app to compare college majors and universities using U.S. Dept. of Education and BLS outcomes data.",
       detail:
-        "Includes a majors & schools database, 7-question fit quiz, side-by-side compare, and holistic MajorHub Score — stored on device with no account required.",
+        "Majors & schools catalog, 7-question fit quiz, side-by-side compare, and transparent MajorHub Score — stored on device with no account required.",
       stack: ["React Native", "Expo", "TypeScript", "iOS"],
       status: "coming to the App Store",
+      linkLabel: "View MajorHub showcase",
+      linkHref: "https://github.com/CsAdrian18/majorhub-showcase",
     },
     {
       id: "sentinel-id",
@@ -235,11 +237,13 @@ export const PORTFOLIO = {
       title: "Tolu",
       shortTitle: "Tolu",
       oneLiner:
-        "Local offline voice assistant on a Raspberry Pi with a custom wake word, using my ZimaBoard server as its local LLM brain.",
+        "Local offline voice assistant on a Raspberry Pi using my ZimaBoard server as its local LLM brain (custom 'hey tolu' wake word in training).",
       detail:
         "Voice-in to voice-out on my own desk hardware so conversations stay inside the room.",
-      stack: ["Python", "Raspberry Pi", "Custom Wake Word", "Local LLM"],
+      stack: ["Python", "Raspberry Pi", "openWakeWord", "Local LLM"],
       status: "in progress",
+      linkLabel: "View Tolu on GitHub",
+      linkHref: "https://github.com/CsAdrian18/tolu",
     },
     {
       id: "homelab",

@@ -256,6 +256,13 @@ body {
   outline-offset: 3px;
 }
 
+/* Desk scene object hotspots use a soft warm lamp glow instead of a yellow box */
+.desk-hotspot:focus,
+.desk-hotspot:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;

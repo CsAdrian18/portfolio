@@ -11,7 +11,7 @@ interface PullChainIntroProps {
   onFullyRetracted: () => void;
 }
 
-const PULL_CLICK_THRESHOLD_PX = 112; // ~120px raw pull with spring resistance
+const PULL_CLICK_THRESHOLD_PX = 68; // Crisp tactile detent within comfortable drag range
 
 export default function PullChainIntro({
   viewportH,
@@ -259,13 +259,14 @@ export default function PullChainIntro({
     if (rawDy <= 0) {
       return Math.max(-14, rawDy * 0.14);
     }
-    // Smooth progressive spring resistance reaching ~120px around 135-145px drag
-    return 178 * Math.tanh(rawDy / 155);
+    // Smooth 1:1 initial travel with progressive spring resistance past click threshold
+    return 165 * Math.tanh(rawDy / 128);
   };
 
-  // Tag pointer handlers
-  const handleTagPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+  // Unified chain + tag pointer handlers so grabbing ANY part of the chain or tag drags smoothly
+  const handleChainColumnPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (physRef.current.revealFired || prefersReducedMotion) return;
+    e.preventDefault();
     e.stopPropagation();
     setInviteSway(false);
     const p = physRef.current;
@@ -274,34 +275,41 @@ export default function PullChainIntro({
     p.startClientY = e.clientY;
     p.maxTravel = 0;
     p.elasticRelease = false;
+    p.thresholdCrossed = false;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
+    buttonRef.current?.focus();
   };
 
-  const handleTagPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const handleChainColumnPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const p = physRef.current;
-    if (!p.dragging || p.revealFired) return;
+    if (!p.dragging || p.backdropSwipe || p.revealFired) return;
     const rawDy = e.clientY - p.startClientY;
     p.maxTravel = Math.max(p.maxTravel, Math.abs(rawDy));
     p.targetY = computeResistedPull(rawDy);
   };
 
-  const handleTagPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const handleChainColumnPointerUp = (e: React.PointerEvent<HTMLElement>) => {
     const p = physRef.current;
-    if (!p.dragging || p.revealFired) return;
+    if (!p.dragging || p.backdropSwipe || p.revealFired) return;
+    const rawDy = e.clientY - p.startClientY;
     p.dragging = false;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {}
 
-    // Tap / click (< 8px movement) OR pulled past ~120px click threshold -> reveal!
-    if (p.maxTravel < 8) {
+    // Tap (< 10px) OR pulled downward >= 46px / crossed threshold -> click lamp on!
+    if (p.maxTravel < 10) {
       fireRevealAndRetract(true);
-    } else if (p.thresholdCrossed || p.currY >= PULL_CLICK_THRESHOLD_PX - 4) {
+    } else if (
+      p.thresholdCrossed ||
+      rawDy >= 46 ||
+      p.currY >= PULL_CLICK_THRESHOLD_PX - 12
+    ) {
       fireRevealAndRetract(false);
     } else {
-      // Partial tug bounces physically back to rest
+      // Tiny partial tug bounces physically back to rest
       p.targetY = 0;
       setArmed(false);
     }
@@ -400,7 +408,11 @@ export default function PullChainIntro({
         className="absolute top-0 left-1/2 w-44 flex flex-col items-center"
       >
         <div
-          className={`relative w-full flex flex-col items-center ${
+          onPointerDown={handleChainColumnPointerDown}
+          onPointerMove={handleChainColumnPointerMove}
+          onPointerUp={handleChainColumnPointerUp}
+          onPointerCancel={handleChainColumnPointerUp}
+          className={`relative w-28 flex flex-col items-center cursor-grab active:cursor-grabbing ${
             inviteSway ? "pull-chain-invite-sway" : ""
           }`}
         >
@@ -511,10 +523,6 @@ export default function PullChainIntro({
               ref={buttonRef}
               type="button"
               aria-label="Turn on the lamp"
-              onPointerDown={handleTagPointerDown}
-              onPointerMove={handleTagPointerMove}
-              onPointerUp={handleTagPointerUp}
-              onPointerCancel={handleTagPointerUp}
               onClick={handleButtonClick}
               style={{
                 clipPath:
