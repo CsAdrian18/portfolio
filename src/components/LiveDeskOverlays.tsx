@@ -527,11 +527,11 @@ export default function LiveDeskOverlays({
           key={`tolu-bubble-${toluEasterKey}-${activeBubbleText}`}
           aria-live="polite"
           style={{
-            left: "40.8%",
+            left: "39.6%",
             top: "64.4%",
             transform: "translate(-50%, -100%)",
           }}
-          className={`pointer-events-none absolute z-20 max-w-[225px] px-2.5 py-1 rounded-md bg-paperStock text-ink border border-ink/25 shadow-md text-[10px] sm:text-[11px] font-medium leading-snug text-center ${
+          className={`pointer-events-none absolute z-20 max-w-[196px] px-2.5 py-1 rounded-md bg-paperStock text-ink border border-ink/25 shadow-md text-[10px] sm:text-[11px] font-medium leading-snug text-center ${
             toluEasterKey > 0 && !prefersReducedMotion ? "tolu-bubble-pop" : ""
           }`}
         >

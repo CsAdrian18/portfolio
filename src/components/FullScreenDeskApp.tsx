@@ -34,8 +34,8 @@ import {
 type TimeMode = "night" | "day";
 type IntroState = "dark" | "revealing" | "lit";
 
-const SESSION_LIT_KEY = "adrian_desk_v6_lit";
-const NOTES_IDLE_SHOWN_KEY = "adrian_desk_v7_notes_idle_shown";
+const SESSION_LIT_FLAG = "adrian_desk_v6_lit";
+const NOTES_IDLE_SHOWN_FLAG = "adrian_desk_v7_notes_idle_shown";
 
 function doorToNoteKeys(
   id: DeskObjectId,
@@ -400,14 +400,24 @@ export default function FullScreenDeskApp() {
     let seenInSession = false;
     if (!forcePull) {
       try {
-        seenInSession = sessionStorage.getItem(SESSION_LIT_KEY) === "1";
+        seenInSession = sessionStorage.getItem(SESSION_LIT_FLAG) === "1";
       } catch {
         seenInSession = false;
       }
     }
 
+    const forceLit =
+      params.get("lit") === "1" ||
+      params.get("notes") === "1" ||
+      Boolean(queryPressKey);
+
     // Pull-chain intro plays ONLY in night mode; in day mode (9-5 ET weekday or saved override) scene starts lit by sunlight
-    if ((resolvedMode === "day" && !forcePull) || rawHash.length > 0 || seenInSession) {
+    if (
+      (resolvedMode === "day" && !forcePull) ||
+      (forceLit && !forcePull) ||
+      rawHash.length > 0 ||
+      seenInSession
+    ) {
       setIntroState("lit");
       setChainMounted(false);
       setAliveStarted(true);
@@ -429,7 +439,7 @@ export default function FullScreenDeskApp() {
 
     let alreadyShown = false;
     try {
-      alreadyShown = window.localStorage.getItem(NOTES_IDLE_SHOWN_KEY) === "1";
+      alreadyShown = window.localStorage.getItem(NOTES_IDLE_SHOWN_FLAG) === "1";
     } catch {
       alreadyShown = false;
     }
@@ -445,7 +455,7 @@ export default function FullScreenDeskApp() {
       idleTimer = setTimeout(() => {
         triggered = true;
         try {
-          window.localStorage.setItem(NOTES_IDLE_SHOWN_KEY, "1");
+          window.localStorage.setItem(NOTES_IDLE_SHOWN_FLAG, "1");
         } catch {}
         setNotesIdlePreview(true);
         fadeTimer = setTimeout(() => {
@@ -537,7 +547,7 @@ export default function FullScreenDeskApp() {
 
   const markSessionLit = () => {
     try {
-      sessionStorage.setItem(SESSION_LIT_KEY, "1");
+      sessionStorage.setItem(SESSION_LIT_FLAG, "1");
     } catch {}
   };
 
@@ -920,7 +930,11 @@ export default function FullScreenDeskApp() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
 
-      if (e.key === "Escape") {
+      if (
+        e.key === "Escape" ||
+        e.key === "Esc" ||
+        e.code === "Escape"
+      ) {
         phraseBufferRef.current = { text: "", updatedAt: 0 };
         if (pendingHShortcutRef.current) {
           clearTimeout(pendingHShortcutRef.current);
@@ -1272,20 +1286,20 @@ export default function FullScreenDeskApp() {
           TINY TOP BAR — Name top-left & "Resume view" top-right ALWAYS visible
       ===================================================================== */}
       <header
-        className={`fixed top-0 inset-x-0 z-50 h-12 px-3 sm:px-5 flex items-center justify-between gap-2 transition-colors duration-500 ${
+        className={`fixed top-0 inset-x-0 z-50 h-12 px-2.5 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2 transition-colors duration-500 ${
           introBlocking
             ? "bg-transparent border-b border-transparent"
-            : "bg-[#080C14]/78 border-b border-white/10 backdrop-blur-md"
+            : "bg-[#080C14]/82 border-b border-white/10 backdrop-blur-md"
         }`}
       >
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => {
               if (resumeOpen) closeResumeView();
               if (activeDoorId) closeDoor(false);
             }}
-            className="font-serif text-lg sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
+            className="font-serif text-base sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
           >
             <span className="sm:hidden">
               {introBlocking ? PORTFOLIO.meta.name : "Adrian"}
@@ -1299,12 +1313,12 @@ export default function FullScreenDeskApp() {
           />
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {/* Desk controls appear once lamp is switched on */}
           {!introBlocking && (
             <>
-              {/* Object Shortcuts Menu */}
-              <div className="relative">
+              {/* Object Shortcuts Menu (hidden on narrow mobile where KeycapDock sits directly below) */}
+              <div className="relative hidden md:block">
                 <button
                   type="button"
                   onClick={() => setShortcutsOpen((o) => !o)}
@@ -1379,14 +1393,14 @@ export default function FullScreenDeskApp() {
                     ? "Turn hand-drawn margin notes off"
                     : "Turn hand-drawn margin notes on"
                 }
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg border text-xs transition-colors ${
+                className={`inline-flex items-center gap-1 sm:gap-1.5 min-h-[32px] sm:min-h-[34px] px-2 sm:px-3 py-1 rounded-lg border text-[11px] sm:text-xs transition-colors ${
                   notesPinnedOn
                     ? "bg-amber/20 border-amber/70 text-cream font-medium"
                     : "bg-nightSurface hover:bg-nightCard border-nightBorder text-creamMuted hover:text-cream"
                 }`}
               >
                 <PenLine
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                     notesPinnedOn ? "text-amber" : "text-creamMuted"
                   }`}
                 />
@@ -1400,13 +1414,13 @@ export default function FullScreenDeskApp() {
               <div
                 role="group"
                 aria-label="Time of day lighting"
-                className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-xs"
+                className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-[11px] sm:text-xs"
               >
                 <button
                   type="button"
                   onClick={() => handleSelectTimeMode("night")}
                   aria-pressed={isNight}
-                  className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                  className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
                     isNight
                       ? "bg-amber text-night"
                       : "text-creamMuted hover:text-cream"
@@ -1418,7 +1432,7 @@ export default function FullScreenDeskApp() {
                   type="button"
                   onClick={() => handleSelectTimeMode("day")}
                   aria-pressed={!isNight}
-                  className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                  className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
                     !isNight
                       ? "bg-amber text-night"
                       : "text-creamMuted hover:text-cream"
@@ -1440,7 +1454,7 @@ export default function FullScreenDeskApp() {
                 ? "Mute desk sounds (rain, lamp click, keycap thock, page flip, coffee)"
                 : "Enable desk sounds (rain, lamp click, keycap thock, page flip, coffee)"
             }
-            className="inline-flex items-center justify-center min-w-[34px] min-h-[34px] px-2 rounded-lg bg-nightSurface/90 hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
+            className="inline-flex items-center justify-center min-w-[30px] sm:min-w-[34px] min-h-[32px] sm:min-h-[34px] px-1.5 sm:px-2 rounded-lg bg-nightSurface/90 hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
           >
             {soundOn ? (
               <Volume2 className="w-3.5 h-3.5 text-amber" />
@@ -1454,13 +1468,14 @@ export default function FullScreenDeskApp() {
             type="button"
             onClick={() => (resumeOpen ? closeResumeView() : openResumeView())}
             aria-pressed={resumeOpen}
-            className={`min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-lg text-xs font-medium transition-colors border ${
+            className={`min-h-[32px] sm:min-h-[34px] px-2 sm:px-3.5 py-1 rounded-lg text-[11px] sm:text-xs font-medium transition-colors border ${
               resumeOpen
                 ? "bg-amber text-night border-amber font-semibold"
                 : "bg-nightSurface/90 hover:bg-nightCard text-cream border-amber/55"
             }`}
           >
-            Resume view
+            <span className="sm:hidden">Resume</span>
+            <span className="hidden sm:inline">Resume view</span>
           </button>
         </div>
       </header>
@@ -1982,6 +1997,12 @@ export default function FullScreenDeskApp() {
             pressedKey={pressedKey}
             prefersReducedMotion={prefersReducedMotion}
             onActivateKey={handleActivateKeycap}
+            onPressChange={(code) => {
+              if (keyPressTimerRef.current) {
+                clearTimeout(keyPressTimerRef.current);
+              }
+              setPressedKey(code);
+            }}
             onHoverDoor={(doorId) => {
               if (activeDoorId || isMobile) return;
               setHoveredId(doorId);

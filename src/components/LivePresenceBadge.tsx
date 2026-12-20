@@ -48,7 +48,7 @@ export default function LivePresenceBadge({
   return (
     <div
       aria-label={`Florida local time ${presence.timeString}, status: ${presence.status}`}
-      className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] sm:text-xs text-creamMuted leading-none shrink min-w-0"
+      className="inline-flex items-center gap-1 sm:gap-2 px-1.5 sm:px-2.5 py-1 rounded-full bg-[#0C121F]/88 border border-nightBorder/90 shadow-sm text-[10px] sm:text-xs text-creamMuted leading-none shrink-0"
     >
       <span
         aria-hidden="true"

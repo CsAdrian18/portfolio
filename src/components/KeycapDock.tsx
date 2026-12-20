@@ -154,6 +154,7 @@ interface KeycapDockProps {
   pressedKey: KeycapCode | null;
   prefersReducedMotion: boolean;
   onActivateKey: (item: KeycapItem) => void;
+  onPressChange?: (code: KeycapCode | null) => void;
   onHoverDoor?: (doorId: DeskObjectId | null) => void;
 }
 
@@ -171,6 +172,7 @@ export default function KeycapDock({
   pressedKey,
   prefersReducedMotion,
   onActivateKey,
+  onPressChange,
   onHoverDoor,
 }: KeycapDockProps) {
   const [hoveredCode, setHoveredCode] = useState<KeycapCode | null>(null);
@@ -182,7 +184,7 @@ export default function KeycapDock({
       className="fixed bottom-2.5 inset-x-0 z-40 flex justify-center px-2.5 pointer-events-none"
     >
       <div
-        className="pointer-events-auto relative max-w-full overflow-x-auto no-scrollbar rounded-2xl bg-[#11192B]/92 border border-[#283655] px-2 py-2 pb-[11px] shadow-[0_18px_38px_rgba(3,6,14,0.78),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md"
+        className="pointer-events-auto relative max-w-full overflow-x-auto sm:overflow-visible no-scrollbar rounded-2xl bg-[#11192B]/92 border border-[#283655] px-2 py-2 pb-[11px] shadow-[0_18px_38px_rgba(3,6,14,0.78),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md"
       >
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-max">
           {KEYCAP_ITEMS.map((item) => {
@@ -254,10 +256,14 @@ export default function KeycapDock({
                     setHoveredCode((prev) =>
                       prev === item.code ? null : prev
                     );
+                    onPressChange?.(null);
                     if (item.doorId && onHoverDoor) {
                       onHoverDoor(null);
                     }
                   }}
+                  onPointerDown={() => onPressChange?.(item.code)}
+                  onPointerUp={() => onPressChange?.(null)}
+                  onPointerCancel={() => onPressChange?.(null)}
                   onFocus={() => setHoveredCode(item.code)}
                   onBlur={() =>
                     setHoveredCode((prev) =>

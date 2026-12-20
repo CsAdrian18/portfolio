@@ -25,12 +25,12 @@ export interface FloridaPresence {
   clockDefaultMode: PresenceTimeMode;
 }
 
-export const MODE_STORAGE_KEY = "adrian_desk_v7_time_mode";
+export const MODE_STORAGE_ID = "adrian_desk_v7_time_mode";
 
 export function getSavedModeOverride(): PresenceTimeMode | null {
   if (typeof window === "undefined") return null;
   try {
-    const val = window.localStorage.getItem(MODE_STORAGE_KEY);
+    const val = window.localStorage.getItem(MODE_STORAGE_ID);
     if (val === "day" || val === "night") return val;
   } catch {
     // Ignore storage errors in private browsing / sandboxed iframes
@@ -41,7 +41,7 @@ export function getSavedModeOverride(): PresenceTimeMode | null {
 export function saveModeOverride(mode: PresenceTimeMode): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(MODE_STORAGE_KEY, mode);
+    window.localStorage.setItem(MODE_STORAGE_ID, mode);
   } catch {
     // Ignore storage errors
   }

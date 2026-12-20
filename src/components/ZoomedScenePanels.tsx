@@ -1053,12 +1053,12 @@ export default function ZoomedScenePanels({
 
       {/* HOMELAB (#homelab): Paper Hardware Tag Card anchored right next to ZimaBoard & Pi */}
       {activeDoorId === "homelab" && (
-        <div className="fixed right-6 lg:right-14 top-[47%] -translate-y-1/2 z-40 w-[430px] max-w-[46vw] pointer-events-auto">
+        <div className="fixed right-6 lg:right-14 top-[49%] -translate-y-1/2 z-40 w-[430px] max-w-[46vw] pointer-events-auto">
           <div
             role="dialog"
             aria-label="Homelab and Tolu hardware spec"
             onClick={(e) => e.stopPropagation()}
-            className={`rounded-xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C7AD] ${paperSlideClass}`}
+            className={`max-h-[calc(100dvh-132px)] overflow-y-auto rounded-xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C7AD] ${paperSlideClass}`}
           >
           {/* Paper tag brass eyelet hole */}
           <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-dashed border-ink/25">
@@ -1126,12 +1126,12 @@ export default function ZoomedScenePanels({
 
       {/* BADGE (#experience): Styled like the back of the hanging ID badge */}
       {activeDoorId === "badge" && (
-        <div className="fixed right-6 lg:right-14 top-[47%] -translate-y-1/2 z-40 w-[450px] max-w-[48vw] pointer-events-auto">
+        <div className="fixed right-6 lg:right-14 top-[49%] -translate-y-1/2 z-40 w-[450px] max-w-[48vw] pointer-events-auto">
           <div
             role="dialog"
             aria-label="9-to-5 Experience"
             onClick={(e) => e.stopPropagation()}
-            className={`max-h-[76dvh] overflow-y-auto rounded-2xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C8B0] ${paperSlideClass}`}
+            className={`max-h-[calc(100dvh-132px)] overflow-y-auto rounded-2xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C8B0] ${paperSlideClass}`}
           >
           {/* Punched lanyard slot cutout at top of badge back */}
           <div

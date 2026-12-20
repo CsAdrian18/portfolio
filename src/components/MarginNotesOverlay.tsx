@@ -55,12 +55,12 @@ const MARGIN_NOTES: MarginNoteSpec[] = [
     key: "pi",
     doorId: "homelab",
     text: "she's still learning her name",
-    textX: 432,
-    textY: 498,
+    textX: 356,
+    textY: 496,
     rotate: -2.2,
     textAnchor: "start",
-    shaftPath: "M 566 512 C 594 528, 610 552, 628 582",
-    headPath: "M 616 576 L 629 584 L 631 569",
+    shaftPath: "M 514 508 C 560 526, 598 552, 625 582",
+    headPath: "M 613 576 L 626 584 L 628 569",
   },
   {
     key: "coffee",
@@ -77,12 +77,12 @@ const MARGIN_NOTES: MarginNoteSpec[] = [
     key: "monitor",
     doorId: "monitor",
     text: "everything I'm building",
-    textX: 800,
-    textY: 334,
-    rotate: -1.6,
+    textX: 1036,
+    textY: 364,
+    rotate: 1.8,
     textAnchor: "middle",
-    shaftPath: "M 804 346 C 806 359, 801 371, 799 385",
-    headPath: "M 791 375 L 799 387 L 808 376",
+    shaftPath: "M 1012 374 C 1000 383, 989 390, 976 398",
+    headPath: "M 988 397 L 975 399 L 981 387",
   },
   {
     key: "badge",
@@ -265,9 +265,9 @@ export default function MarginNotesOverlay({
                   letterSpacing: "0.01em",
                   paintOrder: "stroke",
                   stroke: isNight
-                    ? "rgba(8, 12, 20, 0.42)"
-                    : "rgba(245, 239, 226, 0.35)",
-                  strokeWidth: "2.5px",
+                    ? "rgba(8, 12, 20, 0.55)"
+                    : "rgba(248, 243, 232, 0.88)",
+                  strokeWidth: isNight ? "2.8px" : "3.8px",
                   strokeLinejoin: "round",
                 }}
               >
