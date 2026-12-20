@@ -171,6 +171,55 @@ export class AmbientSoundEngine {
     } catch {}
   }
 
+  /**
+   * Warm low-volume mechanical PBT keycap "thock" (muted unless global sound toggle is on).
+   */
+  public playKeycapThock() {
+    if (!this.running || document.hidden) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      // 1. Deep PBT housing body resonance
+      const bodyOsc = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      bodyOsc.type = "triangle";
+      bodyOsc.frequency.setValueAtTime(215 + (Math.random() * 18 - 9), now);
+      bodyOsc.frequency.exponentialRampToValueAtTime(72, now + 0.042);
+
+      bodyGain.gain.setValueAtTime(0.052, now);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.048);
+
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(ctx.destination);
+      bodyOsc.start(now);
+      bodyOsc.stop(now + 0.05);
+
+      // 2. Subtle muted stem bottom-out tap
+      const tapLen = Math.floor(ctx.sampleRate * 0.014);
+      const tapBuf = ctx.createBuffer(1, tapLen, ctx.sampleRate);
+      const ch = tapBuf.getChannelData(0);
+      for (let i = 0; i < tapLen; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (tapLen * 0.35));
+      }
+      const tapSrc = ctx.createBufferSource();
+      tapSrc.buffer = tapBuf;
+
+      const tapFilter = ctx.createBiquadFilter();
+      tapFilter.type = "lowpass";
+      tapFilter.frequency.value = 1150;
+
+      const tapGain = ctx.createGain();
+      tapGain.gain.setValueAtTime(0.035, now);
+      tapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
+
+      tapSrc.connect(tapFilter);
+      tapFilter.connect(tapGain);
+      tapGain.connect(ctx.destination);
+      tapSrc.start(now);
+    } catch {}
+  }
+
   public dispose() {
     this.stop();
     if (this.ctx) {

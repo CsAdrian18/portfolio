@@ -16,6 +16,12 @@ import ZoomedScenePanels, { ViewportRect } from "./ZoomedScenePanels";
 import ResumeView from "./ResumeView";
 import PullChainIntro from "./PullChainIntro";
 import LivePresenceBadge from "./LivePresenceBadge";
+import KeycapDock, {
+  KEYCAP_ITEMS,
+  KeycapCode,
+  KeycapItem,
+  PaintedKeyboardGlow,
+} from "./KeycapDock";
 import { AmbientSoundEngine } from "./AmbientSoundEngine";
 import { preloadPaintedGlobe3D } from "./preloadGlobe";
 import {
@@ -249,6 +255,7 @@ export default function FullScreenDeskApp() {
   const [notesPinnedOn, setNotesPinnedOn] = useState<boolean>(false);
   const [notesIdlePreview, setNotesIdlePreview] = useState<boolean>(false);
   const [activeDoorId, setActiveDoorId] = useState<DeskObjectId | null>(null);
+  const [pressedKey, setPressedKey] = useState<KeycapCode | null>(null);
   const [panelSettled, setPanelSettled] = useState<boolean>(false);
   const [globeExpanded, setGlobeExpanded] = useState<boolean>(false);
   const [resumeOpen, setResumeOpen] = useState<boolean>(false);
@@ -286,6 +293,12 @@ export default function FullScreenDeskApp() {
     Partial<Record<DeskObjectId, HTMLButtonElement | null>>
   >({});
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingHShortcutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phraseBufferRef = useRef<{ text: string; updatedAt: number }>({
+    text: "",
+    updatedAt: 0,
+  });
   const toluTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panDragRef = useRef<{
@@ -356,6 +369,15 @@ export default function FullScreenDeskApp() {
     const queryMode = params.get("mode");
     if (params.get("notes") === "1") {
       setNotesPinnedOn(true);
+    }
+    const queryPressKey = params.get("pressKey");
+    if (queryPressKey) {
+      const matchedKey = KEYCAP_ITEMS.find(
+        (k) => k.code.toLowerCase() === queryPressKey.toLowerCase()
+      );
+      if (matchedKey) {
+        setPressedKey(matchedKey.code);
+      }
     }
     const savedOverride = getSavedModeOverride();
     const initialPresence = computeFloridaPresence(new Date());
@@ -473,6 +495,8 @@ export default function FullScreenDeskApp() {
       soundEngineRef.current?.dispose();
       if (revealRafRef.current) cancelAnimationFrame(revealRafRef.current);
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (keyPressTimerRef.current) clearTimeout(keyPressTimerRef.current);
+      if (pendingHShortcutRef.current) clearTimeout(pendingHShortcutRef.current);
       if (toluTimerRef.current) clearTimeout(toluTimerRef.current);
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
     };
@@ -770,10 +794,71 @@ export default function FullScreenDeskApp() {
     [activeDoorId, openDoor]
   );
 
-  // Global keyboard controls
+  const flashKeycapPress = useCallback((code: KeycapCode) => {
+    if (keyPressTimerRef.current) clearTimeout(keyPressTimerRef.current);
+    setPressedKey(code);
+    soundEngineRef.current?.playKeycapThock();
+    keyPressTimerRef.current = setTimeout(() => {
+      setPressedKey(null);
+    }, 90);
+  }, []);
+
+  const handleActivateKeycap = useCallback(
+    (item: KeycapItem) => {
+      flashKeycapPress(item.code);
+      if (item.code === "Esc") {
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+        } else if (resumeOpen) {
+          closeResumeView();
+        } else if (activeDoorId) {
+          closeDoor(true);
+        }
+        return;
+      }
+      if (item.doorId) {
+        openDoor(item.doorId, true);
+      }
+    },
+    [
+      activeDoorId,
+      closeDoor,
+      closeResumeView,
+      flashKeycapPress,
+      openDoor,
+      resumeOpen,
+      shortcutsOpen,
+    ]
+  );
+
+  // Global keyboard controls & keycap dock shortcuts (ignores text inputs & coordinates with "hey ..." phrases)
   useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target.isContentEditable
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    const PHRASES = ["hey tolu", "hey jarvis"] as const;
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+
       if (e.key === "Escape") {
+        phraseBufferRef.current = { text: "", updatedAt: 0 };
+        if (pendingHShortcutRef.current) {
+          clearTimeout(pendingHShortcutRef.current);
+          pendingHShortcutRef.current = null;
+        }
+        flashKeycapPress("Esc");
         if (shortcutsOpen) {
           e.preventDefault();
           setShortcutsOpen(false);
@@ -788,13 +873,84 @@ export default function FullScreenDeskApp() {
           e.preventDefault();
           closeDoor(true);
         }
-      } else if (activeDoorId && !resumeOpen) {
+        return;
+      }
+
+      if (activeDoorId && !resumeOpen) {
         if (e.key === "ArrowLeft") {
           e.preventDefault();
           stepDoor(-1);
+          return;
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
           stepDoor(1);
+          return;
+        }
+      }
+
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.repeat ||
+        introBlocking ||
+        resumeOpen
+      ) {
+        return;
+      }
+
+      if (e.key.length === 1) {
+        const ch = e.key.toLowerCase();
+        const now = performance.now();
+        const prev =
+          now - phraseBufferRef.current.updatedAt > 2400
+            ? ""
+            : phraseBufferRef.current.text;
+        const candidate = prev + ch;
+
+        const isPhrasePrefix = PHRASES.some((p) => p.startsWith(candidate));
+        if (isPhrasePrefix) {
+          phraseBufferRef.current = { text: candidate, updatedAt: now };
+
+          // If user just typed 'h', wait 240ms to see if 'e' ("hey...") follows before firing Homelab shortcut
+          if (candidate === "h") {
+            if (pendingHShortcutRef.current) {
+              clearTimeout(pendingHShortcutRef.current);
+            }
+            pendingHShortcutRef.current = setTimeout(() => {
+              pendingHShortcutRef.current = null;
+              if (phraseBufferRef.current.text === "h") {
+                phraseBufferRef.current = { text: "", updatedAt: 0 };
+                const homelabKey = KEYCAP_ITEMS.find((k) => k.code === "H");
+                if (homelabKey) {
+                  handleActivateKeycap(homelabKey);
+                }
+              }
+            }, 240);
+            return;
+          }
+
+          // 'he...' confirmed: cancel pending 'H' shortcut so user can finish typing "hey tolu" or "hey jarvis"
+          if (pendingHShortcutRef.current) {
+            clearTimeout(pendingHShortcutRef.current);
+            pendingHShortcutRef.current = null;
+          }
+          return;
+        }
+
+        // Not part of "hey tolu" / "hey jarvis"
+        phraseBufferRef.current = { text: "", updatedAt: 0 };
+        if (pendingHShortcutRef.current) {
+          clearTimeout(pendingHShortcutRef.current);
+          pendingHShortcutRef.current = null;
+        }
+
+        const matchedKey = KEYCAP_ITEMS.find(
+          (k) => k.code.length === 1 && k.code.toLowerCase() === ch
+        );
+        if (matchedKey) {
+          e.preventDefault();
+          handleActivateKeycap(matchedKey);
         }
       }
     };
@@ -804,6 +960,9 @@ export default function FullScreenDeskApp() {
     activeDoorId,
     closeDoor,
     closeResumeView,
+    flashKeycapPress,
+    handleActivateKeycap,
+    introBlocking,
     resumeOpen,
     shortcutsOpen,
     stepDoor,
@@ -1443,6 +1602,12 @@ export default function FullScreenDeskApp() {
             />
           )}
 
+          {/* MATCHING KEY GLOW ON THE PAINTED WHITE/NAVY/GOLD KEYBOARD */}
+          <PaintedKeyboardGlow
+            pressedKey={pressedKey}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+
           {/* HAND-DRAWN SVG MARGIN NOTES LAYER */}
           <MarginNotesOverlay
             isNight={isNight}
@@ -1669,15 +1834,10 @@ export default function FullScreenDeskApp() {
             })}
         </div>
 
-        {/* MOBILE PAN HINT & QUICK PAN BAR (After lamp is lit) */}
-        {isMobile && !activeDoorId && introState === "lit" && (
-          <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 w-[90vw] max-w-xs pointer-events-none">
-            <div className="px-3.5 py-1.5 rounded-full bg-night/90 border border-nightBorder/90 backdrop-blur-md text-[11px] text-creamMuted shadow-lg">
-              {showOnceHint
-                ? "click anything on the desk"
-                : "Swipe desk left or right · Tap any item"}
-            </div>
-            <div className="w-32 h-1 rounded-full bg-white/15 overflow-hidden">
+        {/* MOBILE PAN INDICATOR ABOVE KEYCAP DOCK */}
+        {isMobile && !activeDoorId && introState === "lit" && !resumeOpen && (
+          <div className="fixed bottom-[66px] left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1 pointer-events-none">
+            <div className="w-28 h-1 rounded-full bg-white/15 overflow-hidden">
               <div
                 style={{
                   width: "34%",
@@ -1689,17 +1849,23 @@ export default function FullScreenDeskApp() {
           </div>
         )}
 
-        {/* DESKTOP ONE-TIME REVEAL HINT ("click anything on the desk") */}
-        {!isMobile &&
-          !activeDoorId &&
-          introState === "lit" &&
-          (showOnceHint || hoveredId) && (
-            <div className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1 rounded-full bg-night/85 border border-amber/40 backdrop-blur-sm text-xs text-cream transition-opacity duration-300">
-              {hoveredId
-                ? PORTFOLIO.doors.find((d) => d.id === hoveredId)?.label
-                : "click anything on the desk"}
-            </div>
-          )}
+        {/* 3D MECHANICAL KEYCAP DOCK (Replaces bottom pill buttons) */}
+        {!introBlocking && !resumeOpen && (
+          <KeycapDock
+            activeDoorId={activeDoorId}
+            resumeOpen={resumeOpen}
+            pressedKey={pressedKey}
+            prefersReducedMotion={prefersReducedMotion}
+            onActivateKey={handleActivateKeycap}
+            onHoverDoor={(doorId) => {
+              if (activeDoorId || isMobile) return;
+              setHoveredId(doorId);
+              setHoveredNoteKeys(
+                doorId ? doorToNoteKeys(doorId, "focus") : []
+              );
+            }}
+          />
+        )}
 
         {/* IN-SCENE ANCHORED PANELS (Desktop) & BOTTOM SHEETS (Mobile) */}
         {activeDoorId && (panelSettled || activeDoorId === "globe") && (
