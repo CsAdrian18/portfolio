@@ -157,6 +157,25 @@ function UltrawideProjectsDesktop({
               <p className="text-xs text-creamMuted mt-2 leading-relaxed">
                 {selectedProject.detail}
               </p>
+
+              {selectedProject.id === "majorhub" && (
+                <div className="mt-3 grid grid-cols-4 gap-2 max-w-[560px]">
+                  {PORTFOLIO.majorHubScreens.map((screen) => (
+                    <div
+                      key={screen.src}
+                      className="rounded-md overflow-hidden border border-white/15 bg-[#090E18] aspect-[16/10]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={screen.src}
+                        alt={screen.caption}
+                        draggable={false}
+                        className="w-full h-full object-cover object-top block"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="pt-3 mt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">

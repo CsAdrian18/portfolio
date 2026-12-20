@@ -239,7 +239,7 @@ export const PORTFOLIO = {
       oneLiner:
         "Local offline voice assistant on a Raspberry Pi using my ZimaBoard server as its local LLM brain (custom 'hey tolu' wake word in training).",
       detail:
-        "Voice-in to voice-out on my own desk hardware so conversations stay inside the room.",
+        "Currently uses 'hey jarvis' as a placeholder wake word while the custom 'hey tolu' model trains — voice-in to voice-out on my own desk hardware so conversations stay inside the room.",
       stack: ["Python", "Raspberry Pi", "openWakeWord", "Local LLM"],
       status: "in progress",
       linkLabel: "View Tolu on GitHub",
