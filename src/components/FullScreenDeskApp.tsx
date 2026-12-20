@@ -9,8 +9,9 @@ import React, {
 } from "react";
 import { useReducedMotion } from "framer-motion";
 import { PORTFOLIO, DeskObjectId, DeskDoorItem } from "@/content/portfolio";
-import { Volume2, VolumeX, Compass, ChevronDown } from "lucide-react";
+import { Volume2, VolumeX, Compass, ChevronDown, PenLine } from "lucide-react";
 import LiveDeskOverlays from "./LiveDeskOverlays";
+import MarginNotesOverlay, { MarginNoteKey } from "./MarginNotesOverlay";
 import ZoomedScenePanels, { ViewportRect } from "./ZoomedScenePanels";
 import ResumeView from "./ResumeView";
 import PullChainIntro from "./PullChainIntro";
@@ -28,6 +29,31 @@ type TimeMode = "night" | "day";
 type IntroState = "dark" | "revealing" | "lit";
 
 const SESSION_LIT_KEY = "adrian_desk_v6_lit";
+const NOTES_IDLE_SHOWN_KEY = "adrian_desk_v7_notes_idle_shown";
+
+function doorToNoteKeys(
+  id: DeskObjectId,
+  mode: "primary" | "focus" = "primary"
+): MarginNoteKey[] {
+  switch (id) {
+    case "hoodie":
+      return ["hoodie"];
+    case "homelab":
+      return mode === "focus" ? ["zimaboard", "pi"] : ["zimaboard"];
+    case "coffee":
+      return ["coffee"];
+    case "monitor":
+      return ["monitor"];
+    case "badge":
+      return ["badge"];
+    case "globe":
+      return ["globe"];
+    case "notebook":
+      return ["notebook"];
+    default:
+      return [];
+  }
+}
 
 interface HotspotConfig {
   left: number;
@@ -219,6 +245,9 @@ export default function FullScreenDeskApp() {
   const presence = useFloridaPresence(tabHidden);
 
   const [hoveredId, setHoveredId] = useState<DeskObjectId | null>(null);
+  const [hoveredNoteKeys, setHoveredNoteKeys] = useState<MarginNoteKey[]>([]);
+  const [notesPinnedOn, setNotesPinnedOn] = useState<boolean>(false);
+  const [notesIdlePreview, setNotesIdlePreview] = useState<boolean>(false);
   const [activeDoorId, setActiveDoorId] = useState<DeskObjectId | null>(null);
   const [panelSettled, setPanelSettled] = useState<boolean>(false);
   const [globeExpanded, setGlobeExpanded] = useState<boolean>(false);
@@ -325,6 +354,9 @@ export default function FullScreenDeskApp() {
 
     const forcePull = params.has("pull") || params.get("intro") === "1";
     const queryMode = params.get("mode");
+    if (params.get("notes") === "1") {
+      setNotesPinnedOn(true);
+    }
     const savedOverride = getSavedModeOverride();
     const initialPresence = computeFloridaPresence(new Date());
     const resolvedMode: TimeMode =
@@ -350,6 +382,72 @@ export default function FullScreenDeskApp() {
       setAliveStarted(true);
     }
   }, []);
+
+  // One-time 8s idle preview of all margin notes on first visit (then fades after 4s)
+  useEffect(() => {
+    if (
+      !aliveStarted ||
+      introState !== "lit" ||
+      activeDoorId ||
+      resumeOpen ||
+      tabHidden ||
+      notesPinnedOn
+    ) {
+      return;
+    }
+
+    let alreadyShown = false;
+    try {
+      alreadyShown = window.localStorage.getItem(NOTES_IDLE_SHOWN_KEY) === "1";
+    } catch {
+      alreadyShown = false;
+    }
+    if (alreadyShown) return;
+
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    let triggered = false;
+
+    const scheduleIdle = () => {
+      if (triggered) return;
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        triggered = true;
+        try {
+          window.localStorage.setItem(NOTES_IDLE_SHOWN_KEY, "1");
+        } catch {}
+        setNotesIdlePreview(true);
+        fadeTimer = setTimeout(() => {
+          setNotesIdlePreview(false);
+        }, 4000);
+      }, 8000);
+    };
+
+    scheduleIdle();
+
+    const onActivity = () => {
+      if (!triggered) {
+        scheduleIdle();
+      }
+    };
+
+    window.addEventListener("pointerdown", onActivity, { passive: true });
+    window.addEventListener("keydown", onActivity);
+
+    return () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      if (fadeTimer) clearTimeout(fadeTimer);
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
+    };
+  }, [
+    activeDoorId,
+    aliveStarted,
+    introState,
+    notesPinnedOn,
+    resumeOpen,
+    tabHidden,
+  ]);
 
   // Warm 4000w high-res painting in background once scene is lit so zoom lands razor-sharp
   useEffect(() => {
@@ -543,6 +641,8 @@ export default function FullScreenDeskApp() {
       setShortcutsOpen(false);
       setResumeOpen(false);
       setHoveredId(null);
+      setHoveredNoteKeys([]);
+      setNotesIdlePreview(false);
       setWant4000w(true);
 
       if (id === "globe") {
@@ -985,6 +1085,36 @@ export default function FullScreenDeskApp() {
                 )}
               </div>
 
+              {/* Margin Notes Toggle ("notes on/off") */}
+              <button
+                type="button"
+                onClick={() => {
+                  setNotesIdlePreview(false);
+                  setNotesPinnedOn((prev) => !prev);
+                }}
+                aria-pressed={notesPinnedOn}
+                aria-label={
+                  notesPinnedOn
+                    ? "Turn hand-drawn margin notes off"
+                    : "Turn hand-drawn margin notes on"
+                }
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg border text-xs transition-colors ${
+                  notesPinnedOn
+                    ? "bg-amber/20 border-amber/70 text-cream font-medium"
+                    : "bg-nightSurface hover:bg-nightCard border-nightBorder text-creamMuted hover:text-cream"
+                }`}
+              >
+                <PenLine
+                  className={`w-3.5 h-3.5 ${
+                    notesPinnedOn ? "text-amber" : "text-creamMuted"
+                  }`}
+                />
+                <span className="sm:hidden">notes</span>
+                <span className="hidden sm:inline">
+                  {notesPinnedOn ? "notes on" : "notes off"}
+                </span>
+              </button>
+
               {/* After 5 / 9–5 Switch */}
               <div
                 role="group"
@@ -1313,6 +1443,17 @@ export default function FullScreenDeskApp() {
             />
           )}
 
+          {/* HAND-DRAWN SVG MARGIN NOTES LAYER */}
+          <MarginNotesOverlay
+            isNight={isNight}
+            notesPinnedOn={notesPinnedOn}
+            idlePreviewVisible={notesIdlePreview}
+            hoveredNoteKeys={hoveredNoteKeys}
+            isMobile={isMobile}
+            hidden={Boolean(activeDoorId) || introBlocking || !aliveStarted}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+
           {/* CLICKABLE LAMP HEAD HOTSPOT */}
           {!activeDoorId && (
             <button
@@ -1362,11 +1503,15 @@ export default function FullScreenDeskApp() {
                 aria-hidden="true"
                 onMouseEnter={() => {
                   setHoveredId("homelab");
+                  setHoveredNoteKeys(["pi"]);
                   setShowOnceHint(false);
                 }}
-                onMouseLeave={() =>
-                  setHoveredId((p) => (p === "homelab" ? null : p))
-                }
+                onMouseLeave={() => {
+                  setHoveredId((p) => (p === "homelab" ? null : p));
+                  setHoveredNoteKeys((keys) =>
+                    keys.filter((k) => k !== "pi")
+                  );
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (panDragRef.current.moved) return;
@@ -1386,11 +1531,15 @@ export default function FullScreenDeskApp() {
                 aria-hidden="true"
                 onMouseEnter={() => {
                   setHoveredId("monitor");
+                  setHoveredNoteKeys(["monitor"]);
                   setShowOnceHint(false);
                 }}
-                onMouseLeave={() =>
-                  setHoveredId((p) => (p === "monitor" ? null : p))
-                }
+                onMouseLeave={() => {
+                  setHoveredId((p) => (p === "monitor" ? null : p));
+                  setHoveredNoteKeys((keys) =>
+                    keys.filter((k) => k !== "monitor")
+                  );
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (panDragRef.current.moved) return;
@@ -1449,27 +1598,31 @@ export default function FullScreenDeskApp() {
                   onMouseEnter={() => {
                     if (introBlocking) return;
                     setHoveredId(door.id);
+                    setHoveredNoteKeys(doorToNoteKeys(door.id, "primary"));
                     setWant4000w(true);
                     setShowOnceHint(false);
                     if (door.id === "globe") preloadPaintedGlobe3D();
                   }}
-                  onMouseLeave={() =>
-                    setHoveredId((p) => (p === door.id ? null : p))
-                  }
+                  onMouseLeave={() => {
+                    setHoveredId((p) => (p === door.id ? null : p));
+                    setHoveredNoteKeys([]);
+                  }}
                   onFocus={() => {
                     if (introBlocking) return;
                     setWant4000w(true);
                     if (!programmaticFocusRef.current) {
                       setHoveredId(door.id);
+                      setHoveredNoteKeys(doorToNoteKeys(door.id, "focus"));
                     }
                     if (door.id === "globe") preloadPaintedGlobe3D();
                     if (isMobile) {
                       setMobilePanX(Math.max(16, Math.min(84, box.centerX)));
                     }
                   }}
-                  onBlur={() =>
-                    setHoveredId((p) => (p === door.id ? null : p))
-                  }
+                  onBlur={() => {
+                    setHoveredId((p) => (p === door.id ? null : p));
+                    setHoveredNoteKeys([]);
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (panDragRef.current.moved || introBlocking) return;

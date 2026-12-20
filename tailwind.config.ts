@@ -28,6 +28,7 @@ const config: Config = {
         serif: ["var(--font-serif)", "Georgia", "serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "monospace"],
+        hand: ["var(--font-hand)", "cursive"],
       },
       boxShadow: {
         polaroid:
