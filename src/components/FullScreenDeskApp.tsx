@@ -14,8 +14,15 @@ import LiveDeskOverlays from "./LiveDeskOverlays";
 import ZoomedScenePanels, { ViewportRect } from "./ZoomedScenePanels";
 import ResumeView from "./ResumeView";
 import PullChainIntro from "./PullChainIntro";
+import LivePresenceBadge from "./LivePresenceBadge";
 import { AmbientSoundEngine } from "./AmbientSoundEngine";
 import { preloadPaintedGlobe3D } from "./preloadGlobe";
+import {
+  computeFloridaPresence,
+  getSavedModeOverride,
+  saveModeOverride,
+  useFloridaPresence,
+} from "@/lib/presence";
 
 type TimeMode = "night" | "day";
 type IntroState = "dark" | "revealing" | "lit";
@@ -209,6 +216,7 @@ export default function FullScreenDeskApp() {
   const [lampOn, setLampOn] = useState<boolean>(true);
   const [soundOn, setSoundOn] = useState<boolean>(false);
   const [tabHidden, setTabHidden] = useState<boolean>(false);
+  const presence = useFloridaPresence(tabHidden);
 
   const [hoveredId, setHoveredId] = useState<DeskObjectId | null>(null);
   const [activeDoorId, setActiveDoorId] = useState<DeskObjectId | null>(null);
@@ -316,6 +324,15 @@ export default function FullScreenDeskApp() {
     }
 
     const forcePull = params.has("pull") || params.get("intro") === "1";
+    const queryMode = params.get("mode");
+    const savedOverride = getSavedModeOverride();
+    const initialPresence = computeFloridaPresence(new Date());
+    const resolvedMode: TimeMode =
+      queryMode === "day" || queryMode === "night"
+        ? queryMode
+        : savedOverride ?? initialPresence.clockDefaultMode;
+
+    setTimeMode(resolvedMode);
 
     let seenInSession = false;
     if (!forcePull) {
@@ -326,7 +343,8 @@ export default function FullScreenDeskApp() {
       }
     }
 
-    if (rawHash.length > 0 || seenInSession) {
+    // Pull-chain intro plays ONLY in night mode; in day mode (9-5 ET weekday or saved override) scene starts lit by sunlight
+    if ((resolvedMode === "day" && !forcePull) || rawHash.length > 0 || seenInSession) {
       setIntroState("lit");
       setChainMounted(false);
       setAliveStarted(true);
@@ -477,10 +495,22 @@ export default function FullScreenDeskApp() {
     });
   };
 
+  const handleSelectTimeMode = useCallback((mode: TimeMode) => {
+    setTimeMode(mode);
+    saveModeOverride(mode);
+    if (mode === "day") {
+      markSessionLit();
+      setIntroState("lit");
+      setChainMounted(false);
+      setAliveStarted(true);
+    } else {
+      setLampOn(true);
+    }
+  }, []);
+
   const toggleLamp = () => {
     if (timeMode === "day") {
-      setTimeMode("night");
-      setLampOn(true);
+      handleSelectTimeMode("night");
       soundEngineRef.current?.playLampClick(true);
       return;
     }
@@ -867,19 +897,26 @@ export default function FullScreenDeskApp() {
             : "bg-[#080C14]/78 border-b border-white/10 backdrop-blur-md"
         }`}
       >
-        <button
-          type="button"
-          onClick={() => {
-            if (resumeOpen) closeResumeView();
-            if (activeDoorId) closeDoor(false);
-          }}
-          className="font-serif text-lg sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
-        >
-          <span className="sm:hidden">
-            {introBlocking ? PORTFOLIO.meta.name : "Adrian"}
-          </span>
-          <span className="hidden sm:inline">{PORTFOLIO.meta.name}</span>
-        </button>
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (resumeOpen) closeResumeView();
+              if (activeDoorId) closeDoor(false);
+            }}
+            className="font-serif text-lg sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
+          >
+            <span className="sm:hidden">
+              {introBlocking ? PORTFOLIO.meta.name : "Adrian"}
+            </span>
+            <span className="hidden sm:inline">{PORTFOLIO.meta.name}</span>
+          </button>
+
+          <LivePresenceBadge
+            presence={presence}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+        </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Desk controls appear once lamp is switched on */}
@@ -956,7 +993,7 @@ export default function FullScreenDeskApp() {
               >
                 <button
                   type="button"
-                  onClick={() => setTimeMode("night")}
+                  onClick={() => handleSelectTimeMode("night")}
                   aria-pressed={isNight}
                   className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
                     isNight
@@ -968,7 +1005,7 @@ export default function FullScreenDeskApp() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTimeMode("day")}
+                  onClick={() => handleSelectTimeMode("day")}
                   aria-pressed={!isNight}
                   className={`min-h-[30px] px-2 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
                     !isNight
@@ -1271,6 +1308,8 @@ export default function FullScreenDeskApp() {
               cursorNorm={cursorNorm}
               isMonitorZoomed={activeDoorId === "monitor" && panelSettled}
               toluSpeechLine={toluSpeechLine}
+              flTimeText={presence?.timeString}
+              flStatusText={presence?.status}
             />
           )}
 
