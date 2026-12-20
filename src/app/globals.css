@@ -327,6 +327,121 @@ body {
   }
 }
 
+/* Tolu Easter Egg: face scale 1 -> 1.06 -> 1 (250ms), bubble opacity/scale .9 -> 1 (250ms) */
+@keyframes toluFacePerk {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes toluBubblePop {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -100%) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+.tolu-face-perk {
+  animation: toluFacePerk 250ms ease-out;
+}
+
+.tolu-bubble-pop {
+  animation: toluBubblePop 250ms ease-out forwards;
+}
+
+/* Clean 1-Page Letter Print Stylesheet for Resume View */
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 0.38in 0.48in;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-size: 9.5pt !important;
+    line-height: 1.35 !important;
+  }
+
+  .grain-overlay,
+  #desk-viewport,
+  header,
+  nav,
+  .print-hidden {
+    display: none !important;
+  }
+
+  #resume-view {
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    clip: auto !important;
+    clip-path: none !important;
+    white-space: normal !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  #resume-view * {
+    color: #16181d !important;
+    border-color: #d4d7dd !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #resume-view .resume-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  #resume-view h1 {
+    font-size: 20pt !important;
+    line-height: 1.05 !important;
+  }
+
+  #resume-view h2 {
+    font-size: 12.5pt !important;
+    margin-bottom: 4pt !important;
+  }
+
+  #resume-view h3 {
+    font-size: 10.5pt !important;
+  }
+
+  #resume-view section {
+    padding-top: 7pt !important;
+    padding-bottom: 7pt !important;
+    page-break-inside: avoid;
+  }
+
+  #resume-view .resume-projects-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6pt 14pt !important;
+  }
+
+  #resume-view .resume-project-detail {
+    display: none !important;
+  }
+}
+
 :focus-visible {
   outline: 2px solid #E8A951;
   outline-offset: 3px;

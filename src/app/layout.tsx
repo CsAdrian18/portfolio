@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   authors: [{ name: "Adrian Williams", url: "https://github.com/CsAdrian18" }],
   creator: "Adrian Williams",
   openGraph: {
-    title: "Adrian Williams — Desk, After Hours",
+    title: "Adrian Williams — building after 5",
     description:
       "Technical Support Analyst in FL by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
     type: "website",
@@ -73,19 +73,19 @@ export const metadata: Metadata = {
     siteName: "Adrian Williams",
     images: [
       {
-        url: "/scene/desk-night-on-1200.webp",
+        url: "/scene/og-building-after-5.jpg",
         width: 1200,
-        height: 675,
-        alt: "Adrian Williams — Desk, After Hours illustrated workspace",
+        height: 630,
+        alt: "Adrian Williams — building after 5",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Adrian Williams — Desk, After Hours",
+    title: "Adrian Williams — building after 5",
     description:
       "Technical Support Analyst in FL by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
-    images: ["/scene/desk-night-on-1200.webp"],
+    images: ["/scene/og-building-after-5.jpg"],
   },
   robots: {
     index: true,

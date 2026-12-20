@@ -7,9 +7,12 @@ interface LiveDeskOverlaysProps {
   isLampLit: boolean;
   activePaintBgUrl: string;
   paused: boolean; // true when prefersReducedMotion or document.hidden
+  prefersReducedMotion?: boolean;
   cursorNorm: { x: number; y: number }; // 0..1 across stage
   isMonitorZoomed: boolean;
   toluSpeechLine: string | null;
+  toluMood?: "normal" | "perk" | "smile";
+  toluEasterKey?: number;
   flTimeText?: string;
   flStatusText?: string;
 }
@@ -145,9 +148,12 @@ export default function LiveDeskOverlays({
   isLampLit,
   activePaintBgUrl,
   paused,
+  prefersReducedMotion = false,
   cursorNorm,
   isMonitorZoomed,
   toluSpeechLine,
+  toluMood = "normal",
+  toluEasterKey = 0,
   flTimeText,
   flStatusText,
 }: LiveDeskOverlaysProps) {
@@ -436,6 +442,7 @@ export default function LiveDeskOverlays({
 
       {/* 5. TOLU'S LIVE BLINKING CURSOR-TRACKING FACE ON THE PI + SPEECH BUBBLE */}
       <div
+        key={`tolu-face-${toluEasterKey}`}
         aria-hidden="true"
         style={{
           left: "39.52%",
@@ -443,7 +450,9 @@ export default function LiveDeskOverlays({
           width: "2.58%",
           height: "3.05%",
         }}
-        className="pointer-events-none absolute z-10 rounded-[2px] bg-[#0B1622] border border-[#62B6CB]/35 flex items-center justify-center overflow-hidden shadow-[0_0_8px_rgba(122,212,232,0.28)]"
+        className={`pointer-events-none absolute z-10 rounded-[2px] bg-[#0B1622] border border-[#62B6CB]/35 flex items-center justify-center overflow-hidden shadow-[0_0_8px_rgba(122,212,232,0.28)] ${
+          toluEasterKey > 0 && !prefersReducedMotion ? "tolu-face-perk" : ""
+        }`}
       >
         <svg
           viewBox="0 0 36 28"
@@ -456,10 +465,32 @@ export default function LiveDeskOverlays({
           }}
         >
           {/* Left & Right glowing cyan eyes */}
-          {toluBlink ? (
+          {toluMood === "smile" ? (
+            <>
+              <path
+                d="M8.5 13 Q11.5 8.5 14.5 13"
+                fill="none"
+                stroke="#8BE3F5"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+              <path
+                d="M21.5 13 Q24.5 8.5 27.5 13"
+                fill="none"
+                stroke="#8BE3F5"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+            </>
+          ) : toluBlink ? (
             <>
               <rect x="8" y="11" width="6" height="1.8" rx="0.9" fill="#8BE3F5" />
               <rect x="22" y="11" width="6" height="1.8" rx="0.9" fill="#8BE3F5" />
+            </>
+          ) : toluMood === "perk" ? (
+            <>
+              <rect x="8.5" y="7.5" width="5" height="6.6" rx="2" fill="#8BE3F5" />
+              <rect x="22.5" y="7.5" width="5" height="6.6" rx="2" fill="#8BE3F5" />
             </>
           ) : (
             <>
@@ -467,8 +498,16 @@ export default function LiveDeskOverlays({
               <rect x="22.6" y="8.5" width="4.4" height="5.4" rx="1.6" fill="#8BE3F5" />
             </>
           )}
-          {/* Mouth (animates open slightly when speaking) */}
-          {toluSpeechLine ? (
+          {/* Mouth */}
+          {toluMood === "smile" ? (
+            <path
+              d="M13 18 Q18 23.2 23 18"
+              fill="none"
+              stroke="#8BE3F5"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            />
+          ) : toluSpeechLine ? (
             <ellipse cx="18" cy="19.5" rx="3.5" ry="2.3" fill="#8BE3F5" />
           ) : (
             <path
@@ -482,16 +521,19 @@ export default function LiveDeskOverlays({
         </svg>
       </div>
 
-      {/* Tolu tiny speech bubble ("hey?" or active spoken line) */}
+      {/* Tolu tiny speech bubble ("hey?" or active spoken / easter-egg line) */}
       {activeBubbleText && (
         <div
+          key={`tolu-bubble-${toluEasterKey}-${activeBubbleText}`}
           aria-live="polite"
           style={{
             left: "40.8%",
             top: "64.4%",
             transform: "translate(-50%, -100%)",
           }}
-          className="pointer-events-none absolute z-20 max-w-[190px] px-2 py-0.5 rounded-md bg-paperStock text-ink border border-ink/25 shadow-md text-[10px] sm:text-[11px] leading-snug text-center"
+          className={`pointer-events-none absolute z-20 max-w-[225px] px-2.5 py-1 rounded-md bg-paperStock text-ink border border-ink/25 shadow-md text-[10px] sm:text-[11px] font-medium leading-snug text-center ${
+            toluEasterKey > 0 && !prefersReducedMotion ? "tolu-bubble-pop" : ""
+          }`}
         >
           {activeBubbleText}
         </div>

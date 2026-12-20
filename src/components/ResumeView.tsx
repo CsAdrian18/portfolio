@@ -31,24 +31,44 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
           : "sr-only"
       }
     >
-      <div className="max-w-4xl mx-auto px-5 sm:px-8 py-8 sm:py-12">
-        {/* Top Bar inside Resume View */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-nightBorder">
+      <div className="resume-container max-w-4xl mx-auto px-5 sm:px-8 py-7 sm:py-10">
+        {/* Top "Back to the desk" link bar */}
+        <div className="print-hidden mb-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono text-amber hover:text-amberBright transition-colors"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back to the desk</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="min-h-[32px] px-3 py-1 rounded-lg bg-nightSurface hover:bg-nightCard border border-nightBorder text-creamMuted hover:text-cream text-xs font-mono transition-colors"
+          >
+            Print 1-page resume
+          </button>
+        </div>
+
+        {/* Header inside Resume View */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-nightBorder">
           <div>
             <h1 className="font-serif text-4xl sm:text-5xl text-cream leading-none">
               {PORTFOLIO.meta.name}
             </h1>
-            <p className="text-sm sm:text-base text-amber mt-2">
+            <p className="font-mono text-xs sm:text-sm text-amber mt-2">
               {PORTFOLIO.meta.roleLine}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="print-hidden flex flex-wrap items-center gap-2.5">
             {hasResumePdf && (
               <a
                 href={PORTFOLIO.meta.resumePdfPath}
                 download
-                className="min-h-[38px] inline-flex items-center px-4 py-2 rounded-lg bg-amber hover:bg-amberBright text-night text-xs font-semibold transition-colors"
+                className="min-h-[36px] inline-flex items-center px-4 py-1.5 rounded-lg bg-amber hover:bg-amberBright text-night text-xs font-semibold transition-colors"
               >
                 Download resume PDF
               </a>
@@ -56,9 +76,9 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[38px] px-4 py-2 rounded-lg bg-nightSurface hover:bg-nightCard border border-amber/60 text-cream text-xs font-medium transition-colors"
+              className="min-h-[36px] px-4 py-1.5 rounded-lg bg-nightSurface hover:bg-nightCard border border-amber/60 text-cream text-xs font-medium transition-colors"
             >
-              Back to desk
+              Back to the desk
             </button>
           </div>
         </div>
@@ -217,35 +237,37 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
           <h2 id="rv-projects" className="font-serif text-3xl text-cream mb-5">
             Projects
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="resume-projects-grid grid grid-cols-1 md:grid-cols-2 gap-6">
             {PORTFOLIO.projects.map((proj) => (
               <article
                 key={proj.id}
-                className="pt-4 border-t border-nightBorder/80 flex flex-col justify-between"
+                className="pt-3 border-t border-nightBorder/80 flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
                     <h3 className="font-serif text-2xl text-cream">
                       {proj.title}
                     </h3>
-                    <span className="text-xs text-amber">{proj.status}</span>
+                    <span className="font-mono text-[11px] text-amber">
+                      {proj.status}
+                    </span>
                   </div>
                   <p className="text-sm text-cream/90 leading-relaxed">
                     {proj.oneLiner}
                   </p>
-                  <p className="text-xs text-creamMuted mt-1.5 leading-relaxed">
+                  <p className="resume-project-detail text-xs text-creamMuted mt-1.5 leading-relaxed">
                     {proj.detail}
                   </p>
                 </div>
 
-                <div className="mt-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-creamMuted">
+                <div className="mt-2.5 pt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-creamMuted">
                   <span>{proj.stack.join(" · ")}</span>
                   {proj.linkHref && proj.linkLabel && (
                     <a
                       href={proj.linkHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-amber hover:text-amberBright underline underline-offset-4 font-medium"
+                      className="print-hidden text-amber hover:text-amberBright underline underline-offset-4 font-sans font-medium"
                     >
                       {proj.linkLabel}
                     </a>
@@ -256,8 +278,11 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
           </div>
         </section>
 
-        {/* Notes */}
-        <section aria-labelledby="rv-notes" className="py-8 border-b border-nightBorder/70">
+        {/* Notes (screen only so print stays a crisp 1-page resume) */}
+        <section
+          aria-labelledby="rv-notes"
+          className="print-hidden py-8 border-b border-nightBorder/70"
+        >
           <h2 id="rv-notes" className="font-serif text-3xl text-cream mb-5">
             Notes
           </h2>
@@ -276,8 +301,8 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
           </div>
         </section>
 
-        {/* Travel / Places */}
-        <section aria-labelledby="rv-travel" className="py-8">
+        {/* Travel / Places (screen shows full list; print shows concise 1-line summary) */}
+        <section aria-labelledby="rv-travel" className="print-hidden py-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-5">
             <h2 id="rv-travel" className="font-serif text-3xl text-cream">
               {PORTFOLIO.journey.heading}

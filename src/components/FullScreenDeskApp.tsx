@@ -283,6 +283,11 @@ export default function FullScreenDeskApp() {
     y: 0.55,
   });
   const [toluSpeechIdx, setToluSpeechIdx] = useState<number | null>(null);
+  const [toluEaster, setToluEaster] = useState<{
+    mood: "normal" | "perk" | "smile";
+    text: string | null;
+    key: number;
+  }>({ mood: "normal", text: null, key: 0 });
 
   const soundEngineRef = useRef<AmbientSoundEngine | null>(null);
   const nightOffBaseRef = useRef<HTMLPictureElement | null>(null);
@@ -302,6 +307,8 @@ export default function FullScreenDeskApp() {
     updatedAt: 0,
   });
   const toluTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toluEasterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jarvisZoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panDragRef = useRef<{
     active: boolean;
@@ -480,6 +487,27 @@ export default function FullScreenDeskApp() {
     return () => clearTimeout(t);
   }, [aliveStarted, want4000w]);
 
+  // Dynamic lamp favicon: glowing warm lamp in night mode (when lamp is on), unlit lamp in day mode / lamp off
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const href =
+      isNight && lampOn ? "/favicon-night.svg" : "/favicon-day.svg";
+    let links = Array.from(
+      document.querySelectorAll<HTMLLinkElement>("link[rel*='icon']")
+    );
+    if (links.length === 0) {
+      const link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/svg+xml";
+      document.head.appendChild(link);
+      links = [link];
+    }
+    for (const link of links) {
+      link.type = "image/svg+xml";
+      link.href = href;
+    }
+  }, [isNight, lampOn]);
+
   // Pause overlays & audio when browser tab is hidden
   useEffect(() => {
     const onVis = () => {
@@ -501,6 +529,8 @@ export default function FullScreenDeskApp() {
       if (keyPressTimerRef.current) clearTimeout(keyPressTimerRef.current);
       if (pendingHShortcutRef.current) clearTimeout(pendingHShortcutRef.current);
       if (toluTimerRef.current) clearTimeout(toluTimerRef.current);
+      if (toluEasterTimerRef.current) clearTimeout(toluEasterTimerRef.current);
+      if (jarvisZoomTimerRef.current) clearTimeout(jarvisZoomTimerRef.current);
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
     };
   }, []);
@@ -973,6 +1003,57 @@ export default function FullScreenDeskApp() {
             clearTimeout(pendingHShortcutRef.current);
             pendingHShortcutRef.current = null;
           }
+
+          if (candidate === "hey tolu") {
+            phraseBufferRef.current = { text: "", updatedAt: 0 };
+            setToluSpeechIdx(null);
+            setToluEaster({
+              mood: "perk",
+              text: "still learning my name — try 'hey jarvis' for now",
+              key: Date.now(),
+            });
+            if (toluEasterTimerRef.current) {
+              clearTimeout(toluEasterTimerRef.current);
+            }
+            toluEasterTimerRef.current = setTimeout(() => {
+              setToluEaster((prev) => ({
+                ...prev,
+                mood: "normal",
+                text: null,
+              }));
+            }, 5200);
+            return;
+          }
+
+          if (candidate === "hey jarvis") {
+            phraseBufferRef.current = { text: "", updatedAt: 0 };
+            setToluSpeechIdx(null);
+            setToluEaster({
+              mood: "smile",
+              text: "I'm here. Want to see what runs me?",
+              key: Date.now(),
+            });
+            if (toluEasterTimerRef.current) {
+              clearTimeout(toluEasterTimerRef.current);
+            }
+            toluEasterTimerRef.current = setTimeout(() => {
+              setToluEaster((prev) => ({
+                ...prev,
+                mood: "normal",
+                text: null,
+              }));
+            }, 5600);
+
+            if (jarvisZoomTimerRef.current) {
+              clearTimeout(jarvisZoomTimerRef.current);
+            }
+            const zoomDelay = prefersReducedMotion ? 0 : 620;
+            jarvisZoomTimerRef.current = setTimeout(() => {
+              openDoor("homelab", true);
+            }, zoomDelay);
+            return;
+          }
+
           return;
         }
 
@@ -1001,6 +1082,8 @@ export default function FullScreenDeskApp() {
     flashKeycapPress,
     handleActivateKeycap,
     introBlocking,
+    openDoor,
+    prefersReducedMotion,
     resumeOpen,
     shortcutsOpen,
     stepDoor,
@@ -1162,9 +1245,10 @@ export default function FullScreenDeskApp() {
     : "/scene/desk-night-off-2600.webp";
 
   const toluSpeechLine =
-    toluSpeechIdx !== null
+    toluEaster.text ??
+    (toluSpeechIdx !== null
       ? PORTFOLIO.homelabSpec.toluLines[toluSpeechIdx] ?? null
-      : null;
+      : null);
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[#05080F] text-cream select-none">
@@ -1353,8 +1437,8 @@ export default function FullScreenDeskApp() {
             aria-pressed={soundOn}
             aria-label={
               soundOn
-                ? "Mute ambient rain, hum, and lamp click sound"
-                : "Enable ambient rain, hum, and lamp click sound"
+                ? "Mute desk sounds (rain, lamp click, keycap thock, page flip, coffee)"
+                : "Enable desk sounds (rain, lamp click, keycap thock, page flip, coffee)"
             }
             className="inline-flex items-center justify-center min-w-[34px] min-h-[34px] px-2 rounded-lg bg-nightSurface/90 hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
           >
@@ -1632,9 +1716,12 @@ export default function FullScreenDeskApp() {
               isLampLit={isLampLit}
               activePaintBgUrl={activePaintBgUrl}
               paused={overlaysPaused}
+              prefersReducedMotion={prefersReducedMotion}
               cursorNorm={cursorNorm}
               isMonitorZoomed={activeDoorId === "monitor" && panelSettled}
               toluSpeechLine={toluSpeechLine}
+              toluMood={toluEaster.mood}
+              toluEasterKey={toluEaster.key}
               flTimeText={presence?.timeString}
               flStatusText={presence?.status}
             />
