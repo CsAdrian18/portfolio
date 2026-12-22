@@ -1,0 +1,2169 @@
+# Portfolio v8 — "Adrian's Room" (100% Procedural Blender 5.x Scene)
+# Builds the entire dusk/after-hours studio room from Python code (zero .blend or third-party assets).
+#
+# Headless usage:
+#   blender --background --factory-startup --python room-src/build_room.py -- preview [label]
+#   blender --background --factory-startup --python room-src/build_room.py -- final
+#   blender --background --factory-startup --python room-src/build_room.py -- path
+
+import bpy
+import bmesh
+import json
+import math
+import os
+import random
+import re
+import shutil
+import sys
+import time
+import numpy as np
+from mathutils import Vector, Euler, Matrix
+
+T_START = time.time()
+random.seed(42)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "build")
+os.makedirs(OUT, exist_ok=True)
+
+ARGV = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+MODE = ARGV[0] if ARGV else "preview"
+LABEL = ARGV[1] if len(ARGV) > 1 else "chair-preview"
+
+R90 = math.pi / 2.0
+
+# ---------------------------------------------------------------------------
+# 1. Factory reset & CPU Cycles setup (tuned for Intel i7-1355U + Iris Xe)
+# ---------------------------------------------------------------------------
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+
+# Fast, clean CPU path-tracing settings + Intel OpenImageDenoise
+scene.cycles.use_denoising = True
+try:
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    scene.cycles.denoising_prefilter = "ACCURATE"
+except Exception:
+    pass
+
+scene.cycles.use_adaptive_sampling = True
+scene.cycles.adaptive_threshold = float(os.environ.get("ADAPTIVE", "0.025"))
+scene.cycles.max_bounces = 6
+scene.cycles.diffuse_bounces = 3
+scene.cycles.glossy_bounces = 3
+scene.cycles.transmission_bounces = 4
+scene.cycles.transparent_max_bounces = 6
+scene.cycles.volume_bounces = 0
+scene.cycles.sample_clamp_direct = 12.0
+scene.cycles.sample_clamp_indirect = 4.5
+scene.cycles.use_auto_tile = True
+scene.cycles.tile_size = 256
+
+scene.view_settings.view_transform = "AgX"
+for candidate_look in ("AgX - Medium High Contrast", "Medium High Contrast"):
+    try:
+        scene.view_settings.look = candidate_look
+        break
+    except Exception:
+        pass
+scene.view_settings.exposure = float(os.environ.get("EXPO", "0.15"))
+scene.render.image_settings.file_format = "PNG"
+
+
+# ---------------------------------------------------------------------------
+# 2. Procedural NumPy Bitmap & Texture Synthesis (100% Original In-Memory)
+# ---------------------------------------------------------------------------
+FONT_5X7 = {
+    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    "6": ["01110", "10000", "11110", "10001", "10001", "10001", "01110"],
+    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+    ":": ["00000", "00100", "00100", "00000", "00100", "00100", "00000"],
+    ".": ["00000", "00000", "00000", "00000", "00000", "00100", "00100"],
+    "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+    "$": ["00100", "01111", "10100", "01110", "00101", "11110", "00100"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+    "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+    "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+    "G": ["01110", "10001", "10000", "10111", "10001", "10001", "01110"],
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
+    "J": ["00111", "00010", "00010", "00010", "10010", "10010", "01100"],
+    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+    "Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
+    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+    "W": ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
+    "X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+}
+
+
+def draw_pixel_text(arr, text, x0, y0, scale, color, spacing=1):
+    h, w, _ = arr.shape
+    col = np.array(color, dtype=np.float32)
+    cx = x0
+    for ch in text.upper():
+        glyph = FONT_5X7.get(ch, FONT_5X7[" "])
+        for gy, row in enumerate(glyph):
+            for gx, bit in enumerate(row):
+                if bit == "1":
+                    ya = max(0, y0 + gy * scale)
+                    yb = min(h, y0 + (gy + 1) * scale)
+                    xa = max(0, cx + gx * scale)
+                    xb = min(w, cx + (gx + 1) * scale)
+                    if ya < yb and xa < xb:
+                        arr[ya:yb, xa:xb] = col
+        cx += (5 + spacing) * scale
+
+
+def make_image(name, rgb_arr):
+    rgb = np.clip(rgb_arr, 0.0, 1.0).astype(np.float32)
+    h, w, _ = rgb.shape
+    img = bpy.data.images.new(name, w, h, alpha=False)
+    rgba = np.concatenate([rgb, np.ones((h, w, 1), dtype=np.float32)], axis=2)
+    img.pixels = rgba[::-1].ravel().tolist()
+    img.pack()
+    return img
+
+
+def build_dusk_sky_tex():
+    w, h = 1024, 768
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h  # v=0 top zenith, v=1 horizon bottom
+
+    zenith = np.array([0.016, 0.032, 0.115], np.float32)
+    mid = np.array([0.048, 0.088, 0.235], np.float32)
+    horizon_violet = np.array([0.19, 0.12, 0.24], np.float32)
+    ember = np.array([0.74, 0.29, 0.10], np.float32)
+
+    t1 = np.clip(v * 1.35, 0, 1)[..., None]
+    sky = zenith * (1 - t1) + mid * t1
+    t2 = np.clip((v - 0.42) * 2.4, 0, 1)[..., None]
+    sky = sky * (1 - t2) + horizon_violet * t2
+    t3 = np.clip((v - 0.62) * 3.8, 0, 1)[..., None]
+    sky = sky * (1 - t3) + ember * t3
+
+    # Warm dusk sun afterglow low on the horizon
+    glow = np.exp(-(((u - 0.38) * 2.6) ** 2 + ((v - 0.76) * 5.5) ** 2))[..., None]
+    sky += glow * np.array([0.42, 0.16, 0.05], np.float32)
+
+    # Soft evening cloud bands
+    cloud = (
+        0.5
+        + 0.5 * np.sin(u * 11.0 + np.sin(v * 16.0) * 1.2)
+    ) * np.exp(-(((v - 0.48) * 5.2) ** 2))
+    sky = sky * (1 - 0.22 * cloud[..., None]) + np.array([0.48, 0.29, 0.32], np.float32) * (
+        0.22 * cloud[..., None]
+    )
+
+    # Distant treeline & low evening city buildings silhouette
+    treeline = (
+        0.77
+        + 0.025 * np.sin(u * 15.0)
+        + 0.015 * np.sin(u * 43.0 + 1.3)
+        + 0.008 * np.sin(u * 110.0)
+    )
+    # Add a few subtle distant building blocks
+    bldg = np.ones_like(u) * 0.85
+    for bx, bw, bh in [
+        (0.14, 0.06, 0.70),
+        (0.23, 0.05, 0.73),
+        (0.52, 0.07, 0.69),
+        (0.61, 0.05, 0.72),
+        (0.79, 0.08, 0.68),
+    ]:
+        mask_b = np.abs(u - bx) < (bw / 2)
+        bldg = np.where(mask_b, np.minimum(bldg, bh), bldg)
+
+    sil_line = np.minimum(treeline, bldg)
+    sil = np.clip((v - sil_line) * 90.0, 0, 1)[..., None]
+    dark_sil = np.array([0.025, 0.032, 0.06], np.float32)
+    sky = sky * (1 - sil) + dark_sil * sil
+
+    # Tiny warm lit apartment windows in the distant silhouettes
+    rng = np.random.RandomState(17)
+    for bx, bw, bh in [(0.14, 0.06, 0.70), (0.52, 0.07, 0.69), (0.79, 0.08, 0.68)]:
+        for wy in np.linspace(bh + 0.018, 0.82, 5):
+            for wx in np.linspace(bx - bw * 0.32, bx + bw * 0.32, 4):
+                if rng.rand() < 0.55:
+                    wm = (np.abs(u - wx) < 0.0035) & (np.abs(v - wy) < 0.0045)
+                    sky[wm] = np.array([0.96, 0.68, 0.32], np.float32)
+
+    return make_image("duskSkyTex", sky)
+
+
+def build_monitor_screen_tex():
+    w, h = 1680, 720
+    arr = np.zeros((h, w, 3), dtype=np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h
+
+    # Deep midnight studio desktop gradient
+    bg_top = np.array([0.035, 0.055, 0.105], np.float32)
+    bg_bot = np.array([0.022, 0.032, 0.065], np.float32)
+    arr[:] = bg_top * (1 - v[..., None]) + bg_bot * v[..., None]
+
+    # Subtle ambient glow behind windows
+    glow = np.exp(-(((u - 0.38) * 2.2) ** 2 + ((v - 0.48) * 2.0) ** 2))[..., None]
+    arr += glow * np.array([0.04, 0.06, 0.11], np.float32)
+
+    # Top status bar
+    arr[0:38, :] = np.array([0.02, 0.028, 0.05], np.float32)
+    arr[38:40, :] = np.array([0.10, 0.14, 0.22], np.float32)
+    arr[13:25, 24:36] = np.array([0.92, 0.65, 0.28], np.float32)  # amber dot
+    draw_pixel_text(arr, "ADRIAN STUDIO", 48, 12, 2, (0.86, 0.83, 0.76))
+    draw_pixel_text(arr, "FL : AFTER 5", w - 210, 12, 2, (0.92, 0.66, 0.31))
+
+    # Left main terminal window
+    tx0, ty0, tx1, ty1 = 56, 76, 980, 636
+    arr[ty0:ty1, tx0:tx1] = np.array([0.042, 0.062, 0.11], np.float32)
+    arr[ty0 : ty0 + 34, tx0:tx1] = np.array([0.06, 0.088, 0.15], np.float32)
+    # Border
+    arr[ty0 : ty0 + 2, tx0:tx1] = (0.16, 0.22, 0.34)
+    arr[ty1 - 2 : ty1, tx0:tx1] = (0.16, 0.22, 0.34)
+    arr[ty0:ty1, tx0 : tx0 + 2] = (0.16, 0.22, 0.34)
+    arr[ty0:ty1, tx1 - 2 : tx1] = (0.16, 0.22, 0.34)
+
+    draw_pixel_text(arr, "$ BUILD --AFTER-5", tx0 + 28, ty0 + 62, 4, (0.94, 0.68, 0.32))
+    # Cursor block
+    arr[ty0 + 60 : ty0 + 92, tx0 + 455 : tx0 + 472] = (0.94, 0.68, 0.32)
+
+    # Syntax-highlighted code/log bars inside terminal
+    code_rows = [
+        (260, (0.45, 0.78, 0.94)),
+        (420, (0.68, 0.72, 0.80)),
+        (360, (0.42, 0.82, 0.62)),
+        (510, (0.68, 0.72, 0.80)),
+        (290, (0.92, 0.66, 0.32)),
+        (460, (0.52, 0.64, 0.86)),
+        (390, (0.42, 0.82, 0.62)),
+        (330, (0.68, 0.72, 0.80)),
+    ]
+    for idx, (bar_w, col) in enumerate(code_rows):
+        ry = ty0 + 130 + idx * 44
+        arr[ry : ry + 10, tx0 + 32 : tx0 + 92] = (0.26, 0.34, 0.48)
+        arr[ry : ry + 10, tx0 + 112 : tx0 + 112 + bar_w] = col
+
+    # Right project summary cards (MajorHub / Sentinel ID / Tolu)
+    cards = [
+        ("MAJORHUB IOS", (0.92, 0.66, 0.32), 76, 248),
+        ("SENTINEL ID", (0.38, 0.74, 0.95), 270, 442),
+        ("TOLU LOCAL AI", (0.36, 0.86, 0.72), 464, 636),
+    ]
+    cx0, cx1 = 1020, 1624
+    for title, accent, cy0, cy1 in cards:
+        arr[cy0:cy1, cx0:cx1] = (0.052, 0.076, 0.132)
+        arr[cy0 : cy0 + 3, cx0:cx1] = accent
+        draw_pixel_text(arr, title, cx0 + 24, cy0 + 26, 3, (0.92, 0.90, 0.85))
+        arr[cy0 + 74 : cy0 + 84, cx0 + 24 : cx0 + 440] = (0.34, 0.41, 0.54)
+        arr[cy0 + 98 : cy0 + 108, cx0 + 24 : cx0 + 340] = (0.24, 0.30, 0.42)
+        arr[cy0 + 130 : cy0 + 146, cx0 + 24 : cx0 + 136] = np.array(accent) * 0.45
+
+    return make_image("monitorScreenTex", arr)
+
+
+def build_tolu_face_tex():
+    w, h = 320, 200
+    arr = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.02, 0.045, 0.075], np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    cyan = np.array([0.32, 0.90, 0.98], np.float32)
+
+    # Left & right cute rounded eyes
+    for ex in (108.0, 212.0):
+        eye = ((xx - ex) / 18.0) ** 2 + ((yy - 82.0) / 22.0) ** 2 < 1.0
+        arr[eye] = cyan
+        spark = ((xx - (ex - 5)) / 5.0) ** 2 + ((yy - 73.0) / 5.0) ** 2 < 1.0
+        arr[spark] = (0.88, 0.99, 1.0)
+
+    # Gentle smile arc
+    dx = (xx - 160.0) / 34.0
+    arc_y = 126.0 + 16.0 * (1.0 - dx**2)
+    smile = (np.abs(dx) < 0.95) & (np.abs(yy - arc_y) < 4.8)
+    arr[smile] = cyan
+
+    return make_image("toluFaceTex", arr)
+
+
+def build_cutting_mat_tex():
+    w, h = 1024, 512
+    rng = np.random.RandomState(5)
+    base = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.085, 0.235, 0.175], np.float32)
+    base *= 0.94 + 0.12 * rng.rand(h, w, 1).astype(np.float32)
+
+    grid_col = np.array([0.45, 0.68, 0.56], np.float32)
+    margin = 26
+    # Outer border rule
+    base[margin : margin + 2, margin : w - margin] = grid_col
+    base[h - margin - 2 : h - margin, margin : w - margin] = grid_col
+    base[margin : h - margin, margin : margin + 2] = grid_col
+    base[margin : h - margin, w - margin - 2 : w - margin] = grid_col
+
+    # Fine 32px grid lines inside border
+    for gx in range(margin + 32, w - margin, 32):
+        alpha = 0.42 if ((gx - margin) % 160 == 0) else 0.20
+        base[margin : h - margin, gx : gx + 1] = (
+            base[margin : h - margin, gx : gx + 1] * (1 - alpha) + grid_col * alpha
+        )
+    for gy in range(margin + 32, h - margin, 32):
+        alpha = 0.42 if ((gy - margin) % 160 == 0) else 0.20
+        base[gy : gy + 1, margin : w - margin] = (
+            base[gy : gy + 1, margin : w - margin] * (1 - alpha) + grid_col * alpha
+        )
+    return make_image("cuttingMatTex", base)
+
+
+def build_checkered_rug_tex():
+    w, h = 1024, 1024
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    rng = np.random.RandomState(9)
+
+    # 14 x 10 classic ~17cm woven checks so pattern reads unmistakably under desk & chair
+    cx = np.floor(xx / (w / 14.0)).astype(np.int32)
+    cy = np.floor(yy / (h / 10.0)).astype(np.int32)
+    checker = ((cx + cy) % 2) == 0
+
+    cream = np.array([0.84, 0.80, 0.72], np.float32)
+    charcoal = np.array([0.055, 0.058, 0.068], np.float32)
+    arr = np.where(checker[..., None], cream, charcoal)
+
+    # Woven yarn micro-striation
+    weave = (
+        0.90
+        + 0.12 * np.sin(xx * 1.8) * np.sin(yy * 1.8)
+        + 0.08 * (rng.rand(h, w) - 0.5)
+    ).astype(np.float32)[..., None]
+    arr *= weave
+
+    # Subtle woven border binding
+    b = 14
+    arr[:b, :] *= 0.55
+    arr[-b:, :] *= 0.55
+    arr[:, :b] *= 0.55
+    arr[:, -b:] *= 0.55
+    return make_image("checkeredRugTex", arr)
+
+
+def _draw_seg(arr, x0, y0, x1, y1, r, col):
+    yy, xx = np.mgrid[0 : arr.shape[0], 0 : arr.shape[1]].astype(np.float32)
+    vx, vy = x1 - x0, y1 - y0
+    l2 = max(1e-5, vx * vx + vy * vy)
+    t = np.clip(((xx - x0) * vx + (yy - y0) * vy) / l2, 0.0, 1.0)
+    px, py = x0 + t * vx, y0 + t * vy
+    d = np.sqrt((xx - px) ** 2 + (yy - py) ** 2)
+    a = np.clip(r + 0.8 - d, 0.0, 1.0)[..., None]
+    arr[:] = arr * (1.0 - a) + np.array(col, np.float32) * a
+
+
+def _draw_oval_stroke(arr, cx, cy, rx, ry, r, col):
+    yy, xx = np.mgrid[0 : arr.shape[0], 0 : arr.shape[1]].astype(np.float32)
+    ang = np.arctan2((yy - cy) / ry, (xx - cx) / rx)
+    px = cx + rx * np.cos(ang)
+    py = cy + ry * np.sin(ang)
+    d = np.sqrt((xx - px) ** 2 + (yy - py) ** 2)
+    a = np.clip(r + 0.8 - d, 0.0, 1.0)[..., None]
+    arr[:] = arr * (1.0 - a) + np.array(col, np.float32) * a
+
+
+def build_poster_1700_tex():
+    w, h = 800, 1000
+    rng = np.random.RandomState(21)
+    paper = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.89, 0.85, 0.77], np.float32)
+    paper *= 0.96 + 0.06 * rng.rand(h, w, 1).astype(np.float32)
+
+    ink = np.array([0.09, 0.10, 0.13], np.float32)
+    rust = np.array([0.74, 0.36, 0.17], np.float32)
+    m = 64
+    paper[m : m + 3, m : w - m] = ink * 0.35 + paper[m : m + 3, m : w - m] * 0.65
+    paper[h - m - 3 : h - m, m : w - m] = ink * 0.35 + paper[h - m - 3 : h - m, m : w - m] * 0.65
+    paper[m : h - m, m : m + 3] = ink * 0.35 + paper[m : h - m, m : m + 3] * 0.65
+    paper[m : h - m, w - m - 3 : w - m] = ink * 0.35 + paper[m : h - m, w - m - 3 : w - m] * 0.65
+
+    # Warm geometric half-sun disc graphic above 17:00
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    disc = ((xx - w / 2) ** 2 + (yy - 328.0) ** 2) < (112.0**2)
+    paper[disc & (yy < 355.0)] = rust
+    paper[370:376, w // 2 - 150 : w // 2 + 150] = ink
+
+    # Smooth editorial vector stroke digits "17:00" (no blocky pixel squares!)
+    sw = 8.5
+    # '1'
+    _draw_seg(paper, 168, 468, 196, 442, sw, ink)
+    _draw_seg(paper, 196, 442, 196, 598, sw, ink)
+    _draw_seg(paper, 166, 598, 226, 598, sw, ink)
+    # '7'
+    _draw_seg(paper, 264, 444, 356, 444, sw, ink)
+    _draw_seg(paper, 356, 444, 298, 598, sw, ink)
+    # ':'
+    paper[((xx - 398) ** 2 + (yy - 492) ** 2) < 10.5**2] = ink
+    paper[((xx - 398) ** 2 + (yy - 556) ** 2) < 10.5**2] = ink
+    # '0'
+    _draw_oval_stroke(paper, 482, 521, 44, 77, sw, ink)
+    # '0'
+    _draw_oval_stroke(paper, 602, 521, 44, 77, sw, ink)
+
+    paper[650:656, w // 2 - 190 : w // 2 + 190] = rust
+    draw_pixel_text(paper, "BUILT AFTER 5", 224, 698, 5, ink, spacing=1)
+    draw_pixel_text(paper, "STUDIO : FL", 286, 756, 4, (0.34, 0.32, 0.29), spacing=1)
+    return make_image("poster1700Tex", paper)
+
+
+def _continent_mask(u, v):
+    """Stylized architectural world-map landmass field (u=0..1 W->E, v=0..1 N->S)."""
+    blobs = [
+        # North America
+        (0.20, 0.26, 0.11, 0.11, -0.3),
+        (0.24, 0.36, 0.07, 0.08, 0.2),
+        (0.27, 0.46, 0.03, 0.05, 0.4),  # Central America / Panama
+        # South America
+        (0.32, 0.60, 0.06, 0.13, -0.2),
+        (0.30, 0.73, 0.035, 0.09, 0.1),
+        # Europe
+        (0.50, 0.26, 0.07, 0.065, 0.1),
+        (0.46, 0.33, 0.03, 0.035, 0.0),  # Iberia
+        # Africa
+        (0.51, 0.46, 0.085, 0.09, 0.0),
+        (0.54, 0.61, 0.055, 0.11, -0.1),
+        # Middle East & Asia
+        (0.60, 0.40, 0.05, 0.06, 0.2),
+        (0.70, 0.28, 0.15, 0.10, 0.05),
+        (0.73, 0.41, 0.09, 0.08, -0.1),
+        (0.80, 0.48, 0.05, 0.06, 0.3),
+        # Australia
+        (0.84, 0.68, 0.065, 0.055, -0.1),
+        # Greenland / UK / Japan accents
+        (0.37, 0.15, 0.045, 0.04, 0.2),
+        (0.88, 0.34, 0.018, 0.04, 0.3),
+    ]
+    field = np.zeros_like(u)
+    coast_noise = (
+        0.14 * np.sin(u * 42.0 + v * 19.0)
+        + 0.09 * np.sin(u * 87.0 - v * 53.0)
+        + 0.05 * np.cos(u * 150.0 + v * 120.0)
+    )
+    for cx, cy, rx, ry, rot in blobs:
+        dx = u - cx
+        dy = v - cy
+        ca, sa = math.cos(rot), math.sin(rot)
+        xr = (dx * ca + dy * sa) / rx
+        yr = (-dx * sa + dy * ca) / ry
+        d2 = xr * xr + yr * yr
+        field = np.maximum(field, 1.0 - np.sqrt(d2))
+    return (field + coast_noise * 0.38) > 0.12
+
+
+def build_poster_world_map_tex():
+    w, h = 1100, 760
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h
+
+    bg = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.082, 0.108, 0.155], np.float32)
+    land_col = np.array([0.78, 0.72, 0.60], np.float32)
+    grid_col = np.array([0.16, 0.21, 0.29], np.float32)
+
+    # Subtle lat/lon graticule
+    for gx in np.linspace(0.1, 0.9, 9):
+        px = int(gx * w)
+        bg[56 : h - 56, px : px + 1] = grid_col
+    for gy in np.linspace(0.16, 0.84, 7):
+        py = int(gy * h)
+        bg[py : py + 1, 56 : w - 56] = grid_col
+
+    land = _continent_mask(u, v)
+    inner = (xx > 56) & (xx < w - 56) & (yy > 56) & (yy < h - 56)
+    bg[land & inner] = land_col
+
+    # 6 warm amber pins for Adrian's TCK journey (Panama, Germany, Nigeria, Saudi Arabia, Spain, Florida)
+    amber = np.array([0.96, 0.66, 0.24], np.float32)
+    pins = [(0.275, 0.47), (0.51, 0.26), (0.515, 0.48), (0.61, 0.41), (0.475, 0.32), (0.265, 0.37)]
+    for pu, pv in pins:
+        d2 = (xx - pu * w) ** 2 + (yy - pv * h) ** 2
+        bg[d2 < 11.0**2] = amber
+        bg[(d2 >= 11.0**2) & (d2 < 17.0**2)] = amber * 0.55 + bg[(d2 >= 11.0**2) & (d2 < 17.0**2)] * 0.45
+
+    # Thin cream border
+    m = 44
+    cream = np.array([0.88, 0.84, 0.75], np.float32)
+    bg[m : m + 2, m : w - m] = cream
+    bg[h - m - 2 : h - m, m : w - m] = cream
+    bg[m : h - m, m : m + 2] = cream
+    bg[m : h - m, w - m - 2 : w - m] = cream
+    return make_image("posterWorldMapTex", bg)
+
+
+def build_poster_botanical_tex():
+    w, h = 800, 1000
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h
+    rng = np.random.RandomState(33)
+
+    paper = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.91, 0.87, 0.79], np.float32)
+    paper *= 0.96 + 0.06 * rng.rand(h, w, 1).astype(np.float32)
+
+    # Warm terracotta arch backdrop
+    arch = ((u - 0.5) / 0.29) ** 2 + ((v - 0.46) / 0.24) ** 2 < 1.0
+    arch_rect = (np.abs(u - 0.5) < 0.29) & (v >= 0.46) & (v < 0.78)
+    paper[arch | arch_rect] = np.array([0.80, 0.56, 0.39], np.float32)
+
+    # Stylized overlapping botanical leaves
+    forest = np.array([0.13, 0.27, 0.18], np.float32)
+    olive = np.array([0.33, 0.44, 0.26], np.float32)
+    for cx, cy, rx, ry, ang, col in [
+        (0.44, 0.56, 0.13, 0.22, -0.35, forest),
+        (0.57, 0.48, 0.12, 0.21, 0.38, olive),
+        (0.49, 0.38, 0.10, 0.17, 0.05, forest),
+    ]:
+        dx, dy = u - cx, v - cy
+        ca, sa = math.cos(ang), math.sin(ang)
+        xr = (dx * ca + dy * sa) / rx
+        yr = (-dx * sa + dy * ca) / ry
+        leaf = (xr * xr + yr * yr) < 1.0
+        # Monstera fenestration cutouts
+        slits = (np.abs(np.sin(yr * 11.0)) < 0.24) & (np.abs(xr) > 0.28)
+        paper[leaf & (~slits)] = col
+
+    return make_image("posterBotanicalTex", paper)
+
+
+def build_globe_tex():
+    w, h = 1024, 512
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h
+    ocean = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.14, 0.32, 0.48], np.float32)
+    land = _continent_mask(u, v)
+    ocean[land] = np.array([0.48, 0.58, 0.36], np.float32)
+    # Subtle equator band
+    ocean[h // 2 - 2 : h // 2 + 2, :] = np.array([0.78, 0.58, 0.28], np.float32)
+    return make_image("globeTex", ocean)
+
+
+def build_hoodie_ba5_tex():
+    w, h = 512, 512
+    arr = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.036, 0.038, 0.045], np.float32)
+    # Clean, smooth vector-stroke "BA5" mark positioned on mid-back below the hood fold (y ≈ 250..305)
+    mc = (0.86, 0.82, 0.74)
+    sw = 3.8
+    # 'B' (x: 196..226, y: 248..298)
+    _draw_seg(arr, 198, 248, 198, 298, sw, mc)
+    _draw_seg(arr, 198, 248, 218, 248, sw, mc)
+    _draw_seg(arr, 218, 248, 225, 255, sw, mc)
+    _draw_seg(arr, 225, 255, 225, 266, sw, mc)
+    _draw_seg(arr, 225, 266, 218, 272, sw, mc)
+    _draw_seg(arr, 198, 272, 219, 272, sw, mc)
+    _draw_seg(arr, 219, 272, 227, 279, sw, mc)
+    _draw_seg(arr, 227, 279, 227, 291, sw, mc)
+    _draw_seg(arr, 227, 291, 219, 298, sw, mc)
+    _draw_seg(arr, 198, 298, 219, 298, sw, mc)
+    # 'A' (x: 240..272, y: 248..298)
+    _draw_seg(arr, 241, 298, 256, 248, sw, mc)
+    _draw_seg(arr, 256, 248, 271, 298, sw, mc)
+    _draw_seg(arr, 246, 280, 266, 280, sw, mc)
+    # '5' (x: 286..316, y: 248..298)
+    _draw_seg(arr, 315, 248, 287, 248, sw, mc)
+    _draw_seg(arr, 287, 248, 287, 271, sw, mc)
+    _draw_seg(arr, 287, 271, 309, 271, sw, mc)
+    _draw_seg(arr, 309, 271, 316, 278, sw, mc)
+    _draw_seg(arr, 316, 278, 316, 291, sw, mc)
+    _draw_seg(arr, 316, 291, 308, 298, sw, mc)
+    _draw_seg(arr, 287, 298, 308, 298, sw, mc)
+    # Subtle warm amber underline rule
+    _draw_seg(arr, 198, 312, 316, 312, 1.8, (0.84, 0.54, 0.24))
+    return make_image("hoodieBa5Tex", arr)
+
+
+# ---------------------------------------------------------------------------
+# 3. Materials & Procedural Cycles PBR Recipes
+# ---------------------------------------------------------------------------
+MATS = {}
+RECIPES = {}
+
+
+def set_in(node, socket_name, value):
+    if socket_name in node.inputs:
+        node.inputs[socket_name].default_value = value
+
+
+def mat(
+    name,
+    color=(0.8, 0.8, 0.8),
+    rough=0.6,
+    metal=0.0,
+    emit=None,
+    strength=1.0,
+    image_obj=None,
+    kind=None,
+):
+    if name in MATS:
+        return MATS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    set_in(b, "Base Color", (*color, 1.0))
+    set_in(b, "Roughness", rough)
+    set_in(b, "Metallic", metal)
+    if image_obj is not None:
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.name = "albedo"
+        tex.image = image_obj
+        nt.links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    if emit is not None:
+        if image_obj is not None and emit == "IMAGE":
+            tex = nt.nodes["albedo"]
+            nt.links.new(tex.outputs["Color"], b.inputs["Emission Color"])
+        else:
+            set_in(b, "Emission Color", (*emit, 1.0))
+        set_in(b, "Emission Strength", strength)
+    if kind:
+        RECIPES[name] = kind
+    MATS[name] = m
+    return m
+
+
+def apply_pbr_recipes():
+    for m_name, kind in RECIPES.items():
+        m = MATS.get(m_name)
+        if not m:
+            continue
+        nt = m.node_tree
+        L = nt.links
+        b = nt.nodes["Principled BSDF"]
+        has_img = any(n.type == "TEX_IMAGE" for n in nt.nodes)
+        base_rgb = tuple(b.inputs["Base Color"].default_value)[:3]
+
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        obj_vec = tc.outputs["Object"]
+
+        def add_node(ntype, **kwargs):
+            nd = nt.nodes.new(ntype)
+            for k, v in kwargs.items():
+                if k in nd.inputs:
+                    nd.inputs[k].default_value = v
+                elif hasattr(nd, k):
+                    setattr(nd, k, v)
+            return nd
+
+        def rgb_out(c):
+            nd = nt.nodes.new("ShaderNodeRGB")
+            nd.outputs[0].default_value = (*c, 1.0)
+            return nd.outputs[0]
+
+        def mix_rgba(a, b_col, fac):
+            mx = add_node("ShaderNodeMix", data_type="RGBA", blend_type="MIX")
+            L.new(fac, mx.inputs["Factor"])
+            L.new(a, mx.inputs[6])
+            L.new(b_col, mx.inputs[7])
+            return mx.outputs[2]
+
+        def map_range(src, fmin, fmax, tmin, tmax):
+            mr = add_node("ShaderNodeMapRange")
+            L.new(src, mr.inputs["Value"])
+            mr.inputs["From Min"].default_value = fmin
+            mr.inputs["From Max"].default_value = fmax
+            mr.inputs["To Min"].default_value = tmin
+            mr.inputs["To Max"].default_value = tmax
+            return mr.outputs["Result"]
+
+        def add_bump(height_socket, strength, dist=0.002):
+            bp = add_node("ShaderNodeBump", Strength=strength, Distance=dist)
+            L.new(height_socket, bp.inputs["Height"])
+            L.new(bp.outputs["Normal"], b.inputs["Normal"])
+
+        col = (
+            [n for n in nt.nodes if n.type == "TEX_IMAGE"][0].outputs["Color"]
+            if has_img
+            else rgb_out(base_rgb)
+        )
+
+        if kind == "brick_wall":
+            mp = add_node("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
+            L.new(tc.outputs["Generated"], mp.inputs["Vector"])
+            # Project X/Z onto brick X/Y so vertical walls have horizontal brick courses
+            sep = add_node("ShaderNodeSeparateXYZ")
+            cmb = add_node("ShaderNodeCombineXYZ")
+            L.new(obj_vec, sep.inputs["Vector"])
+            L.new(sep.outputs["X"], cmb.inputs["X"])
+            L.new(sep.outputs["Z"], cmb.inputs["Y"])
+            L.new(sep.outputs["Y"], cmb.inputs["Z"])
+
+            br = add_node("ShaderNodeTexBrick", Scale=1.0)
+            br.offset = 0.5
+            set_in(br, "Mortar Size", 0.0055)
+            set_in(br, "Mortar Smooth", 0.25)
+            set_in(br, "Brick Width", 0.23)
+            set_in(br, "Row Height", 0.072)
+            set_in(br, "Color1", (*base_rgb, 1.0))
+            set_in(br, "Color2", (*(c * 0.91 for c in base_rgb), 1.0))
+            set_in(br, "Mortar", (*(c * 0.78 for c in base_rgb), 1.0))
+            L.new(cmb.outputs["Vector"], br.inputs["Vector"])
+
+            plaster_noise = add_node("ShaderNodeTexNoise", Scale=38.0, Detail=7.0, Roughness=0.65)
+            L.new(obj_vec, plaster_noise.inputs["Vector"])
+            col = mix_rgba(
+                br.outputs["Color"],
+                rgb_out(tuple(c * 0.86 for c in base_rgb)),
+                map_range(plaster_noise.outputs["Fac"], 0.3, 0.75, 0.0, 0.35),
+            )
+            L.new(map_range(plaster_noise.outputs["Fac"], 0.2, 0.8, 0.76, 0.94), b.inputs["Roughness"])
+            # Combine brick mortar groove + fine paint stipple in bump
+            mortar_bump = mix_rgba(
+                br.outputs["Fac"],
+                plaster_noise.outputs["Fac"],
+                rgb_out((0.22, 0.22, 0.22)),
+            )
+            add_bump(mortar_bump, 0.16, 0.004)
+
+        elif kind == "wood":
+            mp = add_node("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (0.45, 14.0, 4.0)
+            L.new(obj_vec, mp.inputs["Vector"])
+            wv = add_node(
+                "ShaderNodeTexWave",
+                wave_type="BANDS",
+                bands_direction="Y",
+                Scale=2.2,
+                Distortion=2.6,
+                Detail=5.0,
+            )
+            L.new(mp.outputs["Vector"], wv.inputs["Vector"])
+            dark = tuple(c * 0.68 for c in base_rgb)
+            light = tuple(min(1.0, c * 1.15) for c in base_rgb)
+            col = mix_rgba(rgb_out(dark), rgb_out(light), map_range(wv.outputs["Fac"], 0.18, 0.88, 0.0, 1.0))
+            pores = add_node("ShaderNodeTexNoise", Scale=90.0, Detail=8.0)
+            L.new(obj_vec, pores.inputs["Vector"])
+            col = mix_rgba(col, rgb_out(dark), map_range(pores.outputs["Fac"], 0.4, 0.8, 0.0, 0.22))
+            L.new(map_range(pores.outputs["Fac"], 0.25, 0.75, 0.32, 0.50), b.inputs["Roughness"])
+            add_bump(pores.outputs["Fac"], 0.025, 0.0015)
+
+        elif kind == "floor_wood":
+            br = add_node("ShaderNodeTexBrick", Scale=1.0)
+            br.offset = 0.37
+            set_in(br, "Mortar Size", 0.0035)
+            set_in(br, "Brick Width", 1.15)
+            set_in(br, "Row Height", 0.13)
+            L.new(obj_vec, br.inputs["Vector"])
+            mp = add_node("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (1.0, 8.0, 1.0)
+            L.new(obj_vec, mp.inputs["Vector"])
+            wv = add_node("ShaderNodeTexWave", wave_type="BANDS", bands_direction="X", Scale=3.0, Distortion=8.0, Detail=5.0)
+            L.new(mp.outputs["Vector"], wv.inputs["Vector"])
+            dark = tuple(c * 0.52 for c in base_rgb)
+            light = tuple(min(1.0, c * 1.28) for c in base_rgb)
+            plank = mix_rgba(rgb_out(dark), rgb_out(light), map_range(wv.outputs["Fac"], 0.2, 0.9, 0.0, 1.0))
+            col = mix_rgba(rgb_out((0.025, 0.018, 0.012)), plank, br.outputs["Fac"])
+            L.new(map_range(wv.outputs["Fac"], 0.0, 1.0, 0.32, 0.48), b.inputs["Roughness"])
+            add_bump(br.outputs["Fac"], 0.18, 0.003)
+
+        elif kind == "plastic":
+            fine = add_node("ShaderNodeTexNoise", Scale=220.0, Detail=6.0)
+            L.new(obj_vec, fine.inputs["Vector"])
+            L.new(map_range(fine.outputs["Fac"], 0.3, 0.7, 0.34, 0.54), b.inputs["Roughness"])
+            add_bump(fine.outputs["Fac"], 0.02, 0.001)
+
+        elif kind == "fabric":
+            set_in(b, "Sheen Weight", 0.85)
+            set_in(b, "Sheen Roughness", 0.45)
+            set_in(b, "Roughness", 0.92)
+            weave = add_node("ShaderNodeTexNoise", Scale=260.0, Detail=6.0)
+            L.new(obj_vec, weave.inputs["Vector"])
+            if not has_img:
+                fold_n = add_node("ShaderNodeTexNoise", Scale=7.0, Detail=3.0)
+                L.new(obj_vec, fold_n.inputs["Vector"])
+                col = mix_rgba(
+                    col,
+                    rgb_out(tuple(c * 0.82 for c in base_rgb)),
+                    map_range(fold_n.outputs["Fac"], 0.3, 0.7, 0.0, 0.55),
+                )
+            add_bump(weave.outputs["Fac"], 0.14, 0.002)
+
+        elif kind == "metal":
+            mp = add_node("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (140.0, 6.0, 6.0)
+            L.new(obj_vec, mp.inputs["Vector"])
+            brush = add_node("ShaderNodeTexNoise", Scale=2.0, Detail=5.0)
+            L.new(mp.outputs["Vector"], brush.inputs["Vector"])
+            L.new(map_range(brush.outputs["Fac"], 0.3, 0.7, 0.18, 0.36), b.inputs["Roughness"])
+            add_bump(brush.outputs["Fac"], 0.018, 0.001)
+
+        elif kind == "leaf":
+            set_in(b, "Subsurface Weight", 0.26)
+            set_in(b, "Subsurface Scale", 0.015)
+            set_in(b, "Roughness", 0.48)
+            set_in(b, "Specular IOR Level", 0.28)
+            ln = add_node("ShaderNodeTexNoise", Scale=24.0, Detail=4.0)
+            L.new(obj_vec, ln.inputs["Vector"])
+            col = mix_rgba(
+                col,
+                rgb_out(tuple(min(1.0, c * 1.38) for c in base_rgb)),
+                map_range(ln.outputs["Fac"], 0.35, 0.72, 0.0, 1.0),
+            )
+            add_bump(ln.outputs["Fac"], 0.04, 0.0015)
+
+        elif kind == "ceramic":
+            set_in(b, "Roughness", 0.24)
+            set_in(b, "Coat Weight", 0.35)
+            sp = add_node("ShaderNodeTexNoise", Scale=95.0, Detail=6.0)
+            L.new(obj_vec, sp.inputs["Vector"])
+            col = mix_rgba(
+                col,
+                rgb_out(tuple(c * 0.85 for c in base_rgb)),
+                map_range(sp.outputs["Fac"], 0.55, 0.85, 0.0, 0.45),
+            )
+            add_bump(sp.outputs["Fac"], 0.02, 0.001)
+
+        elif kind == "terracotta":
+            set_in(b, "Roughness", 0.86)
+            tn = add_node("ShaderNodeTexNoise", Scale=85.0, Detail=7.0)
+            L.new(obj_vec, tn.inputs["Vector"])
+            col = mix_rgba(
+                col,
+                rgb_out(tuple(c * 0.80 for c in base_rgb)),
+                map_range(tn.outputs["Fac"], 0.3, 0.75, 0.0, 0.5),
+            )
+            add_bump(tn.outputs["Fac"], 0.08, 0.002)
+
+        elif kind == "paper":
+            set_in(b, "Roughness", 0.82)
+            pn = add_node("ShaderNodeTexNoise", Scale=160.0, Detail=6.0)
+            L.new(obj_vec, pn.inputs["Vector"])
+            add_bump(pn.outputs["Fac"], 0.025, 0.001)
+
+        L.new(col, b.inputs["Base Color"])
+
+
+# ---------------------------------------------------------------------------
+# 4. Geometry Primitive Builders
+# ---------------------------------------------------------------------------
+STATIC_MESHES = []
+
+
+def S(obj):
+    STATIC_MESHES.append(obj)
+    return obj
+
+
+def assign_mat(obj, material):
+    obj.data.materials.clear()
+    obj.data.materials.append(material)
+    return obj
+
+
+def box(name, size, loc, material, bevel=0.0, rot=(0.0, 0.0, 0.0)):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel > 0.0:
+        md = o.modifiers.new("bev", "BEVEL")
+        md.width = bevel
+        md.segments = 3
+        md.limit_method = "ANGLE"
+        bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.ops.object.shade_smooth()
+    return assign_mat(o, material)
+
+
+def cyl(name, r, h, loc, material, rot=(0.0, 0.0, 0.0), verts=32, r2=None):
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, location=loc, rotation=rot, vertices=verts)
+    else:
+        bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=r2, depth=h, location=loc, rotation=rot, vertices=verts)
+    o = bpy.context.active_object
+    o.name = name
+    bpy.ops.object.shade_smooth()
+    return assign_mat(o, material)
+
+
+def sphere(name, r, loc, material, scale=(1.0, 1.0, 1.0), segs=28, rings=18):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=loc, segments=segs, ring_count=rings)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.shade_smooth()
+    return assign_mat(o, material)
+
+
+def plane(name, w, h, loc, rot, material):
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = (w, h, 1.0)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return assign_mat(o, material)
+
+
+def rod(name, p0, p1, r, material, verts=16):
+    v0, v1 = Vector(p0), Vector(p1)
+    d = v1 - v0
+    length = max(0.0005, d.length)
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=length, location=(v0 + v1) * 0.5, vertices=verts)
+    o = bpy.context.active_object
+    o.name = name
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    bpy.ops.object.shade_smooth()
+    return assign_mat(o, material)
+
+
+def bezier_tube(name, pts, r, material, res=3):
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = res
+    sp = cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(pts) - 1)
+    for bp, p in zip(sp.bezier_points, pts):
+        bp.co = p
+        bp.handle_left_type = bp.handle_right_type = "AUTO"
+    o = bpy.data.objects.new(name, cu)
+    bpy.context.collection.objects.link(o)
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.active_object
+    o.name = name
+    bpy.ops.object.shade_smooth()
+    return assign_mat(o, material)
+
+
+def leaf_blade(name, length, width, curl, material):
+    bm = bmesh.new()
+    nu, nv = 9, 4
+    rows = []
+    for i in range(nu + 1):
+        u = i / nu
+        half = width * (math.sin(math.pi * u) ** 0.78) * (1.0 - 0.22 * u)
+        row = []
+        for j in range(nv + 1):
+            v = (j / nv) * 2.0 - 1.0
+            x = v * half
+            y = u * length
+            z = -curl * (u * u) * length + abs(v) * half * 0.32
+            row.append(bm.verts.new((x, y, z)))
+        rows.append(row)
+    for i in range(nu):
+        for j in range(nv):
+            bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.uv_layers.new(name="UVMap")
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    for poly in me.polygons:
+        poly.use_smooth = True
+    sol = o.modifiers.new("s", "SOLIDIFY")
+    sol.thickness = 0.0016
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="s")
+    return assign_mat(o, material)
+
+
+# ---------------------------------------------------------------------------
+# 5. Instantiate Palette & Procedural Textures
+# ---------------------------------------------------------------------------
+dusk_sky_img = build_dusk_sky_tex()
+monitor_img = build_monitor_screen_tex()
+tolu_img = build_tolu_face_tex()
+mat_img = build_cutting_mat_tex()
+rug_img = build_checkered_rug_tex()
+poster_1700_img = build_poster_1700_tex()
+poster_map_img = build_poster_world_map_tex()
+poster_bot_img = build_poster_botanical_tex()
+globe_img = build_globe_tex()
+hoodie_img = build_hoodie_ba5_tex()
+
+m_brick = mat("brickWall", (0.39, 0.37, 0.35), 0.88, kind="brick_wall")
+m_ceil = mat("ceiling", (0.42, 0.41, 0.39), 0.90, kind="paper")
+m_floor = mat("walnutFloor", (0.18, 0.10, 0.055), 0.42, kind="floor_wood")
+m_desk = mat("walnutDesk", (0.27, 0.15, 0.075), 0.38, kind="wood")
+m_wood_dark = mat("darkFrameWood", (0.14, 0.085, 0.05), 0.44, kind="wood")
+m_trim = mat("windowTrim", (0.14, 0.15, 0.18), 0.48, kind="plastic")
+m_charcoal = mat("matteCharcoal", (0.045, 0.048, 0.056), 0.44, kind="plastic")
+m_navy_case = mat("navyKeyboard", (0.05, 0.09, 0.20), 0.38, metal=0.25, kind="plastic")
+m_wrist_blue = mat("blueWristRest", (0.10, 0.22, 0.52), 0.72, kind="fabric")
+m_key_white = mat("keycapWhite", (0.88, 0.85, 0.79), 0.42, kind="plastic")
+m_key_navy = mat("keycapNavy", (0.08, 0.14, 0.32), 0.44, kind="plastic")
+m_key_accent = mat("keycapAccent", (0.84, 0.36, 0.14), 0.38, kind="plastic")
+m_silver = mat("brushedSilver", (0.68, 0.70, 0.73), 0.26, metal=0.95, kind="metal")
+m_gunmetal = mat("heatsinkGunmetal", (0.12, 0.13, 0.15), 0.30, metal=0.88, kind="metal")
+m_brass = mat("agedBrass", (0.82, 0.61, 0.24), 0.26, metal=0.96, kind="metal")
+m_pcb_green = mat("piPcbGreen", (0.04, 0.28, 0.13), 0.38, kind="plastic")
+m_terracotta = mat("terracotta", (0.64, 0.30, 0.17), 0.85, kind="terracotta")
+m_ceramic = mat("oatCeramic", (0.82, 0.77, 0.68), 0.24, kind="ceramic")
+m_coffee = mat("darkEspresso", (0.03, 0.015, 0.008), 0.06)
+m_soil = mat("pottingSoil", (0.09, 0.06, 0.04), 0.95, kind="terracotta")
+m_leaf_dark = mat("leafForest", (0.06, 0.22, 0.08), 0.48, kind="leaf")
+m_leaf_mid = mat("leafSage", (0.12, 0.32, 0.11), 0.48, kind="leaf")
+m_leaf_bright = mat("leafFresh", (0.18, 0.39, 0.13), 0.50, kind="leaf")
+m_paper = mat("creamPaper", (0.91, 0.88, 0.80), 0.82, kind="paper")
+m_leather = mat("plannerCover", (0.08, 0.07, 0.065), 0.62, kind="fabric")
+m_sticky_yel = mat("stickyYellow", (0.96, 0.84, 0.36), 0.80, kind="paper")
+m_sticky_sage = mat("stickySage", (0.68, 0.82, 0.68), 0.80, kind="paper")
+m_lanyard = mat("navyLanyard", (0.08, 0.18, 0.44), 0.78, kind="fabric")
+m_chair_mesh = mat("chairBlackMesh", (0.024, 0.026, 0.032), 0.88, kind="fabric")
+m_hoodie = mat("hoodieBlack", (0.036, 0.038, 0.045), 0.92, image_obj=hoodie_img, kind="fabric")
+m_hoodie_fold = mat("hoodieBlackFold", (0.034, 0.036, 0.043), 0.92, kind="fabric")
+
+m_rug = mat("checkeredRug", (1, 1, 1), 0.92, image_obj=rug_img, kind="fabric")
+m_cutmat = mat("cuttingMat", (1, 1, 1), 0.68, image_obj=mat_img, kind="plastic")
+m_globe = mat("globeMap", (1, 1, 1), 0.38, image_obj=globe_img)
+m_poster1700 = mat("poster1700", (1, 1, 1), 0.76, image_obj=poster_1700_img, kind="paper")
+m_postermap = mat("posterWorldMap", (1, 1, 1), 0.76, image_obj=poster_map_img, kind="paper")
+m_posterbot = mat("posterBotanical", (1, 1, 1), 0.76, image_obj=poster_bot_img, kind="paper")
+
+# Emissive materials
+m_dusk_sky = mat("duskSky", (1, 1, 1), 1.0, image_obj=dusk_sky_img, emit="IMAGE", strength=1.55)
+m_screen = mat("monitorScreen", (0.02, 0.03, 0.05), 0.14, image_obj=monitor_img, emit="IMAGE", strength=1.95)
+m_tolu_scr = mat("toluScreen", (0.02, 0.05, 0.08), 0.18, image_obj=tolu_img, emit="IMAGE", strength=3.6)
+m_lamp_bulb = mat("lampBulb", (1.0, 0.88, 0.66), 0.2, emit=(1.0, 0.72, 0.36), strength=28.0)
+m_lamp_inner = mat("lampInnerGold", (0.92, 0.70, 0.36), 0.32, metal=0.65, emit=(1.0, 0.68, 0.32), strength=1.8)
+m_fairy_bulb = mat("stringBulb", (1.0, 0.84, 0.52), 0.2, emit=(1.0, 0.66, 0.26), strength=24.0)
+m_kb_red_glow = mat("kbRedGlow", (1.0, 0.28, 0.16), 0.3, emit=(1.0, 0.22, 0.12), strength=14.0)
+m_kb_white_glow = mat("kbWhiteGlow", (1.0, 0.96, 0.90), 0.3, emit=(1.0, 0.94, 0.86), strength=5.5)
+m_spk_blue = mat("speakerBlueLed", (0.2, 0.55, 1.0), 0.2, emit=(0.18, 0.52, 1.0), strength=7.5)
+m_led_amber = mat("zimaAmberLed", (1.0, 0.65, 0.12), 0.2, emit=(1.0, 0.62, 0.10), strength=11.0)
+m_led_green = mat("netGreenLed", (0.15, 0.95, 0.42), 0.2, emit=(0.15, 0.95, 0.42), strength=9.0)
+
+# Architectural thin window glass (crisp faint interior reflection + zero refractive caustics noise!)
+m_glass = bpy.data.materials.new("windowGlass")
+m_glass.use_nodes = True
+_gnt = m_glass.node_tree
+for _nd in list(_gnt.nodes):
+    if _nd.type != "OUTPUT_MATERIAL":
+        _gnt.nodes.remove(_nd)
+_g_out = [n for n in _gnt.nodes if n.type == "OUTPUT_MATERIAL"][0]
+_g_tr = _gnt.nodes.new("ShaderNodeBsdfTransparent")
+_g_gl = _gnt.nodes.new("ShaderNodeBsdfGlossy")
+set_in(_g_gl, "Roughness", 0.06)
+_g_mx = _gnt.nodes.new("ShaderNodeMixShader")
+_g_mx.inputs["Fac"].default_value = 0.022
+_gnt.links.new(_g_tr.outputs["BSDF"], _g_mx.inputs[1])
+_gnt.links.new(_g_gl.outputs["BSDF"], _g_mx.inputs[2])
+_gnt.links.new(_g_mx.outputs["Shader"], _g_out.inputs["Surface"])
+
+m_curtain = mat("linenCurtain", (0.82, 0.79, 0.73), 0.88, kind="fabric")
+
+
+# ---------------------------------------------------------------------------
+# 6. Build Room Architecture, Window, Dusk Sky & Checkered Rug
+# ---------------------------------------------------------------------------
+X0, X1 = -1.65, 1.75
+Y0, Y1 = -2.20, 0.78
+H = 2.65
+
+S(box("floor", (X1 - X0, Y1 - Y0, 0.05), ((X0 + X1) / 2, (Y0 + Y1) / 2, -0.025), m_floor))
+S(box("ceiling", (X1 - X0, Y1 - Y0, 0.05), ((X0 + X1) / 2, (Y0 + Y1) / 2, H + 0.025), m_ceil))
+S(box("wallL", (0.12, Y1 - Y0, H), (X0 - 0.06, (Y0 + Y1) / 2, H / 2), m_brick))
+S(box("wallR", (0.12, Y1 - Y0, H), (X1 + 0.06, (Y0 + Y1) / 2, H / 2), m_brick))
+S(box("wallF", (X1 - X0, 0.12, H), ((X0 + X1) / 2, Y0 - 0.06, H / 2), m_brick))
+
+# Back painted-brick wall with window opening on the right (X: 0.78 .. 1.54, Z: 0.92 .. 2.16)
+WX0, WX1, WZ0, WZ1 = 0.78, 1.54, 0.92, 2.16
+WT = 0.14
+BY = Y1 + WT / 2
+S(box("wallB_left", (WX0 - X0, WT, H), ((X0 + WX0) / 2, BY, H / 2), m_brick))
+S(box("wallB_right", (X1 - WX1, WT, H), ((WX1 + X1) / 2, BY, H / 2), m_brick))
+S(box("wallB_low", (WX1 - WX0, WT, WZ0), ((WX0 + WX1) / 2, BY, WZ0 / 2), m_brick))
+S(box("wallB_high", (WX1 - WX0, WT, H - WZ1), ((WX0 + WX1) / 2, BY, (WZ1 + H) / 2), m_brick))
+
+# Baseboard skirting
+S(box("baseboard_back", (X1 - X0, 0.022, 0.11), ((X0 + X1) / 2, Y1 - 0.011, 0.055), m_wood_dark))
+S(box("baseboard_left", (0.022, Y1 - Y0, 0.11), (X0 + 0.011, (Y0 + Y1) / 2, 0.055), m_wood_dark))
+
+# Window frame, mullions, deep wooden sill & glass
+fw = 0.048
+S(box("win_top", (WX1 - WX0 + 2 * fw, 0.12, fw), ((WX0 + WX1) / 2, Y1 + 0.02, WZ1 + fw / 2), m_trim, bevel=0.004))
+S(box("win_bot", (WX1 - WX0 + 2 * fw, 0.12, fw), ((WX0 + WX1) / 2, Y1 + 0.02, WZ0 - fw / 2), m_trim, bevel=0.004))
+S(box("win_l", (fw, 0.12, WZ1 - WZ0), (WX0 - fw / 2, Y1 + 0.02, (WZ0 + WZ1) / 2), m_trim, bevel=0.004))
+S(box("win_r", (fw, 0.12, WZ1 - WZ0), (WX1 + fw / 2, Y1 + 0.02, (WZ0 + WZ1) / 2), m_trim, bevel=0.004))
+S(box("win_mullion_h", (WX1 - WX0, 0.05, 0.032), ((WX0 + WX1) / 2, Y1 + 0.03, WZ0 + (WZ1 - WZ0) * 0.54), m_trim, bevel=0.003))
+S(box("win_mullion_v", (0.028, 0.045, WZ1 - WZ0), ((WX0 + WX1) / 2, Y1 + 0.03, (WZ0 + WZ1) / 2), m_trim, bevel=0.003))
+S(box("win_sill", (WX1 - WX0 + 0.18, 0.22, 0.036), ((WX0 + WX1) / 2, Y1 - 0.05, WZ0 - 0.064), m_desk, bevel=0.005))
+
+win_glass_obj = S(plane("win_glass", WX1 - WX0, WZ1 - WZ0, ((WX0 + WX1) / 2, Y1 + 0.05, (WZ0 + WZ1) / 2), (R90, 0, 0), m_glass))
+win_glass_obj.visible_shadow = False
+
+sky_plane = plane("dusk_sky", 5.8, 4.2, ((WX0 + WX1) / 2 - 0.15, Y1 + 1.55, 1.62), (R90, 0, 0), m_dusk_sky)
+sky_plane.visible_shadow = False
+S(sky_plane)
+
+
+# Gathered sheer curtain on the far-right window edge
+def build_curtain(name, x_start, x_end):
+    bm = bmesh.new()
+    nx, nz = 28, 24
+    z0, z1 = WZ0 - 0.22, WZ1 + 0.15
+    grid = []
+    for j in range(nz + 1):
+        row = []
+        for i in range(nx + 1):
+            u = i / nx
+            z = z0 + (z1 - z0) * (j / nz)
+            x = x_start + (x_end - x_start) * u
+            y = Y1 - 0.075 - 0.032 * math.sin(u * math.pi * 7.0) * (0.65 + 0.35 * (j / nz))
+            row.append(bm.verts.new((x, y, z)))
+        grid.append(row)
+    for j in range(nz):
+        for i in range(nx):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.uv_layers.new(name="UVMap")
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    for p in me.polygons:
+        p.use_smooth = True
+    sol = o.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.005
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="sol")
+    return assign_mat(o, m_curtain)
+
+
+S(build_curtain("curtain_right", WX1 - 0.14, WX1 + 0.18))
+S(cyl("curtain_rod", 0.011, WX1 - WX0 + 0.46, ((WX0 + WX1) / 2 + 0.02, Y1 - 0.07, WZ1 + 0.17), m_charcoal, rot=(0, R90, 0)))
+
+# Black-and-white checkered woven rug under the desk and chair (plane + solidify for exact 1:1 top UV mapping)
+rug_plane = plane("rug_checkered", 2.45, 1.75, (-0.05, -0.45, 0.002), (0, 0, 0), m_rug)
+sol_rug = rug_plane.modifiers.new("sol", "SOLIDIFY")
+sol_rug.thickness = 0.007
+sol_rug.offset = 1.0
+bpy.context.view_layer.objects.active = rug_plane
+bpy.ops.object.modifier_apply(modifier="sol")
+S(rug_plane)
+
+
+# ---------------------------------------------------------------------------
+# 7. Solid Walnut Desk, Green Cutting Mat & Ultrawide Live Monitor
+# ---------------------------------------------------------------------------
+DX, DY, DW, DD, DZ = -0.05, 0.39, 2.12, 0.70, 0.75
+S(box("desk_top", (DW, DD, 0.042), (DX, DY, DZ - 0.021), m_desk, bevel=0.006))
+
+# Matte black steel U-frame desk legs + modesty cable tray
+for sx in (-1, 1):
+    lx = DX + sx * (DW / 2 - 0.08)
+    S(box("desk_leg_f", (0.048, 0.048, DZ - 0.042), (lx, DY - DD / 2 + 0.06, (DZ - 0.042) / 2), m_charcoal, bevel=0.004))
+    S(box("desk_leg_b", (0.048, 0.048, DZ - 0.042), (lx, DY + DD / 2 - 0.06, (DZ - 0.042) / 2), m_charcoal, bevel=0.004))
+    S(box("desk_runner", (0.048, DD - 0.08, 0.036), (lx, DY, 0.018), m_charcoal, bevel=0.004))
+S(box("desk_crossbar", (DW - 0.18, 0.04, 0.04), (DX, DY + 0.18, DZ - 0.062), m_charcoal))
+
+# Self-healing green cutting mat centered in workspace
+MX, MY = 0.02, 0.48
+S(box("cutting_mat", (0.86, 0.42, 0.0035), (MX - 0.04, 0.25, DZ + 0.0018), m_cutmat, bevel=0.001))
+
+# 34" 21:9 Flat Ultrawide Monitor (flat plane so Phase C iframe projects cleanly to exact corners)
+SW, SH = 0.78, 0.335
+BEZ = 0.013
+MZ_CENTER = DZ + 0.33
+SCR_Y = MY - 0.025
+
+# Heavy VESA monitor arm clamped to desk back
+S(box("mon_clamp", (0.09, 0.09, 0.06), (MX - 0.05, DY + DD / 2 - 0.04, DZ + 0.01), m_charcoal, bevel=0.005))
+S(cyl("mon_post", 0.021, 0.40, (MX - 0.05, DY + DD / 2 - 0.04, DZ + 0.21), m_charcoal))
+S(rod("mon_arm_lower", (MX - 0.05, DY + DD / 2 - 0.04, DZ + 0.34), (MX + 0.04, MY + 0.06, DZ + 0.36), 0.018, m_charcoal))
+S(rod("mon_arm_upper", (MX + 0.04, MY + 0.06, DZ + 0.36), (MX, MY + 0.025, MZ_CENTER), 0.016, m_charcoal))
+
+# Ultrawide chassis & recessed bezel
+S(box("mon_chassis", (SW + BEZ * 2, 0.034, SH + BEZ * 2 + 0.010), (MX, MY, MZ_CENTER - 0.003), m_charcoal, bevel=0.006))
+S(box("mon_back_bump", (SW * 0.62, 0.026, SH * 0.56), (MX, MY + 0.024, MZ_CENTER), m_charcoal, bevel=0.008))
+# Thin bezel frame bars around the flat glass
+S(box("mon_bez_top", (SW + BEZ * 2, 0.010, BEZ), (MX, SCR_Y - 0.001, MZ_CENTER + SH / 2 + BEZ / 2), m_charcoal, bevel=0.002))
+S(box("mon_bez_bot", (SW + BEZ * 2, 0.012, BEZ + 0.008), (MX, SCR_Y - 0.002, MZ_CENTER - SH / 2 - (BEZ + 0.008) / 2), m_charcoal, bevel=0.002))
+S(box("mon_bez_l", (BEZ, 0.010, SH), (MX - SW / 2 - BEZ / 2, SCR_Y - 0.001, MZ_CENTER), m_charcoal, bevel=0.002))
+S(box("mon_bez_r", (BEZ, 0.010, SH), (MX + SW / 2 + BEZ / 2, SCR_Y - 0.001, MZ_CENTER), m_charcoal, bevel=0.002))
+S(box("mon_power_led", (0.010, 0.003, 0.003), (MX + SW / 2 - 0.04, SCR_Y - 0.0085, MZ_CENTER - SH / 2 - 0.009), m_led_amber))
+
+# THE LIVE SCREEN QUAD ("Screen")
+SC = Vector((MX, SCR_Y - 0.003, MZ_CENTER))
+scr = plane("Screen", SW, SH, SC, (R90, 0, 0), m_screen)
+
+# Blank tilted sticky notes on monitor bottom-right bezel (for /room/hi/<company> dynamic greetings)
+NOTE_OBJS = []
+for idx, (txt, smat, dx, dz, rz) in enumerate(
+    [
+        ("building after 5", m_sticky_yel, SW / 2 - 0.045, -SH / 2 - 0.024, -0.09),
+        ("local AI online", m_sticky_sage, -SW / 2 + 0.095, -SH / 2 - 0.022, 0.07),
+    ]
+):
+    np_obj = S(plane(f"sticky{idx}", 0.064, 0.064, (MX + dx, SCR_Y - 0.009, MZ_CENTER + dz), (R90, rz, 0), smat))
+    NOTE_OBJS.append((np_obj, txt))
+
+# Lanyard ID badge hanging from monitor arm underneath left side of ultrawide
+BX_BADGE, BY_BADGE, BZ_BADGE = MX - 0.12, MY - 0.01, DZ + 0.088
+S(
+    bezier_tube(
+        "badge_lanyard",
+        [
+            (BX_BADGE - 0.012, MY + 0.03, DZ + 0.22),
+            (BX_BADGE - 0.018, BY_BADGE, BZ_BADGE + 0.055),
+            (BX_BADGE + 0.018, BY_BADGE, BZ_BADGE + 0.055),
+            (BX_BADGE + 0.012, MY + 0.03, DZ + 0.22),
+        ],
+        0.0032,
+        m_lanyard,
+    )
+)
+S(box("badge_holder", (0.056, 0.005, 0.084), (BX_BADGE, BY_BADGE, BZ_BADGE), m_paper, bevel=0.003, rot=(0, 0.06, -0.08)))
+S(box("badge_header", (0.048, 0.0056, 0.016), (BX_BADGE - 0.001, BY_BADGE - 0.0004, BZ_BADGE + 0.026), m_lanyard, rot=(0, 0.06, -0.08)))
+S(box("badge_clip", (0.014, 0.007, 0.012), (BX_BADGE + 0.002, BY_BADGE, BZ_BADGE + 0.046), m_silver))
+
+
+# ---------------------------------------------------------------------------
+# 8. White/Navy Mechanical Keyboard (Soft Red/White Glow), Blue Wrist Rest, Mouse & Speakers
+# ---------------------------------------------------------------------------
+KX, KY = MX - 0.02, 0.21
+KB_TILT = math.radians(5.5)
+S(box("kb_case", (0.335, 0.132, 0.022), (KX, KY, DZ + 0.014), m_navy_case, bevel=0.005, rot=(KB_TILT, 0, 0)))
+
+# Soft red & warm-white LED underglow strips recessed around keyboard case perimeter & plate
+S(box("kb_glow_front", (0.315, 0.008, 0.005), (KX, KY - 0.064, DZ + 0.005), m_kb_red_glow))
+S(box("kb_glow_left", (0.008, 0.118, 0.005), (KX - 0.165, KY, DZ + 0.005), m_kb_red_glow))
+S(box("kb_glow_right", (0.008, 0.118, 0.005), (KX + 0.165, KY, DZ + 0.005), m_kb_red_glow))
+S(box("kb_glow_plate", (0.31, 0.108, 0.0025), (KX, KY, DZ + 0.024), m_kb_white_glow, rot=(KB_TILT, 0, 0)))
+
+# Sculpted 75% keycaps (white alphas, navy modifiers, warm red/amber Esc)
+U_KEY = 0.0188
+rows_spec = [
+    # bottom row -> top F-row
+    ([1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.0, 1.0, 1.0], {0, 1, 2, 4, 5, 6, 7, 8}, set()),
+    ([2.25] + [1.0] * 10 + [1.75, 1.0, 1.0], {0, 11, 12, 13}, set()),
+    ([1.75] + [1.0] * 11 + [2.25, 1.0], {0, 12, 13}, set()),
+    ([1.5] + [1.0] * 12 + [1.5, 1.0], {0, 13, 14}, set()),
+    ([1.0] * 13 + [2.0, 1.0], {0, 13, 14}, set()),
+    ([1.0] * 16, {1, 2, 3, 4, 9, 10, 11, 12, 15}, {0}),
+]
+for r_idx, (widths, navy_set, accent_set) in enumerate(rows_spec):
+    total_u = sum(widths)
+    cur_x = KX - (total_u * U_KEY) / 2.0
+    y_row = KY - 0.048 + r_idx * (U_KEY * 1.02)
+    z_row = DZ + 0.028 + (y_row - (KY - 0.05)) * math.tan(KB_TILT)
+    for c_idx, wu in enumerate(widths):
+        kw = wu * U_KEY
+        kmat = m_key_accent if c_idx in accent_set else (m_key_navy if c_idx in navy_set else m_key_white)
+        S(
+            box(
+                f"kb_key_{r_idx}_{c_idx}",
+                (kw - 0.0024, U_KEY - 0.0024, 0.0085),
+                (cur_x + kw / 2.0, y_row, z_row),
+                kmat,
+                bevel=0.002,
+                rot=(KB_TILT, 0, 0),
+            )
+        )
+        cur_x += kw
+
+# Padded blue wrist rest + coiled USB-C cable
+S(box("kb_wrist_rest", (0.335, 0.072, 0.017), (KX, KY - 0.108, DZ + 0.011), m_wrist_blue, bevel=0.007))
+S(
+    bezier_tube(
+        "kb_cable",
+        [(KX - 0.09, KY + 0.068, DZ + 0.016), (KX - 0.09, KY + 0.16, DZ + 0.008), (MX - 0.04, MY + 0.02, DZ + 0.008)],
+        0.0038,
+        m_charcoal,
+    )
+)
+
+# Ergonomic wireless mouse on right of cutting mat
+MSX, MSY = KX + 0.27, KY - 0.01
+S(sphere("mouse_body", 0.033, (MSX, MSY, DZ + 0.018), m_charcoal, scale=(0.86, 1.48, 0.56)))
+S(cyl("mouse_wheel", 0.0055, 0.005, (MSX, MSY + 0.022, DZ + 0.034), m_silver, rot=(0, R90, 0), verts=16))
+
+# Studio desktop speakers with soft blue LED base glow
+for side, spx in (("L", MX - SW / 2 - 0.095), ("R", MX + SW / 2 + 0.095)):
+    spy = MY - 0.02
+    yaw = 0.16 if side == "L" else -0.16
+    S(box(f"speaker_{side}", (0.102, 0.125, 0.178), (spx, spy, DZ + 0.093), m_charcoal, bevel=0.009, rot=(0, 0, yaw)))
+    dx_f = -math.sin(yaw) * (-0.063)
+    dy_f = math.cos(yaw) * (-0.063)
+    S(cyl(f"spk_woofer_{side}", 0.034, 0.008, (spx + dx_f, spy + dy_f, DZ + 0.072), m_gunmetal, rot=(R90, 0, yaw)))
+    S(cyl(f"spk_cone_{side}", 0.025, 0.010, (spx + dx_f, spy + dy_f, DZ + 0.072), m_navy_case, rot=(R90, 0, yaw)))
+    S(cyl(f"spk_tweeter_{side}", 0.015, 0.008, (spx + dx_f, spy + dy_f, DZ + 0.138), m_silver, rot=(R90, 0, yaw)))
+    # Soft blue base LED bar
+    S(box(f"spk_led_{side}", (0.076, 0.095, 0.005), (spx, spy, DZ + 0.003), m_spk_blue, rot=(0, 0, yaw)))
+
+
+# ---------------------------------------------------------------------------
+# 9. Homelab Corner: ZimaBoard Fanless Server, Network Switch & Raspberry Pi Cyberdeck (Tolu)
+# ---------------------------------------------------------------------------
+# ZimaBoard single-board server (silver aluminum chassis + black finned heatsink top + blinking LED)
+ZX, ZY = -0.68, 0.43
+ZW, ZD, ZH = 0.145, 0.092, 0.036
+S(box("zima_body", (ZW, ZD, ZH * 0.58), (ZX, ZY, DZ + ZH * 0.29), m_silver, bevel=0.003, rot=(0, 0, 0.14)))
+# 13 extruded dark gunmetal heatsink fins along the top
+for fi in range(13):
+    off = (fi - 6) * 0.0102
+    fx = ZX + off * math.cos(0.14)
+    fy = ZY + off * math.sin(0.14)
+    S(box(f"zima_fin_{fi}", (0.0055, ZD * 0.92, ZH * 0.48), (fx, fy, DZ + ZH * 0.78), m_gunmetal, bevel=0.001, rot=(0, 0, 0.14)))
+# Front RJ45 & USB ports + amber/green status LEDs
+z_front_x = ZX + math.sin(0.14) * (ZD / 2 + 0.001)
+z_front_y = ZY - math.cos(0.14) * (ZD / 2 + 0.001)
+S(box("zima_led_amber", (0.005, 0.003, 0.004), (z_front_x - 0.045, z_front_y, DZ + 0.012), m_led_amber, rot=(0, 0, 0.14)))
+S(box("zima_led_green", (0.005, 0.003, 0.004), (z_front_x - 0.034, z_front_y, DZ + 0.012), m_led_green, rot=(0, 0, 0.14)))
+for pi_port in range(2):
+    px_off = 0.005 + pi_port * 0.024
+    S(
+        box(
+            f"zima_eth_{pi_port}",
+            (0.017, 0.006, 0.014),
+            (z_front_x + px_off * math.cos(0.14), z_front_y + px_off * math.sin(0.14), DZ + 0.012),
+            m_charcoal,
+            rot=(0, 0, 0.14),
+        )
+    )
+
+# 5-Port Metal Gigabit Network Switch right behind ZimaBoard + Ethernet patch cables
+NX_SW, NY_SW = -0.74, 0.57
+S(box("net_switch_body", (0.155, 0.088, 0.027), (NX_SW, NY_SW, DZ + 0.0135), m_gunmetal, bevel=0.003, rot=(0, 0, 0.08)))
+for sp_i in range(5):
+    off = -0.050 + sp_i * 0.025
+    sx_p = NX_SW + off * math.cos(0.08) + math.sin(0.08) * 0.044
+    sy_p = NY_SW + off * math.sin(0.08) - math.cos(0.08) * 0.044
+    S(box(f"switch_port_{sp_i}", (0.016, 0.005, 0.013), (sx_p, sy_p, DZ + 0.013), m_charcoal, rot=(0, 0, 0.08)))
+    if sp_i in (0, 1, 3):
+        S(box(f"switch_led_{sp_i}", (0.004, 0.003, 0.003), (sx_p, sy_p - 0.001, DZ + 0.022), m_led_green if sp_i != 1 else m_led_amber))
+
+# Braided Ethernet patch cables connecting Switch -> ZimaBoard -> Pi Cyberdeck
+S(
+    bezier_tube(
+        "eth_cable_zima",
+        [(NX_SW - 0.02, NY_SW - 0.045, DZ + 0.012), (-0.78, 0.49, DZ + 0.018), (z_front_x + 0.005, z_front_y - 0.01, DZ + 0.012)],
+        0.0032,
+        m_wrist_blue,
+    )
+)
+
+# Raspberry Pi Cyberdeck ("Tolu") on left side of green cutting mat
+PIX, PIY = -0.34, 0.36
+PI_YAW = 0.20
+S(box("cyberdeck_base", (0.118, 0.086, 0.018), (PIX, PIY, DZ + 0.0125), m_charcoal, bevel=0.003, rot=(0, 0, PI_YAW)))
+S(box("pi_pcb", (0.088, 0.058, 0.004), (PIX - 0.006, PIY - 0.006, DZ + 0.023), m_pcb_green, rot=(0, 0, PI_YAW)))
+S(box("pi_usb_stack", (0.018, 0.036, 0.016), (PIX + 0.036, PIY - 0.008, DZ + 0.031), m_silver, bevel=0.0015, rot=(0, 0, PI_YAW)))
+S(box("pi_gpio", (0.052, 0.006, 0.008), (PIX - 0.012, PIY + 0.016, DZ + 0.028), m_brass, rot=(0, 0, PI_YAW)))
+S(box("pi_pwr_led", (0.004, 0.004, 0.003), (PIX - 0.044, PIY - 0.022, DZ + 0.026), m_kb_red_glow))
+
+# Angled mini cyberdeck screen housing + glowing Tolu face
+SCR_TILT = math.radians(68)
+tolu_rot = (SCR_TILT, 0.0, PI_YAW)
+S(box("cyberdeck_hood", (0.098, 0.014, 0.064), (PIX, PIY + 0.020, DZ + 0.052), m_charcoal, bevel=0.003, rot=(math.radians(-22), 0, PI_YAW)))
+tolu_nrm = Vector((-math.sin(PI_YAW), -math.cos(PI_YAW), 0.36)).normalized()
+tolu_face = S(
+    plane(
+        "cyberdeck_screen",
+        0.084,
+        0.052,
+        Vector((PIX, PIY + 0.020, DZ + 0.052)) + tolu_nrm * 0.0085,
+        (math.radians(68), 0, PI_YAW),
+        m_tolu_scr,
+    )
+)
+S(
+    bezier_tube(
+        "eth_cable_pi",
+        [(NX_SW + 0.03, NY_SW - 0.045, DZ + 0.012), (-0.54, 0.49, DZ + 0.006), (PIX + 0.042, PIY + 0.01, DZ + 0.026)],
+        0.0030,
+        m_charcoal,
+    )
+)
+
+
+# ---------------------------------------------------------------------------
+# 10. Articulated Desk Lamp with Beaded Brass Pull Chain (Left Side of Desk)
+# ---------------------------------------------------------------------------
+LX, LY = -0.94, 0.33
+J0 = Vector((LX, LY, DZ + 0.028))
+J1 = Vector((LX - 0.05, LY + 0.06, DZ + 0.37))
+J2 = Vector((LX + 0.21, LY - 0.04, DZ + 0.56))
+
+S(cyl("lamp_base", 0.092, 0.026, (LX, LY, DZ + 0.013), m_charcoal))
+S(cyl("lamp_collar", 0.024, 0.030, (LX, LY, DZ + 0.032), m_brass))
+for j_idx, jp in enumerate((J0, J1, J2)):
+    S(sphere(f"lamp_joint_{j_idx}", 0.018, jp, m_brass))
+
+# Twin parallel articulated architect arms
+S(rod("lamp_arm1a", J0, J1, 0.0085, m_charcoal))
+S(rod("lamp_arm1b", J0 + Vector((0.022, 0, 0)), J1 + Vector((0.022, 0, 0)), 0.0055, m_charcoal))
+S(rod("lamp_arm2a", J1, J2, 0.0085, m_charcoal))
+S(rod("lamp_arm2b", J1 + Vector((0, 0, 0.024)), J2 + Vector((0, 0, 0.024)), 0.0055, m_charcoal))
+
+LAMP_DIR = Vector((0.52, -0.22, -0.82)).normalized()
+shade_pos = J2 + LAMP_DIR * 0.085
+bpy.ops.mesh.primitive_cone_add(radius1=0.098, radius2=0.038, depth=0.145, vertices=36, end_fill_type="NOTHING")
+shade = bpy.context.active_object
+shade.name = "lamp_shade"
+shade.rotation_euler = (-LAMP_DIR).to_track_quat("Z", "Y").to_euler()
+shade.location = shade_pos
+sol = shade.modifiers.new("s", "SOLIDIFY")
+sol.thickness = 0.0045
+bpy.context.view_layer.objects.active = shade
+bpy.ops.object.modifier_apply(modifier="s")
+bpy.ops.object.shade_smooth()
+S(assign_mat(shade, m_charcoal))
+
+# Brass socket cap + warm glowing inner bulb (visible_shadow=False so spotlight shines unobstructed)
+S(cyl("lamp_socket_cap", 0.034, 0.048, J2 + LAMP_DIR * 0.015, m_brass, rot=(-LAMP_DIR).to_track_quat("Z", "Y").to_euler()))
+BULB_POS = J2 + LAMP_DIR * 0.115
+bulb_obj = S(sphere("lamp_bulb", 0.030, BULB_POS, m_lamp_bulb))
+bulb_obj.visible_shadow = False
+
+# Beaded brass pull chain hanging from the lamp socket!
+CHAIN_TOP = J2 + Vector((0.036, -0.028, -0.025))
+for bi in range(18):
+    bz = CHAIN_TOP.z - bi * 0.0105
+    bx_s = CHAIN_TOP.x + math.sin(bi * 0.16) * 0.0012
+    S(sphere(f"lamp_chain_bead_{bi}", 0.0033, (bx_s, CHAIN_TOP.y, bz), m_brass, segs=12, rings=10))
+# Brass acorn pull finial at bottom of chain
+S(cyl("lamp_chain_pull", 0.0068, 0.020, (CHAIN_TOP.x, CHAIN_TOP.y, CHAIN_TOP.z - 18 * 0.0105 - 0.010), m_brass, r2=0.0035, verts=16))
+
+
+# ---------------------------------------------------------------------------
+# 11. Right Side of Desk: Desk Globe, Open Planner/Notebook & Coffee Mug
+# ---------------------------------------------------------------------------
+# Small desk globe (walnut base + brass meridian + procedural painted world sphere)
+GX, GY = 0.68, 0.46
+S(cyl("globe_base", 0.064, 0.018, (GX, GY, DZ + 0.009), m_wood_dark))
+S(cyl("globe_stem", 0.009, 0.048, (GX, GY, DZ + 0.036), m_brass))
+GLB_C = Vector((GX, GY, DZ + 0.156))
+S(
+    bezier_tube(
+        "globe_meridian",
+        [
+            (GX, GY, DZ + 0.056),
+            (GX + 0.106, GY - 0.01, DZ + 0.105),
+            (GX + 0.108, GY - 0.01, DZ + 0.205),
+            (GX + 0.025, GY, DZ + 0.262),
+        ],
+        0.0045,
+        m_brass,
+    )
+)
+S(sphere("globe_sphere", 0.092, GLB_C, m_globe, rot_dummy=None) if False else sphere("globe_sphere", 0.092, GLB_C, m_globe))
+bpy.data.objects["globe_sphere"].rotation_euler = (math.radians(14), math.radians(-21), math.radians(115))
+
+# Open weekly planner / notebook + dark pen
+NBX, NBY = 0.54, 0.19
+NB_ROT = -0.19
+S(box("notebook_cover", (0.255, 0.185, 0.010), (NBX, NBY, DZ + 0.005), m_leather, bevel=0.002, rot=(0, 0, NB_ROT)))
+for side_sgn in (-1, 1):
+    off_x = side_sgn * 0.061
+    px_n = NBX + off_x * math.cos(NB_ROT)
+    py_n = NBY + off_x * math.sin(NB_ROT)
+    S(box(f"notebook_page_{side_sgn}", (0.118, 0.174, 0.008), (px_n, py_n, DZ + 0.012), m_paper, bevel=0.002, rot=(0, side_sgn * -0.025, NB_ROT)))
+# Brass twin-wire spiral rings along notebook spine
+for ri in range(11):
+    ry_off = (ri - 5) * 0.0145
+    rx_w = NBX - ry_off * math.sin(NB_ROT)
+    ry_w = NBY + ry_off * math.cos(NB_ROT)
+    S(cyl(f"notebook_ring_{ri}", 0.0055, 0.003, (rx_w, ry_w, DZ + 0.017), m_brass, rot=(0, R90, NB_ROT), verts=14))
+# Pen resting diagonally across planner
+S(rod("notebook_pen", (NBX + 0.01, NBY - 0.055, DZ + 0.020), (NBX + 0.105, NBY + 0.048, DZ + 0.020), 0.0046, m_charcoal))
+S(rod("notebook_pen_tip", (NBX + 0.105, NBY + 0.048, DZ + 0.020), (NBX + 0.118, NBY + 0.061, DZ + 0.020), 0.0022, m_brass))
+
+# Ceramic stoneware coffee mug (right desk front)
+MGX, MGY = 0.83, 0.24
+bpy.ops.mesh.primitive_cylinder_add(radius=0.043, depth=0.096, location=(MGX, MGY, DZ + 0.048), vertices=36, end_fill_type="NOTHING")
+mug_wall = bpy.context.active_object
+mug_wall.name = "mug_body"
+sol_m = mug_wall.modifiers.new("s", "SOLIDIFY")
+sol_m.thickness = 0.0055
+bpy.context.view_layer.objects.active = mug_wall
+bpy.ops.object.modifier_apply(modifier="s")
+bpy.ops.object.shade_smooth()
+S(assign_mat(mug_wall, m_ceramic))
+S(cyl("mug_bottom", 0.041, 0.008, (MGX, MGY, DZ + 0.004), m_ceramic))
+S(cyl("mug_coffee", 0.037, 0.004, (MGX, MGY, DZ + 0.080), m_coffee))
+S(
+    bezier_tube(
+        "mug_handle",
+        [(MGX + 0.041, MGY, DZ + 0.078), (MGX + 0.070, MGY, DZ + 0.050), (MGX + 0.041, MGY, DZ + 0.022)],
+        0.0062,
+        m_ceramic,
+    )
+)
+
+
+# ---------------------------------------------------------------------------
+# 12. Original Framed Wall Art (Zero Copyrighted/Brand Art!) & Walnut Shelf
+# ---------------------------------------------------------------------------
+def build_framed_print(name, art_mat, w, h, cx, cz):
+    ft = 0.018
+    fd = 0.022
+    y_wall = Y1 - 0.011
+    S(box(f"{name}_back", (w + ft * 2, 0.008, h + ft * 2), (cx, Y1 - 0.004, cz), m_wood_dark))
+    S(box(f"{name}_top", (w + ft * 2, fd, ft), (cx, y_wall, cz + h / 2 + ft / 2), m_wood_dark, bevel=0.002))
+    S(box(f"{name}_bot", (w + ft * 2, fd, ft), (cx, y_wall, cz - h / 2 - ft / 2), m_wood_dark, bevel=0.002))
+    S(box(f"{name}_l", (ft, fd, h), (cx - w / 2 - ft / 2, y_wall, cz), m_wood_dark, bevel=0.002))
+    S(box(f"{name}_r", (ft, fd, h), (cx + w / 2 + ft / 2, y_wall, cz), m_wood_dark, bevel=0.002))
+    S(plane(f"{name}_art", w, h, (cx, Y1 - 0.010, cz), (R90, 0, 0), art_mat))
+
+
+# 1) "17:00 · BUILT AFTER 5" original print (left-center above monitor)
+build_framed_print("poster_1700", m_poster1700, 0.29, 0.37, -0.44, 1.48)
+# 2) Original World Map with 6 amber pins (center above monitor)
+build_framed_print("poster_worldmap", m_postermap, 0.44, 0.31, 0.04, 1.48)
+# 3) Original Abstract Botanical print (right of map, beside window)
+build_framed_print("poster_botanical", m_posterbot, 0.26, 0.33, 0.51, 1.48)
+
+# Floating walnut shelf on the upper-left wall holding books & trailing ivy planter
+SH_X, SH_Z, SH_W, SH_D = -1.04, 1.66, 0.68, 0.20
+S(box("wall_shelf", (SH_W, SH_D, 0.030), (SH_X, Y1 - SH_D / 2, SH_Z), m_desk, bevel=0.004))
+# Minimalist leaning books on the shelf (clean solid covers, zero brand logos)
+book_tones = [
+    mat("bookNavy", (0.08, 0.14, 0.28), 0.68, kind="paper"),
+    mat("bookRust", (0.58, 0.24, 0.13), 0.70, kind="paper"),
+    mat("bookCream", (0.84, 0.80, 0.71), 0.74, kind="paper"),
+    mat("bookOlive", (0.20, 0.29, 0.18), 0.70, kind="paper"),
+]
+bx_cur = SH_X + 0.04
+for bi, (bw, bh, bd) in enumerate([(0.028, 0.20, 0.15), (0.034, 0.22, 0.16), (0.024, 0.19, 0.15), (0.032, 0.21, 0.155)]):
+    S(box(f"shelf_book_{bi}", (bw, bd, bh), (bx_cur + bw / 2, Y1 - 0.10, SH_Z + 0.015 + bh / 2), book_tones[bi], bevel=0.002))
+    bx_cur += bw + 0.003
+
+
+# ---------------------------------------------------------------------------
+# 13. Tech x Nature: Trailing Wall Ivy + Potted Plants
+# ---------------------------------------------------------------------------
+# Planter pot on left walnut shelf with long cascading ivy vines down the painted brick wall
+IVY_PX, IVY_PY, IVY_PZ = SH_X - 0.19, Y1 - 0.10, SH_Z + 0.015
+S(cyl("ivy_pot", 0.068, 0.125, (IVY_PX, IVY_PY, IVY_PZ + 0.062), m_terracotta, r2=0.052))
+S(cyl("ivy_pot_rim", 0.073, 0.020, (IVY_PX, IVY_PY, IVY_PZ + 0.116), m_terracotta))
+S(cyl("ivy_soil", 0.064, 0.008, (IVY_PX, IVY_PY, IVY_PZ + 0.122), m_soil))
+
+leaf_mats = (m_leaf_dark, m_leaf_mid, m_leaf_bright)
+
+# Crown leaves overflowing the top of the shelf pot
+for ki in range(12):
+    ang = ki * 2.39996
+    lf = leaf_blade(f"ivy_crown_{ki}", 0.075, 0.044, 0.45, leaf_mats[ki % 3])
+    lf.location = (IVY_PX + math.cos(ang) * 0.04, IVY_PY + math.sin(ang) * 0.04, IVY_PZ + 0.128)
+    lf.rotation_euler = Euler((math.radians(55), 0, ang - R90), "ZXY")
+    S(lf)
+
+# 6 cascading trailing ivy vines draping down the left brick wall & corner
+vine_specs = [
+    (-0.07, -0.05, 0.88, 0.055),
+    (-0.02, -0.06, 1.04, -0.045),
+    (0.04, -0.06, 0.78, 0.040),
+    (0.09, -0.05, 0.64, -0.035),
+    (-0.14, -0.04, 0.96, 0.050),
+    (-0.22, -0.03, 0.74, -0.040),
+]
+for v_idx, (dx0, dy0, v_len, sway_amp) in enumerate(vine_specs):
+    pts = []
+    steps = 9
+    for si in range(steps):
+        t = si / (steps - 1)
+        vx = IVY_PX + dx0 + sway_amp * math.sin(t * math.pi * 2.3 + v_idx)
+        vy = min(Y1 - 0.022, IVY_PY + dy0 - 0.02 * math.sin(t * math.pi))
+        vz = (IVY_PZ + 0.11) - t * v_len
+        pts.append((vx, vy, vz))
+    S(bezier_tube(f"ivy_vine_{v_idx}", pts, 0.0024, m_leaf_dark))
+
+    # Attach alternating ivy leaves along each hanging vine
+    n_leaves = int(v_len / 0.062)
+    for li in range(n_leaves):
+        lt = (li + 0.4) / n_leaves
+        lx_v = IVY_PX + dx0 + sway_amp * math.sin(lt * math.pi * 2.3 + v_idx) + (0.014 if li % 2 == 0 else -0.014)
+        ly_v = min(Y1 - 0.028, IVY_PY + dy0 - 0.02 * math.sin(lt * math.pi) - 0.008)
+        lz_v = (IVY_PZ + 0.10) - lt * v_len
+        lf = leaf_blade(f"ivy_leaf_{v_idx}_{li}", 0.068 + 0.018 * ((li + v_idx) % 3), 0.042, 0.35, leaf_mats[(li + v_idx) % 3])
+        lf.location = (lx_v, ly_v, lz_v)
+        lf.rotation_euler = Euler(
+            (math.radians(98 + (li % 3) * 10), math.radians((1 if li % 2 == 0 else -1) * 18), math.radians(-90 + (1 if li % 2 == 0 else -1) * 28)),
+            "XYZ",
+        )
+        S(lf)
+
+# Additional trailing wall ivy vine high on the left brick wall corner
+corner_pts = [(-1.58, 0.35, 2.25 - k * 0.14 + 0.02 * math.sin(k)) for k in range(9)]
+for k_p in range(len(corner_pts)):
+    corner_pts[k_p] = (-1.56 + 0.03 * math.sin(k_p * 1.1), 0.25 + k_p * 0.05, 2.22 - k_p * 0.13)
+S(bezier_tube("left_wall_vine", corner_pts, 0.0026, m_leaf_dark))
+for k_p, cp in enumerate(corner_pts):
+    lf = leaf_blade(f"left_wall_leaf_{k_p}", 0.082, 0.048, 0.32, leaf_mats[k_p % 3])
+    lf.location = (cp[0] + 0.02, cp[1], cp[2])
+    lf.rotation_euler = Euler((math.radians(95), math.radians(15), math.radians(-25 + (k_p % 2) * 35)), "XYZ")
+    S(lf)
+
+
+# Potted plant helper (for window sill & right floor Monstera)
+def build_potted_plant(prefix, loc, pot_r, pot_h, n_leaves, leaf_len, leaf_w):
+    px, py, pz = loc
+    S(cyl(f"{prefix}_pot", pot_r, pot_h, (px, py, pz + pot_h / 2), m_terracotta, r2=pot_r * 0.78))
+    S(cyl(f"{prefix}_rim", pot_r * 1.08, pot_h * 0.16, (px, py, pz + pot_h * 0.94), m_terracotta))
+    S(cyl(f"{prefix}_soil", pot_r * 0.94, 0.008, (px, py, pz + pot_h * 0.98), m_soil))
+    for k in range(n_leaves):
+        yaw = k * 2.39996 + 0.4
+        lift = 0.42 + 0.45 * ((k * 5) % 7) / 7.0
+        base = Vector((px + math.cos(yaw) * pot_r * 0.2, py + math.sin(yaw) * pot_r * 0.2, pz + pot_h))
+        tip = base + Vector((math.cos(yaw) * leaf_len * 0.45 * (1 - lift * 0.5), math.sin(yaw) * leaf_len * 0.45 * (1 - lift * 0.5), leaf_len * (0.45 + 0.45 * lift)))
+        S(rod(f"{prefix}_stem_{k}", base, tip, max(0.0024, pot_r * 0.042), m_leaf_dark))
+        lf = leaf_blade(f"{prefix}_leaf_{k}", leaf_len * (0.85 + 0.25 * (k % 3) / 2), leaf_w, 0.38, leaf_mats[k % 3])
+        lf.location = tip
+        lf.rotation_euler = Euler((math.radians(66 * lift), 0, yaw - R90), "ZXY")
+        S(lf)
+
+
+# Potted plant on right window sill (silhouetted against dusk sky)
+build_potted_plant("sill_plant", (WX0 + 0.24, Y1 - 0.07, WZ0 - 0.046), 0.056, 0.105, 13, 0.125, 0.036)
+
+# Lush potted floor Monstera right of the desk
+build_potted_plant("floor_monstera", (1.24, 0.18, 0.0), 0.145, 0.27, 15, 0.34, 0.115)
+
+# Tiny desk succulent pot near homelab & monitor left speaker
+S(cyl("desk_succ_pot", 0.032, 0.048, (-0.55, 0.30, DZ + 0.024), m_ceramic, r2=0.026))
+for sk in range(8):
+    sa = sk * (math.pi * 2 / 8)
+    S(
+        sphere(
+            f"desk_succ_{sk}",
+            0.015,
+            (-0.55 + math.cos(sa) * 0.015, 0.30 + math.sin(sa) * 0.015, DZ + 0.053),
+            m_leaf_mid if sk % 2 else m_leaf_bright,
+            scale=(0.75, 0.75, 1.35),
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# 14. Glowing Warm String Lights Draped Across Wall & Window Frame (Visible in 16:10 Frame!)
+# ---------------------------------------------------------------------------
+STRING_PINS = [
+    (-1.46, 1.92),
+    (-0.82, 1.85),
+    (-0.18, 1.82),
+    (0.46, 1.85),
+    (WX0 - 0.02, 1.94),
+    ((WX0 + WX1) / 2, 1.88),
+    (WX1 + 0.02, 1.94),
+]
+STRING_SAGS = [0.09, 0.085, 0.085, 0.08, 0.065, 0.065]
+BULB_POSITIONS = []
+wire_pts = []
+for (xa, za), (xb, zb), sag in zip(STRING_PINS[:-1], STRING_PINS[1:], STRING_SAGS):
+    n_seg = max(4, int(round(abs(xb - xa) / 0.055)))
+    for k in range(n_seg):
+        u = k / n_seg
+        px = xa + (xb - xa) * u
+        pz = za + (zb - za) * u - sag * 4.0 * u * (1.0 - u)
+        wire_pts.append((px, Y1 - 0.018, pz))
+wire_pts.append((STRING_PINS[-1][0], Y1 - 0.018, STRING_PINS[-1][1]))
+# Trailing vertical drop on right window edge
+for kd in range(1, 9):
+    wire_pts.append((WX1 + 0.045 + 0.005 * math.sin(kd), Y1 - 0.018, WZ1 + 0.08 - kd * 0.11))
+
+S(bezier_tube("string_light_wire", wire_pts[::2], 0.0020, m_charcoal))
+for idx_b, wp in enumerate(wire_pts):
+    if idx_b % 2 == 1:
+        b_loc = (wp[0], wp[1] - 0.008, wp[2] - 0.014)
+        S(cyl(f"fairy_cap_{idx_b}", 0.0038, 0.008, (wp[0], wp[1] - 0.005, wp[2] - 0.005), m_charcoal))
+        fb = S(sphere(f"fairy_bulb_{idx_b}", 0.0105, b_loc, m_fairy_bulb, scale=(0.88, 0.88, 1.22), segs=14, rings=10))
+        fb.visible_shadow = False
+        BULB_POSITIONS.append(list(b_loc))
+
+
+# ---------------------------------------------------------------------------
+# 15. Foreground Black Mesh Chair with Draped Black "BA5" Hoodie
+# ---------------------------------------------------------------------------
+CHX, CHY = -0.64, -0.46
+CH_YAW = math.radians(-26)  # Angled toward desk at front-left so BA5 hoodie & desk stay clearly visible
+
+
+def chair_pt(lx, ly, lz):
+    ca, sa = math.cos(CH_YAW), math.sin(CH_YAW)
+    return (CHX + lx * ca - ly * sa, CHY + lx * sa + ly * ca, lz)
+
+
+# 5-star caster base + gas lift cylinder
+S(cyl("chair_gaslift", 0.024, 0.32, (CHX, CHY, 0.23), m_charcoal))
+for leg_i in range(5):
+    la = CH_YAW + leg_i * (2 * math.pi / 5)
+    tip_x, tip_y = CHX + math.cos(la) * 0.29, CHY + math.sin(la) * 0.29
+    S(rod(f"chair_star_{leg_i}", (CHX, CHY, 0.085), (tip_x, tip_y, 0.052), 0.015, m_charcoal))
+    S(cyl(f"chair_wheel_{leg_i}", 0.024, 0.020, (tip_x, tip_y, 0.025), m_charcoal, rot=(0, R90, la), verts=16))
+
+# Contoured seat cushion (+Y in chair local space faces forward toward the desk)
+S(box("chair_seat", (0.48, 0.46, 0.062), chair_pt(0, 0.02, 0.43), m_chair_mesh, bevel=0.018, rot=(0, 0, CH_YAW)))
+
+# Ergonomic mesh backrest (at local y = -0.21, facing +Y toward desk; back of chair faces camera -Y!)
+BACK_C = chair_pt(0, -0.21, 0.77)
+S(box("chair_back_frame", (0.45, 0.036, 0.56), BACK_C, m_charcoal, bevel=0.014, rot=(math.radians(-7), 0, CH_YAW)))
+S(box("chair_back_mesh", (0.39, 0.022, 0.49), chair_pt(0, -0.208, 0.77), m_chair_mesh, bevel=0.008, rot=(math.radians(-7), 0, CH_YAW)))
+# T-armrests
+for sx in (-1, 1):
+    S(rod(f"chair_arm_post_{sx}", chair_pt(sx * 0.24, -0.02, 0.43), chair_pt(sx * 0.25, -0.02, 0.62), 0.014, m_charcoal))
+    S(box(f"chair_arm_pad_{sx}", (0.068, 0.23, 0.024), chair_pt(sx * 0.25, 0.01, 0.63), m_charcoal, bevel=0.008, rot=(0, 0, CH_YAW)))
+
+
+# Sculpted heavyweight black "BA5" hoodie draped organically over the chair backrest (facing camera!)
+def build_draped_hoodie():
+    bm = bmesh.new()
+    nu, nv = 26, 28
+    grid = []
+    for j in range(nv + 1):
+        v = j / nv  # v=0 top of chair shoulder -> v=1 bottom hem hanging down back of chair
+        row = []
+        for i in range(nu + 1):
+            u = i / nu  # u=0..1 across width of backrest
+            # Width tapers slightly at shoulders and flares softly with folds below
+            w_half = 0.215 * (0.88 + 0.16 * math.sin(v * math.pi * 0.85))
+            lx = (u - 0.5) * 2.0 * w_half
+            # Wrap over top edge of backrest (v < 0.16) then drape down the camera-facing rear side (local -Y)
+            if v < 0.16:
+                t_top = v / 0.16
+                lz = 1.03 + 0.038 * math.sin(t_top * math.pi)
+                ly = -0.175 - 0.072 * t_top
+            else:
+                t_body = (v - 0.16) / 0.84
+                lz = 1.03 - t_body * 0.54
+                fold = 0.018 * math.sin(u * math.pi * 5.0 + t_body * 2.2) * (0.35 + 0.65 * t_body)
+                ly = -0.247 - 0.022 * math.sin(t_body * math.pi * 0.8) + fold
+            wx, wy, wz = chair_pt(lx, ly, lz)
+            row.append(bm.verts.new((wx, wy, wz)))
+        grid.append(row)
+
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for j in range(nv):
+        for i in range(nu):
+            f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+            # Map UV cleanly so "BA5" mark sits right on the upper back/shoulder facing camera
+            uvs = [
+                (i / nu, 1.0 - j / nv),
+                ((i + 1) / nu, 1.0 - j / nv),
+                ((i + 1) / nu, 1.0 - (j + 1) / nv),
+                (i / nu, 1.0 - (j + 1) / nv),
+            ]
+            for loop, uv_co in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv_co
+
+    me = bpy.data.meshes.new("hoodie_drape")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("hoodie_drape", me)
+    bpy.context.collection.objects.link(o)
+    for p in me.polygons:
+        p.use_smooth = True
+    sol_h = o.modifiers.new("sol", "SOLIDIFY")
+    sol_h.thickness = 0.014
+    sub_h = o.modifiers.new("sub", "SUBSURF")
+    sub_h.levels = 1
+    sub_h.render_levels = 1
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="sol")
+    bpy.ops.object.modifier_apply(modifier="sub")
+    return assign_mat(o, m_hoodie)
+
+
+S(build_draped_hoodie())
+
+# Soft folded hood collar at top of backrest (kept high so the mid-back "BA5" mark below it is unobstructed)
+hood_pts = [
+    chair_pt(-0.11, -0.22, 1.055),
+    chair_pt(-0.05, -0.275, 1.005),
+    chair_pt(0.05, -0.28, 0.995),
+    chair_pt(0.11, -0.225, 1.055),
+]
+S(bezier_tube("hoodie_hood_fold", hood_pts, 0.036, m_hoodie_fold, res=5))
+S(
+    bezier_tube(
+        "hoodie_sleeve_l",
+        [chair_pt(-0.20, -0.23, 1.01), chair_pt(-0.26, -0.25, 0.80), chair_pt(-0.24, -0.22, 0.58)],
+        0.042,
+        m_hoodie_fold,
+        res=4,
+    )
+)
+S(
+    bezier_tube(
+        "hoodie_sleeve_r",
+        [chair_pt(0.20, -0.23, 1.01), chair_pt(0.25, -0.24, 0.82), chair_pt(0.22, -0.19, 0.62)],
+        0.040,
+        m_hoodie_fold,
+        res=4,
+    )
+)
+
+
+# ---------------------------------------------------------------------------
+# 16. Apply Procedural PBR Node Graphs to All Materials
+# ---------------------------------------------------------------------------
+apply_pbr_recipes()
+
+
+# ---------------------------------------------------------------------------
+# 17. Cinematic Dusk Lighting: Warm Desk Lamp Key + Cool Twilight Window Fill
+# ---------------------------------------------------------------------------
+world = bpy.data.worlds.new("StudioWorld")
+scene.world = world
+world.use_nodes = True
+bg_node = world.node_tree.nodes["Background"]
+bg_node.inputs["Color"].default_value = (0.07, 0.11, 0.22, 1.0)
+bg_node.inputs["Strength"].default_value = float(os.environ.get("AMB", "0.025"))
+
+# 1) Desk Lamp Warm Key Spotlight (2700K tungsten cone onto homelab, mat, keyboard & desk)
+LAMP_ENERGY = float(os.environ.get("LAMP", "165.0"))
+bpy.ops.object.light_add(type="SPOT", location=J2 + LAMP_DIR * 0.11)
+lamp_spot = bpy.context.active_object
+lamp_spot.name = "LampSpot"
+lamp_spot.data.energy = LAMP_ENERGY
+lamp_spot.data.color = (1.0, 0.65, 0.32)
+lamp_spot.data.spot_size = math.radians(96.0)
+lamp_spot.data.spot_blend = 0.68
+lamp_spot.data.shadow_soft_size = 0.045
+lamp_spot.rotation_euler = LAMP_DIR.to_track_quat("-Z", "Y").to_euler()
+
+# Subtle warm shade bounce fill right under the lamp head so nearby brick & ivy glow softly
+bpy.ops.object.light_add(type="POINT", location=J2 + LAMP_DIR * 0.17)
+lamp_bounce = bpy.context.active_object
+lamp_bounce.name = "LampBounce"
+lamp_bounce.data.energy = LAMP_ENERGY * 0.08
+lamp_bounce.data.color = (1.0, 0.62, 0.28)
+lamp_bounce.data.shadow_soft_size = 0.14
+lamp_bounce.visible_glossy = False
+
+# 2) Cool Twilight Blue Area Fill from the Right Window
+bpy.ops.object.light_add(type="AREA", location=((WX0 + WX1) / 2, Y1 - 0.06, (WZ0 + WZ1) / 2))
+win_fill = bpy.context.active_object
+win_fill.name = "WindowDuskFill"
+win_fill.data.shape = "RECTANGLE"
+win_fill.data.size = WX1 - WX0
+win_fill.data.size_y = WZ1 - WZ0
+win_fill.data.energy = float(os.environ.get("FILL", "8.5"))
+win_fill.data.color = (0.30, 0.50, 1.0)
+win_fill.rotation_euler = (math.radians(90), 0.0, 0.0)  # points -Y into the room
+win_fill.visible_glossy = False
+
+# Low dusk horizon sky rim entering from window angle (-X, -Y, -Z)
+DUSK_DIR = Vector((-0.64, -0.58, -0.50)).normalized()
+bpy.ops.object.light_add(type="SUN", location=(1.8, 1.8, 2.4))
+dusk_sun = bpy.context.active_object
+dusk_sun.name = "DuskRim"
+dusk_sun.data.energy = float(os.environ.get("SUN", "0.35"))
+dusk_sun.data.color = (0.45, 0.52, 0.92)
+dusk_sun.data.angle = math.radians(10.0)
+dusk_sun.rotation_euler = DUSK_DIR.to_track_quat("-Z", "Y").to_euler()
+dusk_sun.visible_glossy = False
+
+# 3) Soft String-Light Warmth along the Upper Wall & Window
+for sl_x in (-0.85, 0.05, 1.05):
+    bpy.ops.object.light_add(type="POINT", location=(sl_x, Y1 - 0.12, 1.84))
+    sl_pt = bpy.context.active_object
+    sl_pt.data.energy = 3.2
+    sl_pt.data.color = (1.0, 0.64, 0.26)
+    sl_pt.data.shadow_soft_size = 0.16
+    sl_pt.visible_glossy = False
+
+# 4) Subtle Cool Room Back-Fill behind camera + soft floor bounce so BA5 hoodie mark & checkered rug read clearly
+bpy.ops.object.light_add(type="AREA", location=(-0.35, -1.65, 1.18))
+room_fill = bpy.context.active_object
+room_fill.name = "RoomSoftFill"
+room_fill.data.size = 1.6
+room_fill.data.energy = 3.4
+room_fill.data.color = (0.46, 0.56, 0.86)
+room_fill.rotation_euler = (math.radians(82), 0.0, math.radians(-12))
+room_fill.visible_glossy = False
+
+bpy.ops.object.light_add(type="POINT", location=(-0.15, -0.15, 0.48))
+under_desk_bounce = bpy.context.active_object
+under_desk_bounce.name = "UnderDeskBounce"
+under_desk_bounce.data.energy = 3.6
+under_desk_bounce.data.color = (1.0, 0.68, 0.36)
+under_desk_bounce.data.shadow_soft_size = 0.35
+under_desk_bounce.visible_glossy = False
+
+
+# ---------------------------------------------------------------------------
+# 18. Cameras: Chair View (CamA & CamPreview) + Screen Close-Up (CamB)
+# ---------------------------------------------------------------------------
+def add_camera(name, loc, target, fov_deg, use_dof=False, fstop=5.6):
+    bpy.ops.object.camera_add(location=loc)
+    c = bpy.context.active_object
+    c.name = name
+    d = Vector(target) - Vector(loc)
+    c.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    c.data.sensor_fit = "HORIZONTAL"
+    c.data.sensor_width = 36.0
+    c.data.lens = 18.0 / math.tan(math.radians(fov_deg) / 2.0)
+    c.data.clip_start = 0.03
+    if use_dof:
+        c.data.dof.use_dof = True
+        c.data.dof.focus_distance = d.length
+        c.data.dof.aperture_fstop = fstop
+    return c
+
+
+# Seated / standing-behind-chair perspective: frames BA5 chair hoodie (left foreground),
+# desk lamp + homelab + ivy (left), ultrawide + keyboard + wall prints (center),
+# globe + mug + dusk window + string lights + Monstera + checkered rug (right/floor)
+A_POS = Vector((0.10, -1.86, 1.38))
+A_TGT = Vector((-0.02, 0.34, 0.93))
+FOV_A = 74.0
+FOV_B = float(os.environ.get("FOVB", "94.0"))
+B_POS = SC + Vector((0.0, -0.52, 0.0))
+
+camA = add_camera("CamA", A_POS, A_TGT, FOV_A, use_dof=False)
+camB = add_camera("CamB", B_POS, SC, FOV_B, use_dof=False)
+camPreview = add_camera("CamPreview", A_POS, A_TGT, 71.0, use_dof=True, fstop=5.0)
+
+print(f"SCENE_BUILT in {time.time() - T_START:.2f}s (objects={len(bpy.data.objects)})")
+
+
+def render_still(cam, w, h, samples, out_path):
+    scene.camera = cam
+    scene.render.resolution_x = w
+    scene.render.resolution_y = h
+    scene.render.resolution_percentage = 100
+    scene.cycles.samples = samples
+    scene.render.filepath = out_path
+    t0 = time.time()
+    bpy.ops.render.render(write_still=True)
+    dt = time.time() - t0
+    print(f"RENDERED {out_path} ({w}x{h} @ {samples} spp) in {dt:.1f}s")
+    return dt
+
+
+# ---------------------------------------------------------------------------
+# MODE 1: Phase A Quick Preview Render from Chair View
+# ---------------------------------------------------------------------------
+if MODE == "preview":
+    pw = int(os.environ.get("PW", "1280"))
+    ph = int(os.environ.get("PH", "800"))
+    pspp = int(os.environ.get("SPP", "48"))
+    prev_path = os.path.join(OUT, "preview.png")
+    render_still(camPreview, pw, ph, pspp, prev_path)
+
+    nums = [int(m.group(1)) for f in os.listdir(OUT) for m in [re.match(r"(\d\d)-", f)] if m]
+    next_n = (max(nums) + 1) if nums else 1
+    safe_lbl = re.sub(r"[^a-z0-9-]+", "-", LABEL.lower()).strip("-") or "preview"
+    snap_path = os.path.join(OUT, f"{next_n:02d}-{safe_lbl}.png")
+    shutil.copyfile(prev_path, snap_path)
+    print(f"SNAPSHOT_SAVED {snap_path}")
+    sys.exit(0)
+
+
+# ---------------------------------------------------------------------------
+# MODE 2: Phase B Push-In Camera Path Frames (CamA -> CamB)
+# ---------------------------------------------------------------------------
+if MODE == "path":
+    n_frames = int(os.environ.get("FRAMES", "36"))
+    res = int(os.environ.get("RES", "1080"))
+    pspp = int(os.environ.get("SPP", "40"))
+    pdir = os.path.join(OUT, "path")
+    os.makedirs(pdir, exist_ok=True)
+    scene.render.use_persistent_data = True
+
+    def ease_in_out(x):
+        return 4 * x * x * x if x < 0.5 else 1 - ((-2 * x + 2) ** 3) / 2
+
+    upA = camA.matrix_world.to_3x3() @ Vector((0, 1, 0))
+    fwdA = (A_TGT - A_POS).normalized()
+    lookA = A_POS + fwdA * (SC - A_POS).length
+    t0_tan = math.tan(math.radians(FOV_A / 2.0))
+    t1_tan = math.tan(math.radians(FOV_B / 2.0))
+    camPath = add_camera("CamPath", A_POS, A_TGT, FOV_A)
+
+    for i in range(n_frames):
+        fp = os.path.join(pdir, f"f{i:03d}.png")
+        if os.path.exists(fp):
+            continue
+        e = ease_in_out(i / max(1, n_frames - 1))
+        pos = A_POS.lerp(B_POS, e)
+        look = lookA.lerp(SC, e)
+        up = upA.lerp(Vector((0, 0, 1)), e).normalized()
+        z_ax = (pos - look).normalized()
+        x_ax = up.cross(z_ax).normalized()
+        y_ax = z_ax.cross(x_ax)
+        camPath.matrix_world = Matrix(
+            (
+                (x_ax.x, y_ax.x, z_ax.x, pos.x),
+                (x_ax.y, y_ax.y, z_ax.y, pos.y),
+                (x_ax.z, y_ax.z, z_ax.z, pos.z),
+                (0.0, 0.0, 0.0, 1.0),
+            )
+        )
+        camPath.data.lens = 18.0 / (t0_tan + (t1_tan - t0_tan) * e)
+        bpy.context.view_layer.update()
+        render_still(camPath, res, res, pspp, fp)
+
+    with open(os.path.join(pdir, "path.json"), "w", encoding="utf-8") as f:
+        json.dump(
+            {"frames": n_frames, "fps": int(os.environ.get("FPS", "24")), "res": res, "fov0": FOV_A, "fov1": FOV_B},
+            f,
+            indent=2,
+        )
+    sys.exit(0)
+
+
+# ---------------------------------------------------------------------------
+# MODE 3: Phase B Final Renders (projA, projB, projA_off), room.json & Draco room.glb
+# ---------------------------------------------------------------------------
+if MODE == "final":
+    res_a = int(os.environ.get("RES_A", "2400"))
+    res_b = int(os.environ.get("RES_B", "1920"))
+    spp = int(os.environ.get("SPP", "160"))
+    scene.render.use_persistent_data = True
+
+    render_still(camA, res_a, res_a, spp, os.path.join(OUT, "projA.png"))
+    render_still(camB, res_b, res_b, spp, os.path.join(OUT, "projB.png"))
+
+    # Lamp-off render (projA_off)
+    e_spot0, e_bnc0 = lamp_spot.data.energy, lamp_bounce.data.energy
+    lamp_spot.data.energy = 0.0
+    lamp_bounce.data.energy = 0.0
+    bulb_bsdf = m_lamp_bulb.node_tree.nodes["Principled BSDF"]
+    s_bulb0 = bulb_bsdf.inputs["Emission Strength"].default_value
+    bulb_bsdf.inputs["Emission Strength"].default_value = 0.05
+    render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.85), os.path.join(OUT, "projA_off.png"))
+    lamp_spot.data.energy, lamp_bounce.data.energy = e_spot0, e_bnc0
+    bulb_bsdf.inputs["Emission Strength"].default_value = s_bulb0
+
+    def cam_dict(c, fov):
+        mw = c.matrix_world
+        r3 = mw.to_3x3()
+        return {
+            "pos": [round(v, 5) for v in mw.translation],
+            "fwd": [round(v, 5) for v in (r3 @ Vector((0, 0, -1)))],
+            "up": [round(v, 5) for v in (r3 @ Vector((0, 1, 0)))],
+            "fov": fov,
+        }
+
+    def bbox_for(prefixes, skip=()):
+        pts = [
+            o.matrix_world @ Vector(corner)
+            for o in bpy.data.objects
+            if o.type == "MESH"
+            and any(o.name.startswith(p) for p in prefixes)
+            and not any(o.name.startswith(s) for s in skip)
+            for corner in o.bound_box
+        ]
+        if not pts:
+            return None
+        return [
+            [round(min(p[i] for p in pts), 5) for i in range(3)],
+            [round(max(p[i] for p in pts), 5) for i in range(3)],
+        ]
+
+    # Exact 4 corners of the flat Screen quad (TL, TR, BR, BL in Blender world coordinates)
+    hw, hh = SW / 2.0, SH / 2.0
+    screen_corners = [
+        [round(SC.x - hw, 5), round(SC.y, 5), round(SC.z + hh, 5)],
+        [round(SC.x + hw, 5), round(SC.y, 5), round(SC.z + hh, 5)],
+        [round(SC.x + hw, 5), round(SC.y, 5), round(SC.z - hh, 5)],
+        [round(SC.x - hw, 5), round(SC.y, 5), round(SC.z - hh, 5)],
+    ]
+
+    hot_defs = {
+        "monitor": (["mon_", "Screen"], ()),
+        "keyboard": (["kb_"], ()),
+        "zimaboard": (["zima_", "net_switch_", "switch_port_"], ()),
+        "cyberdeck": (["cyberdeck_", "pi_"], ()),
+        "globe": (["globe_"], ()),
+        "lamp": (["lamp_"], ()),
+        "hoodie": (["hoodie_"], ()),
+        "notebook": (["notebook_"], ()),
+        "mug": (["mug_"], ()),
+        "badge": (["badge_"], ()),
+        "poster_1700": (["poster_1700_"], ()),
+        "poster_worldmap": (["poster_worldmap_"], ()),
+        "poster_botanical": (["poster_botanical_"], ()),
+    }
+
+    notes_meta = []
+    for n_obj, n_txt in NOTE_OBJS:
+        vs = [n_obj.matrix_world @ v.co for v in n_obj.data.vertices]
+        corners = [
+            [round(v, 5) for v in max(vs, key=fn)]
+            for fn in (
+                lambda p: p.z - p.x,
+                lambda p: p.z + p.x,
+                lambda p: p.x - p.z,
+                lambda p: -p.x - p.z,
+            )
+        ]
+        notes_meta.append({"text": n_txt, "corners": corners})
+
+    meta = {
+        "camA": cam_dict(camA, FOV_A),
+        "camB": cam_dict(camB, FOV_B),
+        "screen": {
+            "center": [round(v, 5) for v in SC],
+            "w": SW,
+            "h": SH,
+            "corners": screen_corners,
+        },
+        "window": {"x0": WX0, "x1": WX1, "z0": WZ0, "z1": WZ1, "y": Y1},
+        "duskDir": [round(v, 5) for v in DUSK_DIR],
+        "lampBulb": [round(v, 5) for v in BULB_POS],
+        "mugSteamOrigin": [MGX, MGY, round(DZ + 0.098, 5)],
+        "zimaLed": [round(z_front_x - 0.045, 5), round(z_front_y - 0.004, 5), round(DZ + 0.012, 5)],
+        "bulbs": [[round(c, 5) for c in b] for b in BULB_POSITIONS],
+        "hot": {k: b for k, b in ((k, bbox_for(*v)) for k, v in hot_defs.items()) if b},
+        "notes": notes_meta,
+    }
+    with open(os.path.join(OUT, "room.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2)
+
+    # Export Draco-compressed depth-only room.glb (target well under 500 KB)
+    meshes_to_join = [o for o in STATIC_MESHES if o.name in bpy.data.objects and o.type == "MESH"]
+    for o in meshes_to_join:
+        for md in list(o.modifiers):
+            o.modifiers.remove(md)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes_to_join:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes_to_join[0]
+    bpy.ops.object.join()
+    room_joined = bpy.context.active_object
+    room_joined.name = "Room"
+    room_joined.data.materials.clear()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    room_joined.select_set(True)
+    scr.select_set(True)
+    glb_path = os.path.join(OUT, "room.glb")
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        use_selection=True,
+        export_format="GLB",
+        export_texcoords=True,
+        export_normals=False,
+        export_materials="NONE",
+        export_cameras=False,
+        export_apply=True,
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+    )
+    print(f"EXPORTED {glb_path} ({os.path.getsize(glb_path) / 1024:.1f} KB)")

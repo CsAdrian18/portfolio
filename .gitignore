@@ -16,6 +16,7 @@ build/
 # Environment variables & secrets
 .env
 .env*
+!.env.example
 *.pem
 *.key
 
@@ -32,6 +33,7 @@ Thumbs.db
 next-env.d.ts
 
 # Local prompt notes & private reference photos (do not publish to public repo)
+Portfolio_*.md
 Portfolio_Redesign_Prompt.md
 Portfolio_Desk_v2_Prompt.md
 Portfolio_Desk_v3_Prompt.md
@@ -41,4 +43,11 @@ Portfolio_Desk_v6_Prompt.md
 Portfolio_v6_Addon_PullChain.md
 Portfolio_v6_Fixes.md
 Portfolio_Desk_v7_Prompt.md
+Portfolio_Desk_Vector_Kit_Prompt.md
+Portfolio_Room_v8_Blender_Prompt.md
 public/reference/
+
+# Blender raw render outputs & local asset sources (only compressed web assets in public/room/ are committed)
+room-src/build/
+/assets-src/
+assets-src/
