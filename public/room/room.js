@@ -8,8 +8,7 @@
  */
 
 const ROOM_CONFIG = {
-  // TODO(Adrian): Drop public/assets/resume.pdf and update resumeUrl to "/assets/resume.pdf"
-  resumeUrl: "/assets/resume-placeholder.pdf",
+  resumeUrl: "/resume/Adrian_Williams_Resume.pdf",
   // TODO(Adrian): Set your public email (e.g. "you@domain.com"); when empty, the Email button opens #contact
   contactEmail: "",
   ba5Url: "https://builtafter5studio.com",
@@ -177,6 +176,9 @@ async function initRoom() {
   // Wire Recruiter Panel ("In a hurry?") controls
   if (btnResumeEl) {
     btnResumeEl.setAttribute("href", ROOM_CONFIG.resumeUrl);
+    btnResumeEl.setAttribute("target", "_blank");
+    btnResumeEl.setAttribute("rel", "noopener noreferrer");
+    btnResumeEl.removeAttribute("download");
   }
   if (btnEmailEl) {
     if (ROOM_CONFIG.contactEmail) {
@@ -307,7 +309,7 @@ async function initRoom() {
     for (const item of DISCOVERABLE_ITEMS) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "room-hotspot";
+      btn.className = isMobile ? "room-hotspot" : "room-hotspot is-unplaced";
       btn.dataset.hotKey = item.key;
       btn.setAttribute("aria-label", item.label);
       if (item.key === "lamp") {
@@ -494,8 +496,7 @@ async function initRoom() {
           const py = Math.round(topOff + uv[1] * side);
           const boxSize = item.key === "monitor" ? 96 : 48;
           Object.assign(btn.style, {
-            left: `${px - boxSize / 2}px`,
-            top: `${py - boxSize / 2}px`,
+            transform: `translate3d(${px - boxSize / 2}px, ${py - boxSize / 2}px, 0)`,
             width: `${boxSize}px`,
             height: `${boxSize}px`,
           });
@@ -581,6 +582,7 @@ async function initRoom() {
     };
 
     if (loadFillEl) loadFillEl.style.width = "100%";
+    root.classList.add("is-ready");
     if (loaderEl) loaderEl.classList.add("is-ready");
     window.setTimeout(() => {
       window.__roomReady = true;
@@ -621,6 +623,7 @@ async function initRoom() {
   }
 
   const IMG_EXT = await detectBestImageExt();
+  const yieldTask = () => new Promise((r) => window.setTimeout(r, 0));
   const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> Three.js (x, y-up, -z)
   const D2R = Math.PI / 180;
   const MAX_FOV = 69.0; // Matches approved CamPreview 69 deg inside CamA's 74 deg render
@@ -628,6 +631,48 @@ async function initRoom() {
   const canvasWrap = document.getElementById("room-canvas-wrap");
   const pickDpr = () => Math.min(window.devicePixelRatio || 1, 2, Math.max(0.85, 1500 / window.innerHeight));
   let DPR = pickDpr();
+
+  // Kick off network fetches before WebGL context init so network & GPU setup overlap cleanly
+  const prog = { meta: 0, glb: 0, texA: 0 };
+  const updateLoadBar = () => {
+    if (!loadFillEl) return;
+    const pct = Math.round(10 + 90 * (prog.meta * 0.08 + prog.glb * 0.42 + prog.texA * 0.5));
+    loadFillEl.style.width = `${pct}%`;
+  };
+
+  const draco = new DRACOLoader().setDecoderPath("/room/draco/");
+  const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+  const texLoader = new THREE.TextureLoader();
+
+  const metaPromise = fetch("/room/room.json")
+    .then((r) => r.json())
+    .then((m) => {
+      prog.meta = 1;
+      updateLoadBar();
+      return m;
+    });
+  const glbPromise = gltfLoader
+    .loadAsync("/room/room.glb", (ev) => {
+      if (ev.total) {
+        prog.glb = ev.loaded / ev.total;
+        updateLoadBar();
+      }
+    })
+    .then((g) => {
+      prog.glb = 1;
+      updateLoadBar();
+      return g;
+    });
+  const rawTexAPromise = texLoader
+    .loadAsync(`/room/projA.${IMG_EXT}`)
+    .catch(() => texLoader.loadAsync("/room/projA.jpg"))
+    .then((t) => {
+      prog.texA = 1;
+      updateLoadBar();
+      return t;
+    });
+
+  await yieldTask();
 
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -639,62 +684,31 @@ async function initRoom() {
   renderer.toneMapping = THREE.NoToneMapping; // AgX grading already baked in Blender Cycles
   canvasWrap.appendChild(renderer.domElement);
 
+  await yieldTask();
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080c15);
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.02, 40);
 
-  // Loading progress tracker
-  const prog = { meta: 0, glb: 0, texA: 0 };
-  const updateLoadBar = () => {
-    if (!loadFillEl) return;
-    const pct = Math.round(10 + 90 * (prog.meta * 0.08 + prog.glb * 0.42 + prog.texA * 0.5));
-    loadFillEl.style.width = `${pct}%`;
-  };
-
-  const texLoader = new THREE.TextureLoader();
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  function tuneRawDisplayTex(t) {
+    // Keep raw AgX sRGB bytes untouched so <picture> poster -> WebGL projA -> H.264 push-in -> projB match 1:1!
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = maxAniso;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.generateMipmaps = true;
+    return t;
+  }
   function loadRawDisplayTex(baseName) {
     return texLoader
       .loadAsync(`/room/${baseName}.${IMG_EXT}`)
       .catch(() => texLoader.loadAsync(`/room/${baseName}.jpg`))
-      .then((t) => {
-        // Keep raw AgX sRGB bytes untouched so <picture> poster -> WebGL projA -> H.264 push-in -> projB match 1:1!
-        t.colorSpace = THREE.NoColorSpace;
-        t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-        t.generateMipmaps = true;
-        return t;
-      });
+      .then(tuneRawDisplayTex);
   }
 
-  const draco = new DRACOLoader().setDecoderPath("/room/draco/");
-  const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
-
-  const [meta, gltf, texA] = await Promise.all([
-    fetch("/room/room.json")
-      .then((r) => r.json())
-      .then((m) => {
-        prog.meta = 1;
-        updateLoadBar();
-        return m;
-      }),
-    gltfLoader
-      .loadAsync("/room/room.glb", (ev) => {
-        if (ev.total) {
-          prog.glb = ev.loaded / ev.total;
-          updateLoadBar();
-        }
-      })
-      .then((g) => {
-        prog.glb = 1;
-        updateLoadBar();
-        return g;
-      }),
-    loadRawDisplayTex("projA").then((t) => {
-      prog.texA = 1;
-      updateLoadBar();
-      return t;
-    }),
-  ]);
+  const [meta, gltf, texARaw] = await Promise.all([metaPromise, glbPromise, rawTexAPromise]);
+  const texA = tuneRawDisplayTex(texARaw);
+  await yieldTask();
 
   // Build two-viewpoint projector matrices & depth shadow maps
   const PN = 0.08;
@@ -786,20 +800,22 @@ async function initRoom() {
       vec3 fill(sampler2D tex, sampler2D tex2, float k2, sampler2D dm, vec2 uv, float fd, vec3 fallback) {
         vec3 acc = vec3(0.0);
         float n = 0.0;
-        for (int r = 0; r < 6; r++) {
-          float rad = 0.0025 * pow(1.8, float(r));
+        for (int r = 0; r < 4; r++) {
+          float rad = 0.003 * pow(2.0, float(r));
           float wr = 1.0 / (1.0 + float(r) * float(r));
-          for (int k = 0; k < 8; k++) {
-            float a = float(k) * 0.7853982 + float(r) * 0.39;
+          for (int k = 0; k < 6; k++) {
+            float a = float(k) * 1.0471976 + float(r) * 0.52;
             vec2 q = uv + vec2(cos(a), sin(a)) * rad;
             if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) continue;
             float d = lin(texture2D(dm, q).r);
             if (d > fd - 0.02 && d < fd + 0.5) {
-              acc += mix(texture2D(tex2, q).rgb, texture2D(tex, q).rgb, k2) * wr;
+              vec3 s = texture2D(tex, q).rgb;
+              if (k2 < 0.999) s = mix(texture2D(tex2, q).rgb, s, k2);
+              acc += s * wr;
               n += wr;
             }
           }
-          if (n > 2.5) break;
+          if (n > 2.2) break;
         }
         return n > 0.0 ? acc / n : fallback * 0.55;
       }
@@ -880,12 +896,13 @@ async function initRoom() {
     scene.add(cursorMesh);
   }
 
+  const depthOverrideMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   function renderDepthFrom(cam) {
-    const rt = new THREE.WebGLRenderTarget(2048, 2048, {
-      depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType),
+    const rt = new THREE.WebGLRenderTarget(1536, 1536, {
+      depthTexture: new THREE.DepthTexture(1536, 1536, THREE.UnsignedIntType),
     });
     rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter;
-    scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    scene.overrideMaterial = depthOverrideMat;
     renderer.setRenderTarget(rt);
     renderer.render(scene, cam);
     renderer.setRenderTarget(null);
@@ -894,12 +911,48 @@ async function initRoom() {
   }
 
   roomMat.uniforms.tDa.value = renderDepthFrom(projA.cam);
+  await yieldTask();
   roomMat.uniforms.tDb.value = renderDepthFrom(projB.cam);
+  await yieldTask();
 
   const screenCenter = B(meta.screen.center);
   const screenCorners3D = (meta.screen.corners || []).map(B);
   roomMat.uniforms.uScrC.value.copy(screenCenter);
   roomMat.uniforms.uScrH.value.set(meta.screen.w / 2, meta.screen.h / 2);
+
+  // 0) Live 3D-registered screen glow quad across the 4 monitor corners (breathes subtly during chair view & push-in)
+  const screenGlowMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float vig = max(0.0, 1.0 - dot(c * vec2(0.82, 0.95), c * vec2(0.82, 0.95)));
+        float pulse = 0.022 + 0.014 * sin(uTime * 1.35);
+        vec3 tint = mix(vec3(0.22, 0.46, 0.88), vec3(0.95, 0.68, 0.30), smoothstep(-0.6, 0.7, -c.x * 0.5 + c.y * 0.4));
+        float a = vig * pulse;
+        gl_FragColor = vec4(tint * a, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const screenGlowMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(meta.screen.w, meta.screen.h),
+    screenGlowMat
+  );
+  screenGlowMesh.position.set(screenCenter.x, screenCenter.y, screenCenter.z + 0.001);
+  screenGlowMesh.renderOrder = 4;
+  scene.add(screenGlowMesh);
 
   // =========================================================================
   // LIVE 3D-REGISTERED ATMOSPHERE LAYERS (Stay locked to the 48-frame push-in film!)
@@ -1203,7 +1256,8 @@ async function initRoom() {
       v.playsInline = true;
       v.setAttribute("playsinline", "");
       v.setAttribute("muted", "");
-      v.preload = "auto";
+      // Preload push-in immediately when triggered; defer push-out body until visitor enters monitor
+      v.preload = dir === "in" ? "auto" : "metadata";
       // Prefer compact H.264 MP4 (688 KB, hardware-accelerated everywhere) with WebM fallback
       v.src = `/room/push-${dir}.mp4`;
       v.addEventListener(
@@ -1361,11 +1415,19 @@ async function initRoom() {
       const width = Math.max(44, Math.min(window.innerWidth - left, Math.round(maxX - minX)));
       const height = Math.max(44, Math.min(window.innerHeight - top, Math.round(maxY - minY)));
 
-      btn.style.left = `${left}px`;
-      btn.style.top = `${top}px`;
-      btn.style.width = `${width}px`;
-      btn.style.height = `${height}px`;
+      btn.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      if (btn.dataset.w !== String(width)) {
+        btn.style.width = `${width}px`;
+        btn.dataset.w = String(width);
+      }
+      if (btn.dataset.h !== String(height)) {
+        btn.style.height = `${height}px`;
+        btn.dataset.h = String(height);
+      }
       btn.style.zIndex = FOREGROUND_HOT_KEYS.has(item.key) ? "7" : "5";
+      if (btn.classList.contains("is-unplaced")) {
+        btn.classList.remove("is-unplaced");
+      }
     }
   }
   updateProjectedHotspotButtons();
@@ -1578,6 +1640,11 @@ async function initRoom() {
     }
 
     root.classList.add("is-zooming");
+    preloadFilms();
+    if (films.out && films.out.v.preload !== "auto") {
+      films.out.v.preload = "auto";
+      films.out.v.load();
+    }
     const film = startFilm("in", fast ? 1.8 : 1.0);
     zoom = {
       t0: performance.now(),
@@ -1679,7 +1746,7 @@ async function initRoom() {
     });
   };
 
-  // Lazy-stream projB, projA_off, and push-in/out videos in idle time after first paint
+  // Lazy-stream projB on idle; warm push-in film on first user interaction or after 3.2s idle so initial load stays ultra-light (~543 KB)
   loadRawDisplayTex("projB")
     .then((t) => {
       roomMat.uniforms.tB.value = t;
@@ -1687,14 +1754,23 @@ async function initRoom() {
       kick();
     })
     .catch(() => {});
-  window.setTimeout(preloadFilms, 700);
-  window.setTimeout(ensureLampOffTexture, 2200);
+  const warmFilmsOnce = () => {
+    preloadFilms();
+    window.removeEventListener("pointermove", warmFilmsOnce);
+    window.removeEventListener("pointerdown", warmFilmsOnce);
+    window.removeEventListener("keydown", warmFilmsOnce);
+  };
+  window.addEventListener("pointermove", warmFilmsOnce, { passive: true, once: true });
+  window.addEventListener("pointerdown", warmFilmsOnce, { passive: true, once: true });
+  window.addEventListener("keydown", warmFilmsOnce, { passive: true, once: true });
+  window.setTimeout(warmFilmsOnce, 3200);
+  window.setTimeout(ensureLampOffTexture, 3600);
 
   // Pointer raycasting + subtle mouse parallax
   const mouseNorm = new THREE.Vector2(0, 0);
   const raycaster = new THREE.Raycaster();
   let hoveredKey = null;
-  let lastInputAt = performance.now();
+  let lastInputAt = -10000;
 
   const ACTIONABLE_KEYS = new Set([
     ...DISCOVERABLE_ITEMS.map((d) => d.key),
@@ -1851,6 +1927,7 @@ async function initRoom() {
     const elapsed = (now - tStart) / 1000;
 
     if (!prefersReducedMotion) {
+      screenGlowMat.uniforms.uTime.value = elapsed;
       stringGlowMat.uniforms.uTime.value = elapsed;
       zimaLedMat.uniforms.uTime.value = elapsed;
       steamMat.uniforms.uTime.value = elapsed;
@@ -1970,6 +2047,7 @@ async function initRoom() {
 
     const isLiveScreen = zoomed && !zoom && screenFrameEl.classList.contains("is-live");
     cursorMesh.visible = !isLiveScreen;
+    screenGlowMesh.visible = !isLiveScreen;
     lipCur += ((isLiveScreen ? 1 : 0) - lipCur) * Math.min(1, dt * 7);
     if (isLiveScreen && now - revealAt > 480) lipCur = 1;
     else if (!isLiveScreen && lipCur < 0.004) lipCur = 0;
@@ -1979,6 +2057,7 @@ async function initRoom() {
 
     if (firstPaint) {
       firstPaint = false;
+      root.classList.add("is-ready");
       if (loaderEl) loaderEl.classList.add("is-ready");
       window.setTimeout(() => {
         window.__roomReady = true;
@@ -1994,6 +2073,7 @@ async function initRoom() {
     window.requestAnimationFrame(tick);
   }
 
+  await yieldTask();
   kick();
 }
 

@@ -30,7 +30,7 @@ export default function RoomExperienceShell({
 
     const script = document.createElement("script");
     script.type = "module";
-    script.src = `/room/room.js?v=8.3`;
+    script.src = `/room/room.js?v=8.5`;
     script.dataset.adrianRoomJs = "1";
     document.body.appendChild(script);
 
@@ -41,8 +41,6 @@ export default function RoomExperienceShell({
 
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-css-tags */}
-      <link rel="stylesheet" href="/room/room.css" />
       <link
         rel="preload"
         href="/room/poster.avif"
@@ -149,8 +147,9 @@ export default function RoomExperienceShell({
             <div className="recruiter-actions">
               <a
                 id="recruiter-resume"
-                href="/assets/resume-placeholder.pdf"
-                download="Adrian-Williams-Resume.pdf"
+                href="/resume/Adrian_Williams_Resume.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="recruiter-action is-primary"
               >
                 Résumé (PDF)

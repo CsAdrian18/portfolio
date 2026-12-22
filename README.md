@@ -1,35 +1,9 @@
-# Adrian Williams — "The Whole Site IS the Desk" (Desk v6)
+# Adrian Williams — Interactive Studio Room (`/room`) & Desk Portfolio (`/`)
 
-A full-screen interactive painted-desk portfolio built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Three.js** (lazy-loaded Natural Earth painted 3D globe), configured as a static export (`out/`) for **Cloudflare Pages**.
+Personal portfolio built with **Next.js (App Router, Static Export)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Three.js**:
 
----
-
-## Architecture (Desk v6)
-
-0. **Signature Pull-Chain Intro (`src/components/PullChainIntro.tsx`):**
-   - Opens in a dark studio (`desk-night-off` at `~8%` brightness as LCP while preloading `desk-night-on`) with an SVG beaded brass pull-chain and `"pull me"` serif paper tag (`<button aria-label="Turn on the lamp">`), keeping `Adrian Williams` (top-left) and `Resume view` (top-right) always clickable.
-   - Dragging past `~120px` (with Hooke spring resistance `k=180, c=14`) clicks, vibrates on mobile, bounces elastically (`0.6s`), retracts (`0.4s`), and radiates a `900ms` `power3.out` warm glow from the lamp shade before starting the alive layers and focusing the first desk item. Skips automatically on repeat visits in the same session, deep links (`#projects`, etc.), and `Resume view`.
-1. **High-Res 4000w Gouache Desk Paintings (`public/scene/`):**
-   - `desk-night-on-{1600,2600,4000}.{avif,webp}` — priority loads `2600w` (`1600w` on mobile) first for `< 2.5s` LCP, upgrading seamlessly to `4000w` only when zooming into an object.
-   - `desk-night-off-{1600,2600,4000}.{avif,webp}` — pixel-aligned Lamp-OFF night state.
-   - `desk-day-{1600,2600,4000}.{avif,webp}` — pixel-aligned `9–5` sunlit state with moving dappled leaf shadows.
-   - `globe-map.webp` — equirectangular vintage gouache globe map generated from public-domain **Natural Earth** 50m vector data.
-2. **Live Studio Overlays (`src/components/LiveDeskOverlays.tsx`, `src/components/AmbientSoundEngine.ts`):**
-   - Calm live HTML desktop on the 34" ultrawide monitor (`$ build --after-5` terminal, scrolling code editor, live local clock), active pour-over coffee drips & rising carafe level, kettle & mug steam, blinking cursor-tracking Tolu Pi face (`"hey?"` bubble), irregular ZimaBoard disk/LAN LEDs, gentle plant sway, night window rain + switching apartment windows, and optional Web Audio ambient sound (off by default). Automatically pauses when tab is hidden or `prefers-reduced-motion` is active.
-3. **11 Zoom-Into-Object Doors & Deep Links (`src/components/FullScreenDeskApp.tsx`, `src/components/ZoomedScenePanels.tsx`):**
-   - `#projects` (34" ultrawide monitor mini-desktop with all 7 project windows), `#homelab` (ZimaBoard + talking Tolu Pi + hardware spec tag), `#majorhub` (real swipeable MajorHub iOS screens on the desk phone), `#experience` (ID badge back card), `#credentials` (wall diploma & cert frames), `#notes` (page-turning spiral notebook), `#travel` (3D Natural Earth painted globe + grouped List view), `#ba5` (hoodie), `#content` (TikTok camera), `#contact` (yellow sticky-note card), `#about` (pour-over coffee setup).
-4. **Mobile Pan + Bottom Sheets & One-Page Resume View (`src/components/ResumeView.tsx`):**
-   - Mobile starts zoomed on the center of the desk with horizontal swipe panning and bottom-sheet cards (`>= 44px` tap targets).
-   - Always-in-DOM semantic HTML `Resume view` (`#resume`) for recruiters, screen readers, and SEO.
-
----
-
-## Remaining TODOs to Fill
-
-1. **Resume PDF:** Drop `public/assets/resume.pdf` and set `resumePdfPath: "/assets/resume.pdf"` in [`src/content/portfolio.ts`](src/content/portfolio.ts).
-2. **Contact Links:** Fill `"[EMAIL]"`, `"[LINKEDIN_URL]"`, and `"[PERSONAL_IG]"` in [`src/content/portfolio.ts`](src/content/portfolio.ts) (hidden automatically until filled).
-3. **Custom Globe Lines:** Fill `// TODO(Adrian): write your own line` per lived stop in [`src/content/portfolio.ts`](src/content/portfolio.ts).
-4. **More Places (`30+`):** Add remaining visited countries/cities under `// TODO(Adrian): more places` in [`src/data/places.ts`](src/data/places.ts).
+- **`/room` (Portfolio v8 — "Adrian's Room"):** Real **Blender 5.x Cycles** 3D after-hours studio room using two-viewpoint camera projection (`projA` chair view, `projB` monitor close-up, `projA_off` lamp-off state), a Draco-compressed depth proxy mesh (`room.glb`), a 48-frame native push-in/push-out film, live 3D-registered atmosphere layers (monitor screen glow, blinking terminal cursor, mug steam, ZimaBoard LED blink, string lights, and handwritten bezel sticky notes), an always-visible `"In a hurry?"` recruiter panel, and personalized `/room/hi/<company>` greeting links. Clicking the ultrawide monitor pushes in and loads the live portfolio inside the 4 projected screen corners (`/?embedded=1`).
+- **`/` (Painted Desk Portfolio):** Full-screen interactive desk experience with 11 zoom-into-object sections (`#projects`, `#homelab`, `#majorhub`, `#experience`, `#credentials`, `#notes`, `#travel` 3D Natural Earth globe, `#ba5`, `#content`, `#contact`, `#about`) and a semantic one-page `Resume view` (`#resume`).
 
 ---
 
@@ -37,6 +11,92 @@ A full-screen interactive painted-desk portfolio built with **Next.js (App Route
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000  (room at http://localhost:3000/room)
 npm run build    # static export -> ./out
 ```
+
+---
+
+## How to Rebuild the 3D Room (`room-src/`)
+
+The entire 3D studio scene is generated procedurally from Python code in [`room-src/build_room.py`](room-src/build_room.py) (no `.blend` file required). Raw render outputs are written to `room-src/build/` (gitignored); only the compressed web assets in `public/room/` are committed.
+
+Requires **Blender 5.x** (headless CPU Cycles with OpenImageDenoise), **Python 3** (`imageio`, `imageio-ffmpeg` or `ffmpeg`), and **Node.js** (`sharp`):
+
+### 1. Render a quick chair-view preview (`MODE=preview`)
+
+```powershell
+$env:MODE = "preview"
+blender --background --factory-startup --python room-src/build_room.py
+# Writes room-src/build/01-chair-preview.png
+```
+
+### 2. Render final projection stills, `room.json` & Draco `room.glb` (`MODE=final`)
+
+```powershell
+$env:MODE = "final"
+$env:RES_A = "2200"
+$env:RES_B = "1920"
+$env:SPP = "96"
+blender --background --factory-startup --python room-src/build_room.py
+# Writes projA.png, projB.png, projA_off.png, room.json, and Draco-compressed room.glb
+```
+
+### 3. Render the 48-frame push-in path (`MODE=path`)
+
+```powershell
+$env:MODE = "path"
+$env:FRAMES = "48"
+$env:PATH_RES = "1080"
+$env:PATH_SPP = "38"
+blender --background --factory-startup --python room-src/build_room.py
+# Writes room-src/build/path/f000.png .. f047.png
+```
+
+### 4. Encode push-in/push-out videos & compress web textures
+
+```powershell
+python room-src/encode_push_video.py
+node room-src/compress_web_assets.mjs
+```
+
+This outputs `push-in.{mp4,webm}`, `push-out.{mp4,webm}`, `{projA,projB,projA_off,poster}.{avif,webp,jpg}`, `room.glb`, and `room.json` into `public/room/`.
+
+---
+
+## How to Add a `/room/hi/<company>` Personal Greeting Link
+
+Personal company greeting links display a handwritten sticky note on the bottom-right monitor bezel (for example, `"Hi, Acme 👋"` at `/room/hi/acme`).
+
+1. Open [`public/room/companies.json`](public/room/companies.json).
+2. Add a lowercase URL slug key with the company's display name, greeting text, and default monitor section (`"projects"`, `"homelab"`, `"tolu"`, `"travel"`, `"about"`, `"ba5"`, or `"contact"`):
+
+```json
+{
+  "acme": {
+    "name": "Acme",
+    "greeting": "Hi, Acme 👋",
+    "section": "projects"
+  },
+  "yourcompany": {
+    "name": "YourCompany",
+    "greeting": "Hi, YourCompany 👋",
+    "section": "projects"
+  }
+}
+```
+
+3. Run `npm run build` (or push to deploy). [`src/app/room/hi/[company]/page.tsx`](src/app/room/hi/%5Bcompany%5D/page.tsx) reads `public/room/companies.json` via `generateStaticParams()` to prerender static HTML for every listed slug, and [`vercel.json`](vercel.json) also rewrites unlisted `/room/hi/<slug>` paths on Vercel to `/room` with an automatic title-cased greeting fallback.
+
+---
+
+## Resume PDF
+
+The public résumé PDF is stored at [`public/resume/Adrian_Williams_Resume.pdf`](public/resume/Adrian_Williams_Resume.pdf) and linked from the **"Résumé (PDF)"** button in the `"In a hurry?"` recruiter panel on `/room` (opens in a new tab).
+
+---
+
+## Credits
+
+- **3D Room Projection Technique:** Inspired by [**kayzee-xp**](https://github.com/lefotugrapher/kayzee-xp) by **Kshitiz "Kayzee" Mittal**, who generously open-sourced the two-viewpoint Blender camera projection + push-in film approach and invited others to build their own versions. All 3D room geometry, procedural materials, Cycles renders, WebGL shaders, UI, and portfolio content in this repository were created from scratch for Adrian Williams.
+- **3D Globe Basemap:** Generated from public-domain **Natural Earth** 50m vector data.
