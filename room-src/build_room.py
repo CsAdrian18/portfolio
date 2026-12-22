@@ -2418,7 +2418,7 @@ def add_camera(name, loc, target, fov_deg, use_dof=False, fstop=5.6):
 A_POS = Vector((0.02, -1.36, 1.19))
 A_TGT = Vector((0.00, 0.38, 0.99))
 FOV_A = 74.0
-FOV_B = float(os.environ.get("FOVB", "94.0"))
+FOV_B = float(os.environ.get("FOVB", "96.0"))
 B_POS = SC + Vector((0.0, -0.55, 0.0))
 
 camA = add_camera("CamA", A_POS, A_TGT, FOV_A, use_dof=False)
