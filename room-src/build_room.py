@@ -2,6 +2,7 @@
 # Builds the entire dusk/after-hours studio room from Python code (zero .blend or third-party assets).
 #
 # Headless usage:
+#   blender --background --factory-startup --python room-src/build_room.py -- corner [label]
 #   blender --background --factory-startup --python room-src/build_room.py -- preview [label]
 #   blender --background --factory-startup --python room-src/build_room.py -- final
 #   blender --background --factory-startup --python room-src/build_room.py -- path
@@ -550,37 +551,118 @@ def build_globe_tex():
     return make_image("globeTex", ocean)
 
 
+def _sdf_seg(xx, yy, x0, y0, x1, y1):
+    vx, vy = x1 - x0, y1 - y0
+    l2 = max(1e-6, vx * vx + vy * vy)
+    t = np.clip(((xx - x0) * vx + (yy - y0) * vy) / l2, 0.0, 1.0)
+    return np.sqrt((xx - (x0 + t * vx)) ** 2 + (yy - (y0 + t * vy)) ** 2)
+
+
+def _sdf_arc(xx, yy, cx, cy, r, a0_deg, a1_deg):
+    """Signed distance to a circular arc in physical cm space (y down)."""
+    dx, dy = xx - cx, yy - cy
+    ang = np.degrees(np.arctan2(dy, dx))  # -180..180, 0=+x, 90=+y(down), -90=-y(up)
+    # Normalize angle difference relative to arc midpoint
+    mid = 0.5 * (a0_deg + a1_deg)
+    half_span = 0.5 * abs(a1_deg - a0_deg)
+    diff = (ang - mid + 180.0) % 360.0 - 180.0
+    in_sector = np.abs(diff) <= half_span
+    d_circle = np.abs(np.sqrt(dx * dx + dy * dy) - r)
+    a0r, a1r = math.radians(a0_deg), math.radians(a1_deg)
+    d_end0 = np.sqrt((dx - r * math.cos(a0r)) ** 2 + (dy - r * math.sin(a0r)) ** 2)
+    d_end1 = np.sqrt((dx - r * math.cos(a1r)) ** 2 + (dy - r * math.sin(a1r)) ** 2)
+    return np.where(in_sector, d_circle, np.minimum(d_end0, d_end1))
+
+
 def build_hoodie_ba5_tex():
-    w, h = 1024, 1024
-    arr = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.032, 0.034, 0.040], np.float32)
-    # Crisp, bold, generously kerned "BA5" screen-print mark across upper-mid back (y: 320..445)
-    mc = (0.94, 0.91, 0.84)
-    sw = 10.5
-    # 'B' (x: 330..412, y: 320..440)
-    _draw_seg(arr, 334, 320, 334, 440, sw, mc)
-    _draw_seg(arr, 334, 320, 388, 320, sw, mc)
-    _draw_seg(arr, 388, 320, 406, 336, sw, mc)
-    _draw_seg(arr, 406, 336, 406, 362, sw, mc)
-    _draw_seg(arr, 406, 362, 388, 378, sw, mc)
-    _draw_seg(arr, 334, 378, 392, 378, sw, mc)
-    _draw_seg(arr, 392, 378, 412, 394, sw, mc)
-    _draw_seg(arr, 412, 394, 412, 424, sw, mc)
-    _draw_seg(arr, 412, 424, 392, 440, sw, mc)
-    _draw_seg(arr, 334, 440, 392, 440, sw, mc)
-    # 'A' (x: 458..558, y: 320..440)
-    _draw_seg(arr, 460, 440, 508, 320, sw, mc)
-    _draw_seg(arr, 508, 320, 556, 440, sw, mc)
-    _draw_seg(arr, 476, 402, 540, 402, sw, mc)
-    # '5' (x: 604..688, y: 320..440)
-    _draw_seg(arr, 684, 320, 608, 320, sw, mc)
-    _draw_seg(arr, 608, 320, 608, 376, sw, mc)
-    _draw_seg(arr, 608, 376, 666, 376, sw, mc)
-    _draw_seg(arr, 666, 376, 686, 394, sw, mc)
-    _draw_seg(arr, 686, 394, 686, 422, sw, mc)
-    _draw_seg(arr, 686, 422, 664, 440, sw, mc)
-    _draw_seg(arr, 608, 440, 664, 440, sw, mc)
-    # Clean warm amber accent bar below BA5
-    _draw_seg(arr, 334, 468, 686, 468, 4.2, (0.88, 0.56, 0.24))
+    """Heavyweight washed-black matte cotton fleece albedo + small chest-logo BA5 mark in #A89C87."""
+    w, h = 2048, 2048
+    rng = np.random.RandomState(51)
+
+    # sRGB ~(0.132, 0.135, 0.144) decodes to ~0.016 linear washed cotton-black: true dark black cotton with tactile fold gradients
+    base_col = np.array([0.132, 0.135, 0.144], dtype=np.float32)
+    yy_full, xx_full = np.mgrid[0:h, 0:w].astype(np.float32)
+    # Fine vertical cotton jersey knitwale + brushed fleece micro-heathering
+    wale = 0.005 * np.sin(xx_full * (2.0 * math.pi / 4.8)) + 0.0035 * np.sin(yy_full * (2.0 * math.pi / 3.8))
+    grain = (rng.rand(h, w).astype(np.float32) - 0.5) * 0.015
+    arr = np.clip(base_col[None, None, :] + (wale + grain)[..., None], 0.0, 1.0)
+
+    # Small, subtle chest-logo "BA5" mark in muted stone/cream (#A89C87 -> sRGB 0.659, 0.612, 0.529)
+    # Mapped in true garment centimeters (draped body UV spans ~45 cm width x 62 cm arc length)
+    W_CM, H_CM = 45.0, 62.0
+    # Upper-left chest plateau (u ~ 0.735, v ~ 0.355 -> sits cleanly on open chest between hood on left & hanging sleeve on right!)
+    cx_cm = 0.735 * W_CM
+    cy_cm = 0.355 * H_CM
+
+    px0 = max(0, int((cx_cm - 4.0) / W_CM * w))
+    px1 = min(w, int((cx_cm + 4.0) / W_CM * w))
+    py0 = max(0, int((cy_cm - 2.3) / H_CM * h))
+    py1 = min(h, int((cy_cm + 2.3) / H_CM * h))
+
+    ry, rx = np.mgrid[py0:py1, px0:px1].astype(np.float32)
+    x_cm = (rx / w) * W_CM - cx_cm
+    y_cm = (ry / h) * H_CM - cy_cm
+
+    # Chest-logo dimensions: total width ~3.90 cm, height ~1.46 cm, stroke radius r_s = 0.132 cm
+    H_CAP = 1.46
+    y_top = -H_CAP * 0.5
+    y_mid = -0.025
+    y_bot = H_CAP * 0.5
+    r_s = 0.132
+
+    # --- 'B' ---
+    bx0 = -1.90
+    bx_flat = -1.38
+    r_top = (y_mid - y_top) * 0.5
+    r_bot = (y_bot - y_mid) * 0.5
+    d_B = np.minimum.reduce(
+        [
+            _sdf_seg(x_cm, y_cm, bx0, y_top, bx0, y_bot),
+            _sdf_seg(x_cm, y_cm, bx0, y_top, bx_flat, y_top),
+            _sdf_seg(x_cm, y_cm, bx0, y_mid, bx_flat + 0.045, y_mid),
+            _sdf_seg(x_cm, y_cm, bx0, y_bot, bx_flat + 0.045, y_bot),
+            _sdf_arc(x_cm, y_cm, bx_flat, y_top + r_top, r_top, -90.0, 90.0),
+            _sdf_arc(x_cm, y_cm, bx_flat + 0.045, y_mid + r_bot, r_bot, -90.0, 90.0),
+        ]
+    )
+
+    # --- 'A' ---
+    ax_l, ax_m, ax_r = -0.56, 0.00, 0.56
+    ay_bar = y_top + H_CAP * 0.64
+    t_bar = (ay_bar - y_top) / H_CAP
+    d_A = np.minimum.reduce(
+        [
+            _sdf_seg(x_cm, y_cm, ax_l, y_bot, ax_m - 0.028, y_top),
+            _sdf_seg(x_cm, y_cm, ax_m + 0.028, y_top, ax_r, y_bot),
+            _sdf_seg(x_cm, y_cm, ax_m - 0.56 * t_bar + 0.055, ay_bar, ax_m + 0.56 * t_bar - 0.055, ay_bar),
+        ]
+    )
+
+    # --- '5' ---
+    sx0, sx1 = 0.98, 1.84
+    sy_knee = y_top + H_CAP * 0.44
+    r_5 = (y_bot - (sy_knee - 0.04)) * 0.5
+    cy_5 = y_bot - r_5
+    cx_5 = 1.38
+    d_5 = np.minimum.reduce(
+        [
+            _sdf_seg(x_cm, y_cm, sx0 + 0.04, y_top, sx1, y_top),
+            _sdf_seg(x_cm, y_cm, sx0 + 0.04, y_top, sx0, sy_knee),
+            _sdf_seg(x_cm, y_cm, sx0, sy_knee, cx_5, sy_knee - 0.04),
+            _sdf_arc(x_cm, y_cm, cx_5, cy_5, r_5, -92.0, 142.0),
+        ]
+    )
+
+    d_all = np.minimum(np.minimum(d_B, d_A), d_5)
+    # Anti-aliased matte screen-print in muted stone/cream #A89C87 blended softly into the cotton knit
+    px_cm = W_CM / w
+    ink_mask = np.clip((r_s - d_all) / (px_cm * 1.35) + 0.5, 0.0, 1.0)
+    stone_cream = np.array([0.659, 0.612, 0.529], dtype=np.float32)  # #A89C87
+    roi_knit = arr[py0:py1, px0:px1]
+    ink_tex = stone_cream[None, None, :] * (0.94 + 0.14 * (roi_knit - base_col[None, None, :]) / 0.015)
+    alpha = (ink_mask * 0.82)[..., None]
+    arr[py0:py1, px0:px1] = roi_knit * (1.0 - alpha) + np.clip(ink_tex, 0.0, 1.0) * alpha
+
     return make_image("hoodieBa5Tex", arr)
 
 
@@ -789,6 +871,29 @@ def apply_pbr_recipes():
                     map_range(fold_n.outputs["Fac"], 0.3, 0.7, 0.0, 0.55),
                 )
             add_bump(weave.outputs["Fac"], 0.14, 0.002)
+
+        elif kind == "fleece_cotton":
+            # Heavyweight 500gsm matte black brushed cotton fleece with subtle grazing microfiber fuzz
+            set_in(b, "Roughness", 0.95)
+            set_in(b, "Specular IOR Level", 0.055)
+            set_in(b, "Sheen Weight", 0.24)
+            set_in(b, "Sheen Roughness", 0.30)
+            set_in(b, "Sheen Tint", (0.45, 0.43, 0.40, 1.0))
+            knit = add_node("ShaderNodeTexNoise", Scale=480.0, Detail=8.0, Roughness=0.78)
+            L.new(obj_vec, knit.inputs["Vector"])
+            fuzz = add_node("ShaderNodeTexNoise", Scale=145.0, Detail=5.0, Roughness=0.65)
+            L.new(obj_vec, fuzz.inputs["Vector"])
+            col = mix_rgba(
+                col,
+                rgb_out((0.0085, 0.0088, 0.0098)),
+                map_range(fuzz.outputs["Fac"], 0.32, 0.82, 0.0, 0.16),
+            )
+            fleece_height = mix_rgba(
+                knit.outputs["Fac"],
+                fuzz.outputs["Fac"],
+                rgb_out((0.35, 0.35, 0.35)),
+            )
+            add_bump(fleece_height, 0.15, 0.0015)
 
         elif kind == "metal":
             mp = add_node("ShaderNodeMapping")
@@ -1019,9 +1124,9 @@ m_leather = mat("plannerCover", (0.08, 0.07, 0.065), 0.62, kind="fabric")
 m_sticky_yel = mat("stickyYellow", (0.96, 0.84, 0.36), 0.80, kind="paper")
 m_sticky_sage = mat("stickySage", (0.68, 0.82, 0.68), 0.80, kind="paper")
 m_lanyard = mat("navyLanyard", (0.08, 0.18, 0.44), 0.78, kind="fabric")
-m_chair_mesh = mat("chairBlackMesh", (0.024, 0.026, 0.032), 0.88, kind="fabric")
-m_hoodie = mat("hoodieBlack", (0.036, 0.038, 0.045), 0.92, image_obj=hoodie_img, kind="fabric")
-m_hoodie_fold = mat("hoodieBlackFold", (0.034, 0.036, 0.043), 0.92, kind="fabric")
+m_chair_mesh = mat("chairBlackMesh", (0.022, 0.024, 0.030), 0.90, kind="plastic")
+m_hoodie = mat("hoodieBlack", (0.132, 0.135, 0.144), 0.96, image_obj=hoodie_img, kind="fleece_cotton")
+m_hoodie_fold = mat("hoodieBlackFold", (0.016, 0.0165, 0.018), 0.96, kind="fleece_cotton")
 
 m_rug = mat("checkeredRug", (1, 1, 1), 0.92, image_obj=rug_img, kind="fabric")
 m_cutmat = mat("cuttingMat", (1, 1, 1), 0.68, image_obj=mat_img, kind="plastic")
@@ -1692,10 +1797,11 @@ for idx_b, wp in enumerate(wire_pts):
 
 
 # ---------------------------------------------------------------------------
-# 15. Foreground Black Mesh Chair with Clearly Legible Draped Black "BA5" Hoodie
+# 15. Foreground Studio Chair (Turned in Bottom-Left Corner, Below Desk Line)
+#     + Cloth-Simulated Heavyweight Fleece Hoodie (Slumped Shoulders, 1 Hanging Sleeve, Small #A89C87 BA5 Mark)
 # ---------------------------------------------------------------------------
-CHX, CHY = -0.50, -0.04
-CH_YAW = math.radians(-10)  # Tucked at front-left of desk, facing camera squarely so "BA5" reads clearly
+CHX, CHY = -0.58, -0.03
+CH_YAW = math.radians(-24)  # Turned toward monitor so hoodie sits partly in bottom-left corner & never blocks desk
 
 
 def chair_pt(lx, ly, lz):
@@ -1703,52 +1809,184 @@ def chair_pt(lx, ly, lz):
     return (CHX + lx * ca - ly * sa, CHY + lx * sa + ly * ca, lz)
 
 
-# 5-star caster base + gas lift cylinder
-S(cyl("chair_gaslift", 0.024, 0.26, (CHX, CHY, 0.19), m_charcoal))
+# 5-star caster base + gas lift cylinder (low-slung studio height so top crest stays cleanly below z=0.75m desk line)
+S(cyl("chair_gaslift", 0.024, 0.23, (CHX, CHY, 0.175), m_charcoal))
 for leg_i in range(5):
     la = CH_YAW + leg_i * (2 * math.pi / 5)
-    tip_x, tip_y = CHX + math.cos(la) * 0.27, CHY + math.sin(la) * 0.27
-    S(rod(f"chair_star_{leg_i}", (CHX, CHY, 0.075), (tip_x, tip_y, 0.048), 0.015, m_charcoal))
-    S(cyl(f"chair_wheel_{leg_i}", 0.023, 0.020, (tip_x, tip_y, 0.024), m_charcoal, rot=(0, R90, la), verts=16))
+    tip_x, tip_y = CHX + math.cos(la) * 0.26, CHY + math.sin(la) * 0.26
+    S(rod(f"chair_star_{leg_i}", (CHX, CHY, 0.072), (tip_x, tip_y, 0.046), 0.015, m_charcoal))
+    S(cyl(f"chair_wheel_{leg_i}", 0.022, 0.020, (tip_x, tip_y, 0.023), m_charcoal, rot=(0, R90, la), verts=16))
 
-# Contoured seat cushion (+Y in chair local space faces forward under the desk)
-S(box("chair_seat", (0.45, 0.43, 0.055), chair_pt(0, 0.02, 0.35), m_chair_mesh, bevel=0.018, rot=(0, 0, CH_YAW)))
+# Contoured seat cushion (+Y in chair local space faces forward toward the desk/monitor)
+S(box("chair_seat", (0.44, 0.42, 0.052), chair_pt(0, 0.03, 0.32), m_chair_mesh, bevel=0.018, rot=(0, 0, CH_YAW)))
 
-# Low-back studio mesh backrest (top at z ~ 0.83m so it never blocks lamp base, ZimaBoard, or planner!)
-BACK_C = chair_pt(0, -0.19, 0.60)
-S(box("chair_back_frame", (0.43, 0.034, 0.45), BACK_C, m_charcoal, bevel=0.014, rot=(math.radians(-5), 0, CH_YAW)))
-S(box("chair_back_mesh", (0.37, 0.022, 0.39), chair_pt(0, -0.188, 0.60), m_chair_mesh, bevel=0.008, rot=(math.radians(-5), 0, CH_YAW)))
-# T-armrests
-for sx in (-1, 1):
-    S(rod(f"chair_arm_post_{sx}", chair_pt(sx * 0.225, -0.02, 0.35), chair_pt(sx * 0.235, -0.02, 0.51), 0.013, m_charcoal))
-    S(box(f"chair_arm_pad_{sx}", (0.060, 0.21, 0.022), chair_pt(sx * 0.235, 0.01, 0.52), m_charcoal, bevel=0.008, rot=(0, 0, CH_YAW)))
-
-
-# Sculpted heavyweight black "BA5" hoodie draped organically over the chair backrest (facing camera!)
-def build_draped_hoodie():
+# Curved ergonomic low-back mesh backrest (top rail at z ~ 0.718m -> draped hoodie crest ~0.742m, 0% desk overlap!)
+def build_curved_chair_back():
     bm = bmesh.new()
-    nu, nv = 28, 28
+    nx, nz = 18, 14
     grid = []
+    for k in range(nz + 1):
+        vz = k / nz
+        lz = 0.34 + vz * 0.378  # 0.34 .. 0.718
+        # Gentle ergonomic taper near top corners
+        half_w = 0.198 * (1.0 - 0.08 * (vz**3))
+        row = []
+        for i in range(nx + 1):
+            u = (i / nx) * 2.0 - 1.0
+            lx = u * half_w
+            # Rounded top arch
+            z_arch = lz - 0.020 * (u * u) * (vz**2)
+            # Ergonomic forward wrap at outer edges + slight lumbar recline
+            ly = -0.182 + 0.038 * (u * u) - 0.016 * vz
+            row.append(bm.verts.new(chair_pt(lx, ly, z_arch)))
+        grid.append(row)
+    for k in range(nz):
+        for i in range(nx):
+            bm.faces.new((grid[k][i], grid[k][i + 1], grid[k + 1][i + 1], grid[k + 1][i]))
+    me = bpy.data.meshes.new("chair_back_mesh")
+    bm.to_mesh(me)
+    bm.free()
+    me.uv_layers.new(name="UVMap")
+    o = bpy.data.objects.new("chair_back_mesh", me)
+    bpy.context.collection.objects.link(o)
+    for p in me.polygons:
+        p.use_smooth = True
+    sol = o.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.026
+    sol.offset = 0.0
+    sub = o.modifiers.new("sub", "SUBSURF")
+    sub.levels = 1
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="sol")
+    bpy.ops.object.modifier_apply(modifier="sub")
+    return assign_mat(o, m_chair_mesh)
+
+
+S(build_curved_chair_back())
+
+# T-armrests (kept low at z=0.475m so the hanging right sleeve drapes naturally beside/over the armrest)
+for sx in (-1, 1):
+    S(rod(f"chair_arm_post_{sx}", chair_pt(sx * 0.218, 0.00, 0.32), chair_pt(sx * 0.228, 0.00, 0.465), 0.012, m_charcoal))
+    S(box(f"chair_arm_pad_{sx}", (0.056, 0.195, 0.020), chair_pt(sx * 0.228, 0.03, 0.475), m_charcoal, bevel=0.007, rot=(0, 0, CH_YAW)))
+
+
+def build_cloth_simulated_hoodie():
+    """Simulate a real heavyweight black fleece hoodie casually draped over the chair backrest:
+    - Asymmetric gathered drape leaving the top-right curve of the chair backrest peeking out (zero stiff box-shell look!)
+    - Slumped dropped shoulders & real Blender cloth-simulated vertical/diagonal gravity folds
+    - Closed slouchy fleece hood draped naturally over the upper-left neckline (zero chair poking through!)
+    - Small, subtle #A89C87 BA5 chest-logo mark preserved cleanly via cloth bending-stiffness vertex group
+    - One connected heavyweight fleece sleeve hanging visibly down across/beside the right side of the chair back."""
+    t_sim0 = time.time()
+
+    # 1) Smooth invisible collision proxy around the curved chair backrest & right armrest
+    #    (Sized +1.6cm proud of chair_back_mesh post-subdivision so cloth NEVER lets chair mesh poke through!)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=chair_pt(0.0, -0.178, 0.532), rotation=(math.radians(-3), 0, CH_YAW))
+    col_back = bpy.context.active_object
+    col_back.name = "_tmp_chair_collider"
+    col_back.scale = (0.404, 0.058, 0.404)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bev_c = col_back.modifiers.new("bev", "BEVEL")
+    bev_c.width = 0.024
+    bev_c.segments = 4
+    bpy.ops.object.modifier_apply(modifier="bev")
+    sub_c = col_back.modifiers.new("sub", "SUBSURF")
+    sub_c.levels = 2
+    bpy.ops.object.modifier_apply(modifier="sub")
+
+    # Right armrest + seat-side shelf collider so the hanging sleeve drapes forward/downward in full view
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=chair_pt(0.215, -0.04, 0.478), rotation=(0, 0, CH_YAW))
+    col_arm = bpy.context.active_object
+    col_arm.name = "_tmp_arm_collider"
+    col_arm.scale = (0.085, 0.240, 0.028)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bev_a = col_arm.modifiers.new("bev", "BEVEL")
+    bev_a.width = 0.012
+    bev_a.segments = 3
+    bpy.ops.object.modifier_apply(modifier="bev")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    col_back.select_set(True)
+    col_arm.select_set(True)
+    bpy.context.view_layer.objects.active = col_back
+    bpy.ops.object.join()
+
+    col_back.modifiers.new("Collision", "COLLISION")
+    col_back.collision.thickness_outer = 0.007
+    col_back.collision.thickness_inner = 0.004
+    col_back.collision.cloth_friction = 32.0
+    col_back.collision.damping_factor = 0.85
+
+    # 2) Build unified pullover hoodie mesh draped asymmetrically across lx in [-0.25 .. +0.145]
+    #    (exposing lx = +0.145 .. +0.20 of the curved chair backrest rim behind the slumped right shoulder & hanging sleeve!)
+    bm = bmesh.new()
+    nu, nv = 46, 48
+    grid = []
+    pin_weights = {}
+    stiff_weights = {}
+
     for j in range(nv + 1):
-        v = j / nv  # v=0 top of chair shoulder -> v=1 bottom hem hanging down back of chair
+        v = j / nv
         row = []
         for i in range(nu + 1):
-            u = i / nu  # u=0..1 across width of backrest
-            w_half = 0.205 * (0.90 + 0.14 * math.sin(v * math.pi * 0.85))
-            lx = (u - 0.5) * 2.0 * w_half
-            if v < 0.14:
-                t_top = v / 0.14
-                lz = 0.835 + 0.028 * math.sin(t_top * math.pi)
-                ly = -0.162 - 0.062 * t_top
+            u = i / nu
+            hem_flare = 1.0 + 0.04 * max(0.0, (v - 0.45) / 0.55)
+            # Keep right torso edge vertical around lx = +0.135 so it never tugs the hanging sleeve leftward across BA5!
+            lx_min = -0.250 * hem_flare
+            lx_max = 0.142 - 0.010 * max(0.0, (v - 0.30) / 0.70)
+            lx = lx_min + u * (lx_max - lx_min)
+            u_chair = max(-1.2, min(1.2, lx / 0.196))
+            back_curve_y = 0.036 * min(1.0, u_chair * u_chair)
+
+            # Slumped shoulders slope naturally downward on both outer sides
+            right_slump = 0.038 * (max(0.0, (u - 0.74) / 0.26) ** 1.45)
+            left_slump = 0.034 * (max(0.0, (0.24 - u) / 0.24) ** 1.5)
+            shoulder_slump = right_slump + left_slump
+
+            if v < 0.20:
+                t_f = v / 0.20
+                lz = 0.585 + t_f * 0.156 - shoulder_slump
+                ly = -0.130 + back_curve_y - 0.012 * math.sin(u * math.pi * 4.0) * (1.0 - t_f)
+            elif v < 0.30:
+                t_c = (v - 0.20) / 0.10
+                ang_c = t_c * math.pi
+                gather_crest = 0.006 * math.sin(u * math.pi * 5.0 + 0.4)
+                lz = 0.741 + 0.016 * math.sin(ang_c) - 0.010 * (u_chair * u_chair) - shoulder_slump + gather_crest
+                ly = -0.130 - (1.0 - math.cos(ang_c)) * 0.048 + back_curve_y
             else:
-                t_body = (v - 0.14) / 0.86
-                lz = 0.835 - t_body * 0.42
-                # Smooth center print panel so cloth ridges don't pinch 'A' in "BA5"; lush folds toward sides/hem
-                center_flat = 1.0 - 0.85 * math.exp(-(((u - 0.5) / 0.24) ** 2))
-                fold = 0.016 * center_flat * math.sin(u * math.pi * 5.0 + t_body * 2.0) * (0.35 + 0.65 * t_body)
-                ly = -0.224 - 0.016 * math.sin(t_body * math.pi * 0.8) + fold
-            wx, wy, wz = chair_pt(lx, ly, lz)
-            row.append(bm.verts.new((wx, wy, wz)))
+                t_b = (v - 0.30) / 0.70
+                lz = 0.741 - t_b * 0.405 - shoulder_slump * (1.0 - 0.35 * t_b)
+                # Keep small 4cm chest-print patch (u~0.735, v~0.355) smooth while rich deep folds cascade across center, left, & lower drape
+                logo_calm = 1.0 - 0.90 * math.exp(-(((u - 0.735) / 0.115) ** 2 + ((v - 0.355) / 0.08) ** 2))
+                wave = (
+                    logo_calm
+                    * (
+                        0.018 * math.sin(u * math.pi * 4.8 + 0.35 + t_b * 1.6)
+                        + 0.011 * math.cos(u * math.pi * 8.2 - t_b * 2.3)
+                    )
+                    * (0.24 + 0.76 * t_b)
+                )
+                ly = -0.226 + back_curve_y - 0.014 * math.sin(t_b * math.pi * 0.8) + wave
+
+            vert = bm.verts.new(chair_pt(lx, ly, lz))
+            row.append(vert)
+
+            # Soft friction anchor ONLY on center-left hidden seat-side wrap (u in 0.16..0.72)
+            # Leaving the entire right shoulder (u > 0.72) 100% free to slump smoothly over the rounded chair corner (no stiff wing!)
+            if 0.16 <= u <= 0.72 and 0.13 <= v <= 0.22:
+                ux = 1.0 - abs((u - 0.44) / 0.30)
+                vy = 1.0 - abs((v - 0.175) / 0.048)
+                pin_weights[vert] = max(0.12, 0.68 * ux * vy)
+
+            # Screen-print plastisol bending stiffness on the 4cm chest-logo zone + bottom ribbed waistband hem
+            d_logo = math.sqrt(((u - 0.735) / 0.115) ** 2 + ((v - 0.355) / 0.075) ** 2)
+            if d_logo < 1.0:
+                stiff_weights[vert] = 0.94 * (1.0 - d_logo * d_logo)
+            elif v > 0.90:
+                stiff_weights[vert] = 0.55
+
         grid.append(row)
 
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -1764,54 +2002,275 @@ def build_draped_hoodie():
             for loop, uv_co in zip(f.loops, uvs):
                 loop[uv_layer].uv = uv_co
 
-    me = bpy.data.meshes.new("hoodie_drape")
-    bm.to_mesh(me)
+    # 3) Extrude ONE connected 3D tubular sleeve + ribbed cuff hanging straight/slightly-outward down the right side!
+    j_seat, j_front = 8, 21
+    armhole_edge_verts = [grid[j][nu] for j in range(j_seat, j_front + 1)]  # 14 verts over the slumped right shoulder
+    v_front_pt = Vector(grid[j_front][nu].co)
+    v_seat_pt = Vector(grid[j_seat][nu].co)
+    armpit_mid = []
+    for k_b in (1, 2, 3):
+        tb = k_b / 4.0
+        p_lin = v_front_pt.lerp(v_seat_pt, tb)
+        p_lin.z -= 0.016 * math.sin(tb * math.pi)
+        bv = bm.verts.new(p_lin)
+        armpit_mid.append(bv)
+
+    bm.faces.new((grid[j_front][nu], grid[j_front - 1][nu], armpit_mid[0]))
+    bm.faces.new((grid[j_front - 1][nu], grid[j_seat + 1][nu], armpit_mid[2], armpit_mid[0]))
+    bm.faces.new((armpit_mid[0], armpit_mid[2], armpit_mid[1]))
+    bm.faces.new((grid[j_seat + 1][nu], grid[j_seat][nu], armpit_mid[2]))
+
+    ring_prev = armhole_edge_verts + armpit_mid  # 17-vertex closed manifold armhole loop
+    n_ring = len(ring_prev)
+
+    n_slv_steps = 26
+    for s_i in range(1, n_slv_steps + 1):
+        ts = s_i / n_slv_steps
+        # Slumps smoothly down from shoulder corner (lx: +0.145 -> +0.195, z: 0.665 -> 0.355), hanging straight down on right!
+        cx_l = 0.152 + 0.048 * math.sin(ts * math.pi * 0.65) + 0.010 * ts
+        cy_l = -0.214 - 0.028 * math.sin(ts * math.pi * 0.78)
+        cz_l = 0.665 - ts * 0.315
+        if ts < 0.84:
+            rad_y = 0.046 * (1.0 - 0.20 * (ts / 0.84))
+            rad_x = 0.042 * (1.0 - 0.16 * (ts / 0.84))
+        else:
+            tc = (ts - 0.84) / 0.16
+            rad_y = 0.0368 * (1.0 - 0.20 * math.sin(tc * math.pi * 0.7))
+            rad_x = 0.0353 * (1.0 - 0.20 * math.sin(tc * math.pi * 0.7))
+
+        ring_cur = []
+        for k_v in range(n_ring):
+            ang = -R90 - (k_v / n_ring) * (2.0 * math.pi) + 0.50
+            crease = 1.0 + 0.08 * math.sin(ang * 3.0 + ts * 6.5) * math.sin(ts * math.pi)
+            ox = cx_l + math.cos(ang) * rad_x * crease * 0.80
+            oy = cy_l + math.sin(ang) * rad_y * crease * 0.76
+            oz = cz_l - math.cos(ang) * rad_x * 0.24 * (1.0 - ts * 0.6)
+            sv = bm.verts.new(chair_pt(ox, oy, oz))
+            ring_cur.append(sv)
+            # Gentle chair-contact guide on inner back side of mid-sleeve so it hangs vertically down the right side (never across BA5)
+            if 0.24 <= ts <= 0.62 and k_v in (0, 1, n_ring - 1):
+                pin_weights[sv] = 0.22
+            if ts > 0.84:
+                stiff_weights[sv] = 0.65
+
+        for k_v in range(n_ring):
+            k_next = (k_v + 1) % n_ring
+            f_s = bm.faces.new((ring_prev[k_v], ring_prev[k_next], ring_cur[k_next], ring_cur[k_v]))
+            for lp in f_s.loops:
+                lp[uv_layer].uv = (0.05 + 0.16 * (k_v / n_ring), 0.05 + 0.18 * ts)
+        ring_prev = ring_cur
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me_h = bpy.data.meshes.new("hoodie_drape")
+    bm.to_mesh(me_h)
+    vert_pin_list = [(v.index, w_p) for v, w_p in pin_weights.items()]
+    vert_stiff_list = [(v.index, w_s) for v, w_s in stiff_weights.items()]
     bm.free()
-    o = bpy.data.objects.new("hoodie_drape", me)
-    bpy.context.collection.objects.link(o)
-    for p in me.polygons:
+
+    hoodie_obj = bpy.data.objects.new("hoodie_drape", me_h)
+    bpy.context.collection.objects.link(hoodie_obj)
+    for p in me_h.polygons:
         p.use_smooth = True
-    sol_h = o.modifiers.new("sol", "SOLIDIFY")
-    sol_h.thickness = 0.013
-    sub_h = o.modifiers.new("sub", "SUBSURF")
-    sub_h.levels = 1
-    sub_h.render_levels = 1
-    bpy.ops.object.select_all(action="DESELECT")
-    bpy.context.view_layer.objects.active = o
-    o.select_set(True)
-    bpy.ops.object.modifier_apply(modifier="sol")
-    bpy.ops.object.modifier_apply(modifier="sub")
-    return assign_mat(o, m_hoodie)
+
+    vg = hoodie_obj.vertex_groups.new(name="hoodie_pin")
+    for v_idx, w_p in vert_pin_list:
+        vg.add([v_idx], w_p, "REPLACE")
+
+    vg_stiff = hoodie_obj.vertex_groups.new(name="fleece_stiff")
+    for v_idx, w_s in vert_stiff_list:
+        vg_stiff.add([v_idx], w_s, "REPLACE")
+
+    # 4) Run Blender CLOTH simulation on body + connected hanging sleeve
+    cloth_mod = hoodie_obj.modifiers.new("Cloth", "CLOTH")
+    cs = cloth_mod.settings
+    cs.quality = 7
+    cs.mass = 0.76
+    cs.air_damping = 1.35
+    cs.tension_stiffness = 24.0
+    cs.compression_stiffness = 24.0
+    cs.shear_stiffness = 15.0
+    cs.bending_stiffness = 1.15
+    if hasattr(cs, "vertex_group_bending"):
+        cs.vertex_group_bending = "fleece_stiff"
+        cs.bending_stiffness_max = 14.0
+    cs.tension_damping = 9.0
+    cs.compression_damping = 9.0
+    cs.bending_damping = 2.8
+    cs.vertex_group_mass = "hoodie_pin"
+    cs.pin_stiffness = 0.58
+
+    ccs = cloth_mod.collision_settings
+    ccs.use_collision = True
+    ccs.distance_min = 0.004
+    ccs.use_self_collision = True
+    ccs.self_distance_min = 0.0045
+    ccs.self_friction = 14.0
+
+    N_SIM_BODY = 30
+    scene.frame_start = 1
+    scene.frame_end = N_SIM_BODY
+    for fr in range(1, N_SIM_BODY + 1):
+        scene.frame_set(fr)
+
+    deps = bpy.context.evaluated_depsgraph_get()
+    baked_body_me = bpy.data.meshes.new_from_object(hoodie_obj.evaluated_get(deps))
+    baked_body_me.name = "hoodie_drape_baked"
+    hoodie_obj.modifiers.remove(cloth_mod)
+    hoodie_obj.data = baked_body_me
+    scene.frame_set(1)
+
+    # 5) Natural Over-the-Top Fleece Hood Collar Cowl (hood pouch hangs over the seat side, while its plush
+    #    folded hood collar/cowl wraps smoothly over the top center-left neckline into a soft V-throat lapel —
+    #    zero bag pucker on the front chest, leaving the left torso folds & upper-left-chest BA5 mark completely clean!)
+    hood_col_mod = hoodie_obj.modifiers.new("Collision", "COLLISION")
+    hoodie_obj.collision.thickness_outer = 0.006
+    hoodie_obj.collision.cloth_friction = 30.0
+
+    bm_hd = bmesh.new()
+    nu_h, nv_h = 28, 22
+    hd_grid = []
+    hd_pins = {}
+    for jh in range(nv_h + 1):
+        vh = jh / nv_h  # vh=0..0.42 hood pouch on seat side -> 0.42..0.68 collar cowl crest -> 0.68..1.0 front V-collar lapel
+        h_row = []
+        # Smooth width profile: wide soft hood cowl over top neckline, tapering gently to rounded V-collar front throat
+        if vh < 0.55:
+            half_w_h = 0.122 * (0.82 + 0.18 * math.sin((vh / 0.55) * math.pi * 0.65))
+        else:
+            tv = (vh - 0.55) / 0.45
+            half_w_h = 0.122 * (1.0 - 0.46 * (tv**1.25))
+
+        for ih in range(nu_h + 1):
+            uh = ih / nu_h  # 0 left side of hood cowl .. 1 right side of hood cowl (ending left of BA5!)
+            s_sym = (uh - 0.5) * 2.0  # -1..+1
+            # Center of neckline sits at lx ~ -0.065m (aligned between left shoulder -0.25m and right shoulder +0.14m)
+            lx_h = -0.068 + s_sym * half_w_h
+            u_ch_h = max(-1.2, min(1.2, lx_h / 0.196))
+            back_c_y = 0.036 * min(1.0, u_ch_h * u_ch_h)
+
+            if vh < 0.40:
+                # Seat-side hood pouch draping down behind the backrest (+Y side)
+                tp = vh / 0.40
+                lz_h = 0.610 + tp * 0.142
+                ly_h = -0.112 + back_c_y + 0.020 * math.cos(s_sym * R90) * (1.0 - tp)
+            elif vh < 0.70:
+                # Continuous slouchy hood cowl rolling smoothly over the top neckline (no sharp cut seam!)
+                tc = (vh - 0.40) / 0.30
+                ang_c = tc * math.pi
+                cowl_wave = 0.007 * math.sin(uh * math.pi * 3.0 + 0.5) * math.sin(ang_c)
+                # Sides curve higher like a real hood cheek rim, center dips subtly into the open hood throat!
+                cheek_lift = 0.014 * (s_sym * s_sym) * math.sin(ang_c)
+                lz_h = 0.752 + 0.018 * math.sin(ang_c) + cheek_lift + cowl_wave - 0.008 * (u_ch_h * u_ch_h)
+                ly_h = -0.112 - (1.0 - math.cos(ang_c)) * 0.062 + back_c_y
+            else:
+                # Front folded V-neck hood collar resting softly against the upper chest (z: 0.75 -> 0.692, above/left of BA5)
+                tf = (vh - 0.70) / 0.30
+                # Center V dips slightly lower than outer collar wings
+                v_dip = 0.024 * (1.0 - 0.65 * (s_sym * s_sym)) * tf
+                fold_f = 0.005 * math.sin(uh * math.pi * 4.0) * (1.0 - 0.4 * tf)
+                lz_h = 0.752 - tf * 0.042 - v_dip
+                # Tuck outer & bottom collar seam close to the torso surface while keeping plush rolled brim above it
+                roll_out = 0.014 * math.sin((1.0 - tf) * math.pi * 0.8) * (0.4 + 0.6 * (s_sym * s_sym))
+                ly_h = -0.236 + back_c_y - roll_out + fold_f
+
+            hv = bm_hd.verts.new(chair_pt(lx_h, ly_h, lz_h))
+            h_row.append(hv)
+            # Anchor seat-side inner wrap & front V-collar seam so cowl settles snugly onto shoulders without sliding
+            if 0.28 <= vh <= 0.42 and 0.20 <= uh <= 0.80:
+                hd_pins[hv] = 0.55
+            elif jh == nv_h:
+                hd_pins[hv] = 0.78
+            elif jh >= nv_h - 3 and (ih == 0 or ih == nu_h):
+                hd_pins[hv] = 0.65
+        hd_grid.append(h_row)
+
+    uv_hd = bm_hd.loops.layers.uv.new("UVMap")
+    for jh in range(nv_h):
+        for ih in range(nu_h):
+            fh = bm_hd.faces.new((hd_grid[jh][ih], hd_grid[jh][ih + 1], hd_grid[jh + 1][ih + 1], hd_grid[jh + 1][ih]))
+            for lp in fh.loops:
+                lp[uv_hd].uv = (0.06 + 0.14 * (ih / nu_h), 0.06 + 0.14 * (jh / nv_h))
+
+    bmesh.ops.recalc_face_normals(bm_hd, faces=bm_hd.faces)
+    me_hd = bpy.data.meshes.new("hoodie_hood")
+    bm_hd.to_mesh(me_hd)
+    hd_pin_list = [(v.index, wp) for v, wp in hd_pins.items()]
+    bm_hd.free()
+
+    hood_obj = bpy.data.objects.new("hoodie_hood", me_hd)
+    bpy.context.collection.objects.link(hood_obj)
+    for p in me_hd.polygons:
+        p.use_smooth = True
+    vg_hd = hood_obj.vertex_groups.new(name="hood_collar_pin")
+    for v_idx, wp in hd_pin_list:
+        vg_hd.add([v_idx], wp, "REPLACE")
+
+    hd_cloth = hood_obj.modifiers.new("Cloth", "CLOTH")
+    hcs = hd_cloth.settings
+    hcs.quality = 6
+    hcs.mass = 0.78
+    hcs.air_damping = 1.4
+    hcs.tension_stiffness = 24.0
+    hcs.compression_stiffness = 24.0
+    hcs.bending_stiffness = 1.45
+    hcs.vertex_group_mass = "hood_collar_pin"
+    hcs.pin_stiffness = 0.76
+    hd_cloth.collision_settings.use_collision = True
+    hd_cloth.collision_settings.distance_min = 0.004
+    hd_cloth.collision_settings.use_self_collision = True
+    hd_cloth.collision_settings.self_distance_min = 0.004
+
+    N_SIM_HOOD = 22
+    scene.frame_end = N_SIM_HOOD
+    for fr in range(1, N_SIM_HOOD + 1):
+        scene.frame_set(fr)
+
+    deps2 = bpy.context.evaluated_depsgraph_get()
+    baked_hd_me = bpy.data.meshes.new_from_object(hood_obj.evaluated_get(deps2))
+    baked_hd_me.name = "hoodie_hood_baked"
+    hood_obj.modifiers.remove(hd_cloth)
+    hood_obj.data = baked_hd_me
+    hoodie_obj.modifiers.remove(hood_col_mod)
+    scene.frame_set(1)
+
+    bpy.data.objects.remove(col_back, do_unlink=True)
+
+    # 6) Smooth micro-facets -> apply Heavyweight Fleece Thickness (SOLIDIFY ~10mm) -> Subdivision
+    for h_o, thick in ((hoodie_obj, 0.0095), (hood_obj, 0.0110)):
+        assign_mat(h_o, m_hoodie)
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = h_o
+        h_o.select_set(True)
+
+        sm_mod = h_o.modifiers.new("fleece_relax", "SMOOTH")
+        sm_mod.factor = 0.42
+        sm_mod.iterations = 4
+        bpy.ops.object.modifier_apply(modifier="fleece_relax")
+
+        sol_mod = h_o.modifiers.new("fleece_thick", "SOLIDIFY")
+        sol_mod.thickness = thick
+        sol_mod.offset = 0.0
+        sol_mod.use_even_offset = False
+        sol_mod.use_rim = True
+        bpy.ops.object.modifier_apply(modifier="fleece_thick")
+
+        sub_base = h_o.modifiers.new("sub_base", "SUBSURF")
+        sub_base.levels = 1
+        sub_base.render_levels = 1
+        bpy.ops.object.modifier_apply(modifier="sub_base")
+        bpy.ops.object.shade_smooth()
+
+        sub_ren = h_o.modifiers.new("sub_render", "SUBSURF")
+        sub_ren.levels = 1
+        sub_ren.render_levels = 1
+
+    print(f"CLOTH_HOODIE_SIMULATED in {time.time() - t_sim0:.2f}s")
+    return hoodie_obj, hood_obj
 
 
-S(build_draped_hoodie())
-
-# Compact folded hood collar along top rim so mid-back "BA5" mark sits completely unobstructed
-hood_pts = [
-    chair_pt(-0.098, -0.205, 0.855),
-    chair_pt(-0.042, -0.244, 0.822),
-    chair_pt(0.042, -0.246, 0.820),
-    chair_pt(0.098, -0.208, 0.855),
-]
-S(bezier_tube("hoodie_hood_fold", hood_pts, 0.026, m_hoodie_fold, res=5))
-S(
-    bezier_tube(
-        "hoodie_sleeve_l",
-        [chair_pt(-0.19, -0.21, 0.82), chair_pt(-0.23, -0.23, 0.65), chair_pt(-0.21, -0.20, 0.48)],
-        0.034,
-        m_hoodie_fold,
-        res=4,
-    )
-)
-S(
-    bezier_tube(
-        "hoodie_sleeve_r",
-        [chair_pt(0.19, -0.21, 0.82), chair_pt(0.22, -0.22, 0.66), chair_pt(0.20, -0.18, 0.50)],
-        0.033,
-        m_hoodie_fold,
-        res=4,
-    )
-)
+_h_body, _h_hood = build_cloth_simulated_hoodie()
+S(_h_body)
+S(_h_hood)
 
 
 # ---------------------------------------------------------------------------
@@ -1898,15 +2357,31 @@ for sl_x in (-0.85, 0.05, 1.05):
     sl_pt.data.shadow_soft_size = 0.16
     sl_pt.visible_glossy = False
 
-# 4) Subtle Cool Room Back-Fill aimed gently at chair back so "BA5" hoodie mark reads crisp and clear
-bpy.ops.object.light_add(type="AREA", location=(-0.48, -1.05, 0.76))
+# 4) Calibrated Foreground Chair & Fleece Drape Lighting:
+#    Raking twilight room fill + warm left-wall desk-lamp bounce so the vertical black fleece folds,
+#    slumped shoulders, hanging sleeve, subtle cotton fuzz, and #A89C87 BA5 chest mark read clearly (never washed gray, never pitch void!)
+ROOM_FILL_POS = Vector((0.08, -1.24, 0.82))
+ROOM_FILL_DIR = (Vector((-0.62, -0.24, 0.60)) - ROOM_FILL_POS).normalized()
+bpy.ops.object.light_add(type="AREA", location=ROOM_FILL_POS)
 room_fill = bpy.context.active_object
 room_fill.name = "RoomSoftFill"
-room_fill.data.size = 1.0
-room_fill.data.energy = 3.2
-room_fill.data.color = (0.64, 0.68, 0.88)
-room_fill.rotation_euler = (math.radians(88), 0.0, math.radians(-4))
+room_fill.data.size = 0.95
+room_fill.data.energy = 15.5
+room_fill.data.color = (0.68, 0.74, 0.94)
+room_fill.rotation_euler = ROOM_FILL_DIR.to_track_quat("-Z", "Y").to_euler()
 room_fill.visible_glossy = False
+
+# Warm desk-lamp bounce off the left brick wall onto the foreground draped hoodie (zeroed in projA_off when lamp is off!)
+HOODIE_RIM_POS = Vector((-1.02, -0.68, 0.82))
+HOODIE_RIM_DIR = (Vector((-0.62, -0.24, 0.62)) - HOODIE_RIM_POS).normalized()
+bpy.ops.object.light_add(type="AREA", location=HOODIE_RIM_POS)
+hoodie_lamp_rim = bpy.context.active_object
+hoodie_lamp_rim.name = "HoodieLampRim"
+hoodie_lamp_rim.data.size = 0.60
+hoodie_lamp_rim.data.energy = LAMP_ENERGY * 0.068
+hoodie_lamp_rim.data.color = (1.0, 0.70, 0.38)
+hoodie_lamp_rim.rotation_euler = HOODIE_RIM_DIR.to_track_quat("-Z", "Y").to_euler()
+hoodie_lamp_rim.visible_glossy = False
 
 bpy.ops.object.light_add(type="POINT", location=(-0.10, -0.15, 0.44))
 under_desk_bounce = bpy.context.active_object
@@ -1965,6 +2440,33 @@ def render_still(cam, w, h, samples, out_path):
     dt = time.time() - t0
     print(f"RENDERED {out_path} ({w}x{h} @ {samples} spp) in {dt:.1f}s")
     return dt
+
+
+# ---------------------------------------------------------------------------
+# MODE 0: High-Detail Bottom-Left Corner Crop Preview (Fast Hoodie & Framing Inspection)
+# ---------------------------------------------------------------------------
+if MODE == "corner":
+    cw = int(os.environ.get("PW", "1920"))
+    ch = int(os.environ.get("PH", "1200"))
+    cspp = int(os.environ.get("SPP", "84"))
+    scene.render.use_border = True
+    scene.render.use_crop_to_border = True
+    scene.render.border_min_x = 0.0
+    scene.render.border_max_x = float(os.environ.get("BX1", "0.42"))
+    scene.render.border_min_y = 0.0
+    scene.render.border_max_y = float(os.environ.get("BY1", "0.52"))
+    corner_path = os.path.join(OUT, "corner_preview.png")
+    render_still(camPreview, cw, ch, cspp, corner_path)
+    scene.render.use_border = False
+    scene.render.use_crop_to_border = False
+
+    nums = [int(m.group(1)) for f in os.listdir(OUT) for m in [re.match(r"(\d\d)-", f)] if m]
+    next_n = (max(nums) + 1) if nums else 1
+    safe_lbl = re.sub(r"[^a-z0-9-]+", "-", LABEL.lower()).strip("-") or "corner"
+    snap_path = os.path.join(OUT, f"{next_n:02d}-{safe_lbl}.png")
+    shutil.copyfile(corner_path, snap_path)
+    print(f"CORNER_SNAPSHOT_SAVED {snap_path}")
+    sys.exit(0)
 
 
 # ---------------------------------------------------------------------------
@@ -2051,16 +2553,27 @@ if MODE == "final":
     render_still(camA, res_a, res_a, spp, os.path.join(OUT, "projA.png"))
     render_still(camB, res_b, res_b, spp, os.path.join(OUT, "projB.png"))
 
-    # Lamp-off render (projA_off) — switches off all three desk-lamp light components
-    e_spot0, e_reach0, e_bnc0 = lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy
+    # Lamp-off render (projA_off) — switches off all desk-lamp light components
+    e_spot0, e_reach0, e_bnc0, e_hrim0 = (
+        lamp_spot.data.energy,
+        lamp_right_reach.data.energy,
+        lamp_bounce.data.energy,
+        hoodie_lamp_rim.data.energy,
+    )
     lamp_spot.data.energy = 0.0
     lamp_right_reach.data.energy = 0.0
     lamp_bounce.data.energy = 0.0
+    hoodie_lamp_rim.data.energy = 0.0
     bulb_bsdf = m_lamp_bulb.node_tree.nodes["Principled BSDF"]
     s_bulb0 = bulb_bsdf.inputs["Emission Strength"].default_value
     bulb_bsdf.inputs["Emission Strength"].default_value = 0.04
     render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.75), os.path.join(OUT, "projA_off.png"))
-    lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy = e_spot0, e_reach0, e_bnc0
+    lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy, hoodie_lamp_rim.data.energy = (
+        e_spot0,
+        e_reach0,
+        e_bnc0,
+        e_hrim0,
+    )
     bulb_bsdf.inputs["Emission Strength"].default_value = s_bulb0
 
     def cam_dict(c, fov):
