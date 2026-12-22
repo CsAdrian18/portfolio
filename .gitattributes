@@ -1,0 +1,9 @@
+*.pdf binary
+*.wasm binary
+*.glb binary
+*.mp4 binary
+*.webm binary
+*.avif binary
+*.webp binary
+*.jpg binary
+*.png binary

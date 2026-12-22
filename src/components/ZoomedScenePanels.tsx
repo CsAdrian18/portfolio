@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense, useRef } from "react";
+import React, { useState, useEffect, Suspense, useRef } from "react";
 import {
   PORTFOLIO,
   DeskObjectId,
@@ -23,6 +23,8 @@ export interface ViewportRect {
 
 interface ZoomedScenePanelsProps {
   activeDoorId: DeskObjectId;
+  isEmbedded?: boolean;
+  selectedProjectId?: string | null;
   isClosing?: boolean;
   isMobile: boolean;
   prefersReducedMotion: boolean;
@@ -160,7 +162,7 @@ function UltrawideProjectsDesktop({
 
               {selectedProject.id === "majorhub" && (
                 <div className="mt-3 grid grid-cols-4 gap-2 max-w-[560px]">
-                  {PORTFOLIO.majorHubScreens.map((screen) => (
+                  {PORTFOLIO.majorhubScreens.map((screen) => (
                     <div
                       key={screen.src}
                       className="rounded-md overflow-hidden border border-white/15 bg-[#090E18] aspect-[16/10]"
@@ -280,6 +282,8 @@ function UltrawideProjectsDesktop({
 
 export default function ZoomedScenePanels({
   activeDoorId,
+  isEmbedded = false,
+  selectedProjectId = null,
   isClosing = false,
   isMobile,
   prefersReducedMotion,
@@ -294,8 +298,21 @@ export default function ZoomedScenePanels({
   onPlayPageFlip,
 }: ZoomedScenePanelsProps) {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
-    null
+    () =>
+      selectedProjectId
+        ? PORTFOLIO.projects.find((p) => p.id === selectedProjectId) ?? null
+        : null
   );
+
+  useEffect(() => {
+    if (!selectedProjectId) {
+      setSelectedProject(null);
+      return;
+    }
+    const found =
+      PORTFOLIO.projects.find((p) => p.id === selectedProjectId) ?? null;
+    setSelectedProject(found);
+  }, [selectedProjectId]);
   const [screenIdx, setScreenIdx] = useState<number>(0);
   const [activeStopIdx, setActiveStopIdx] = useState<number>(0);
   const [globeViewMode, setGlobeViewMode] = useState<"globe" | "list">("globe");
@@ -891,30 +908,41 @@ export default function ZoomedScenePanels({
   }
 
   /* =========================================================================
-     2. ULTRAWIDE MONITOR (#projects) — Mini Desktop ON the Painted Monitor Screen
+     2. ULTRAWIDE MONITOR (#projects) — Mini Desktop ON the Monitor Screen
   ========================================================================= */
-  if (activeDoorId === "monitor" && monitorScreenRect) {
+  if (activeDoorId === "monitor" && (monitorScreenRect || isEmbedded)) {
     return (
       <div className="fixed inset-x-0 top-12 bottom-0 z-30 pointer-events-none">
-        {/* Click-outside backdrop around the painted monitor */}
-        <div
-          aria-hidden="true"
-          onClick={onClose}
-          className="absolute inset-0 pointer-events-auto cursor-zoom-out"
-        />
+        {!isEmbedded && (
+          <div
+            aria-hidden="true"
+            onClick={onClose}
+            className="absolute inset-0 pointer-events-auto cursor-zoom-out"
+          />
+        )}
 
-        {/* Interactive Mini-Desktop locked directly inside the painted 34" ultrawide bezel */}
+        {/* When embedded inside the 3D Blender monitor (?embedded=1), fill the monitor workspace cleanly */}
         <div
           role="dialog"
           aria-label="Projects on the ultrawide monitor"
           onClick={(e) => e.stopPropagation()}
-          style={{
-            left: `${monitorScreenRect.left}px`,
-            top: `${monitorScreenRect.top}px`,
-            width: `${monitorScreenRect.width}px`,
-            height: `${monitorScreenRect.height}px`,
-          }}
-          className="fixed z-40 pointer-events-auto"
+          style={
+            isEmbedded
+              ? undefined
+              : monitorScreenRect
+              ? {
+                  left: `${monitorScreenRect.left}px`,
+                  top: `${monitorScreenRect.top}px`,
+                  width: `${monitorScreenRect.width}px`,
+                  height: `${monitorScreenRect.height}px`,
+                }
+              : undefined
+          }
+          className={
+            isEmbedded
+              ? "fixed inset-x-3 sm:inset-x-5 top-14 bottom-[66px] z-40 pointer-events-auto"
+              : "fixed z-40 pointer-events-auto"
+          }
         >
           <div className={`w-full h-full ${paperSlideClass}`}>
             <UltrawideProjectsDesktop
@@ -924,33 +952,34 @@ export default function ZoomedScenePanels({
           </div>
         </div>
 
-        {/* Unobtrusive floating desk controls beneath the zoomed monitor (above KeycapDock) */}
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="fixed bottom-[70px] left-1/2 -translate-x-1/2 z-40 pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-night/95 border border-nightBorder shadow-xl text-xs"
-        >
-          <button
-            type="button"
-            onClick={onPrevDoor}
-            className="px-2.5 py-1 rounded-full hover:bg-nightSurface text-creamMuted hover:text-cream transition-colors"
+        {!isEmbedded && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed bottom-[70px] left-1/2 -translate-x-1/2 z-40 pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-night/95 border border-nightBorder shadow-xl text-xs"
           >
-            Previous
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-1 rounded-full bg-amber hover:bg-amberBright text-night font-semibold transition-colors"
-          >
-            Back to desk
-          </button>
-          <button
-            type="button"
-            onClick={onNextDoor}
-            className="px-2.5 py-1 rounded-full hover:bg-nightSurface text-creamMuted hover:text-cream transition-colors"
-          >
-            Next
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onPrevDoor}
+              className="px-2.5 py-1 rounded-full hover:bg-nightSurface text-creamMuted hover:text-cream transition-colors"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-1 rounded-full bg-amber hover:bg-amberBright text-night font-semibold transition-colors"
+            >
+              Back to desk
+            </button>
+            <button
+              type="button"
+              onClick={onNextDoor}
+              className="px-2.5 py-1 rounded-full hover:bg-nightSurface text-creamMuted hover:text-cream transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        )}
       </div>
     );
   }

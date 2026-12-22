@@ -261,6 +261,10 @@ export default function FullScreenDeskApp() {
   const [globeExpanded, setGlobeExpanded] = useState<boolean>(false);
   const [resumeOpen, setResumeOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [isEmbedded, setIsEmbedded] = useState<boolean>(false);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    null
+  );
 
   // Progressive 4000w high-res image upgrade preloaded in idle time & on hover so zoom is sharp
   const [want4000w, setWant4000w] = useState<boolean>(false);
@@ -408,9 +412,14 @@ export default function FullScreenDeskApp() {
     }
 
     const forceLit =
+      params.get("embedded") === "1" ||
       params.get("lit") === "1" ||
       params.get("notes") === "1" ||
       Boolean(queryPressKey);
+
+    if (params.get("embedded") === "1") {
+      setIsEmbedded(true);
+    }
 
     // Pull-chain intro plays ONLY in night mode; in day mode (9-5 ET weekday or saved override) scene starts lit by sunlight
     if (
@@ -428,6 +437,7 @@ export default function FullScreenDeskApp() {
   // One-time 8s idle preview of all margin notes on first visit (then fades after 4s)
   useEffect(() => {
     if (
+      isEmbedded ||
       !aliveStarted ||
       introState !== "lit" ||
       activeDoorId ||
@@ -486,17 +496,18 @@ export default function FullScreenDeskApp() {
     activeDoorId,
     aliveStarted,
     introState,
+    isEmbedded,
     notesPinnedOn,
     resumeOpen,
     tabHidden,
   ]);
 
-  // Warm 4000w high-res painting in background once scene is lit so zoom lands razor-sharp
+  // Warm 4000w high-res painting in background once scene is lit so zoom lands razor-sharp (skipped in ?embedded=1 mode)
   useEffect(() => {
-    if (!aliveStarted || want4000w) return;
+    if (isEmbedded || !aliveStarted || want4000w) return;
     const t = setTimeout(() => setWant4000w(true), 1200);
     return () => clearTimeout(t);
-  }, [aliveStarted, want4000w]);
+  }, [aliveStarted, isEmbedded, want4000w]);
 
   // Dynamic lamp favicon: glowing warm lamp in night mode (when lamp is on), unlit lamp in day mode / lamp off
   useEffect(() => {
@@ -733,7 +744,11 @@ export default function FullScreenDeskApp() {
       setPanelClosing(false);
       setActiveDoorId(id);
 
-      if (prefersReducedMotion) {
+      const instantEmbedded =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("embedded") === "1";
+
+      if (prefersReducedMotion || instantEmbedded) {
         setCameraMoving(false);
         setPanelSettled(true);
         setGlobeExpanded(id === "globe");
@@ -861,6 +876,101 @@ export default function FullScreenDeskApp() {
     return () => window.removeEventListener("hashchange", applyHash);
   }, [openDoor, openResumeView]);
 
+  // Embedded 3D monitor bridge (?embedded=1&section=... + live postMessage from /room)
+  const navigateFromRoom = useCallback(
+    (sectionRaw: string | null | undefined, projectRaw?: string | null) => {
+      const s = (sectionRaw || "").trim().toLowerCase();
+      if (!s || s === "projects" || s === "monitor") {
+        setSelectedProjectId(projectRaw || null);
+        openDoor("monitor", false);
+        return;
+      }
+      if (s === "tolu" || s === "cyberdeck") {
+        setSelectedProjectId("tolu");
+        openDoor("monitor", false);
+        return;
+      }
+      if (s === "majorhub" || s === "sentinel-id" || s === "jobradar" || s === "willtech") {
+        setSelectedProjectId(s);
+        openDoor("monitor", false);
+        return;
+      }
+      if (s === "resume") {
+        setSelectedProjectId(null);
+        openResumeView();
+        return;
+      }
+      const aliasMap: Record<string, DeskObjectId> = {
+        globe: "globe",
+        travel: "globe",
+        places: "globe",
+        zimaboard: "homelab",
+        homelab: "homelab",
+        hoodie: "hoodie",
+        ba5: "hoodie",
+        notebook: "coffee",
+        about: "coffee",
+        notes: "notebook",
+        goals: "notebook",
+        badge: "badge",
+        experience: "badge",
+        frames: "frames",
+        credentials: "frames",
+        mug: "mug",
+        contact: "mug",
+        content: "camera",
+      };
+      const targetDoor = aliasMap[s];
+      if (targetDoor) {
+        setSelectedProjectId(null);
+        openDoor(targetDoor, false);
+      } else {
+        setSelectedProjectId(projectRaw || null);
+        openDoor("monitor", false);
+      }
+    },
+    [openDoor, openResumeView]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("embedded") !== "1") return;
+
+    const initialSection = params.get("section");
+    const initialProject = params.get("project");
+    const hasHash = window.location.hash.replace(/^#/, "").trim().length > 0;
+    if (initialSection || initialProject || !hasHash) {
+      navigateFromRoom(initialSection || "projects", initialProject);
+    }
+
+    const notifyReady = () => {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(
+            { adrianRoom: "ready" },
+            window.location.origin
+          );
+        }
+      } catch {}
+    };
+    const readyTimer = setTimeout(notifyReady, 60);
+
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const data = e.data;
+      if (!data || typeof data !== "object") return;
+      if (data.adrianRoom === "navigate") {
+        navigateFromRoom(data.section, data.project);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      clearTimeout(readyTimer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [navigateFromRoom]);
+
   const stepDoor = useCallback(
     (dir: -1 | 1) => {
       if (!activeDoorId) return;
@@ -954,7 +1064,22 @@ export default function FullScreenDeskApp() {
         }
         if (activeDoorId) {
           e.preventDefault();
-          closeDoor(true);
+          if (isEmbedded) {
+            // Inside the 3D monitor, Esc returns to the main Projects desktop (or exits monitor if already on Projects root)
+            if (activeDoorId !== "monitor") {
+              setSelectedProjectId(null);
+              openDoor("monitor", false);
+            } else {
+              try {
+                window.parent?.postMessage(
+                  { adrianRoom: "leave" },
+                  window.location.origin
+                );
+              } catch {}
+            }
+          } else {
+            closeDoor(true);
+          }
         }
         return;
       }
@@ -1114,6 +1239,7 @@ export default function FullScreenDeskApp() {
     flashKeycapPress,
     handleActivateKeycap,
     introBlocking,
+    isEmbedded,
     openDoor,
     prefersReducedMotion,
     resumeOpen,
@@ -1284,21 +1410,25 @@ export default function FullScreenDeskApp() {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[#05080F] text-cream select-none">
-      {/* LCP = dark scene image (desk-night-off), while desk-night-on preloads in parallel so pull reveal is instant */}
-      <link
-        rel="preload"
-        as="image"
-        type="image/avif"
-        imageSrcSet="/scene/desk-night-off-1600.avif 1600w, /scene/desk-night-off-2600.avif 2600w"
-        imageSizes="(max-width: 1024px) 1600px, 2600px"
-      />
-      <link
-        rel="preload"
-        as="image"
-        type="image/avif"
-        imageSrcSet="/scene/desk-night-on-1600.avif 1600w, /scene/desk-night-on-2600.avif 2600w"
-        imageSizes="(max-width: 1024px) 1600px, 2600px"
-      />
+      {/* LCP = dark scene image (desk-night-off), skipped when embedded inside the 3D monitor */}
+      {!isEmbedded && (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            type="image/avif"
+            imageSrcSet="/scene/desk-night-off-1600.avif 1600w, /scene/desk-night-off-2600.avif 2600w"
+            imageSizes="(max-width: 1024px) 1600px, 2600px"
+          />
+          <link
+            rel="preload"
+            as="image"
+            type="image/avif"
+            imageSrcSet="/scene/desk-night-on-1600.avif 1600w, /scene/desk-night-on-2600.avif 2600w"
+            imageSizes="(max-width: 1024px) 1600px, 2600px"
+          />
+        </>
+      )}
 
       {/* =====================================================================
           TINY TOP BAR — Name top-left & "Resume view" top-right ALWAYS visible
@@ -1315,7 +1445,12 @@ export default function FullScreenDeskApp() {
             type="button"
             onClick={() => {
               if (resumeOpen) closeResumeView();
-              if (activeDoorId) closeDoor(false);
+              if (isEmbedded) {
+                setSelectedProjectId(null);
+                openDoor("monitor", false);
+              } else if (activeDoorId) {
+                closeDoor(false);
+              }
             }}
             className="font-serif text-base sm:text-2xl text-cream hover:text-amber transition-colors shrink-0"
           >
@@ -1398,67 +1533,72 @@ export default function FullScreenDeskApp() {
                 )}
               </div>
 
-              {/* Margin Notes Toggle ("notes on/off") */}
-              <button
-                type="button"
-                onClick={() => {
-                  setNotesIdlePreview(false);
-                  setNotesPinnedOn((prev) => !prev);
-                }}
-                aria-pressed={notesPinnedOn}
-                aria-label={
-                  notesPinnedOn
-                    ? "Turn hand-drawn margin notes off"
-                    : "Turn hand-drawn margin notes on"
-                }
-                className={`inline-flex items-center gap-1 sm:gap-1.5 min-h-[32px] sm:min-h-[34px] px-2 sm:px-3 py-1 rounded-lg border text-[11px] sm:text-xs transition-colors ${
-                  notesPinnedOn
-                    ? "bg-amber/20 border-amber/70 text-cream font-medium"
-                    : "bg-nightSurface hover:bg-nightCard border-nightBorder text-creamMuted hover:text-cream"
-                }`}
-              >
-                <PenLine
-                  className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                    notesPinnedOn ? "text-amber" : "text-creamMuted"
-                  }`}
-                />
-                <span className="hidden min-[440px]:inline sm:hidden">notes</span>
-                <span className="hidden sm:inline">
-                  {notesPinnedOn ? "notes on" : "notes off"}
-                </span>
-              </button>
+              {/* Margin Notes & After-5/9-5 switches apply only to standalone painted-desk mode */}
+              {!isEmbedded && (
+                <>
+                  {/* Margin Notes Toggle ("notes on/off") */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotesIdlePreview(false);
+                      setNotesPinnedOn((prev) => !prev);
+                    }}
+                    aria-pressed={notesPinnedOn}
+                    aria-label={
+                      notesPinnedOn
+                        ? "Turn hand-drawn margin notes off"
+                        : "Turn hand-drawn margin notes on"
+                    }
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 min-h-[32px] sm:min-h-[34px] px-2 sm:px-3 py-1 rounded-lg border text-[11px] sm:text-xs transition-colors ${
+                      notesPinnedOn
+                        ? "bg-amber/20 border-amber/70 text-cream font-medium"
+                        : "bg-nightSurface hover:bg-nightCard border-nightBorder text-creamMuted hover:text-cream"
+                    }`}
+                  >
+                    <PenLine
+                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                        notesPinnedOn ? "text-amber" : "text-creamMuted"
+                      }`}
+                    />
+                    <span className="hidden min-[440px]:inline sm:hidden">notes</span>
+                    <span className="hidden sm:inline">
+                      {notesPinnedOn ? "notes on" : "notes off"}
+                    </span>
+                  </button>
 
-              {/* After 5 / 9–5 Switch */}
-              <div
-                role="group"
-                aria-label="Time of day lighting"
-                className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-[11px] sm:text-xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSelectTimeMode("night")}
-                  aria-pressed={isNight}
-                  className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
-                    isNight
-                      ? "bg-amber text-night"
-                      : "text-creamMuted hover:text-cream"
-                  }`}
-                >
-                  After 5
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectTimeMode("day")}
-                  aria-pressed={!isNight}
-                  className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
-                    !isNight
-                      ? "bg-amber text-night"
-                      : "text-creamMuted hover:text-cream"
-                  }`}
-                >
-                  9–5
-                </button>
-              </div>
+                  {/* After 5 / 9–5 Switch */}
+                  <div
+                    role="group"
+                    aria-label="Time of day lighting"
+                    className="inline-flex items-center p-0.5 rounded-lg bg-nightSurface border border-nightBorder text-[11px] sm:text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTimeMode("night")}
+                      aria-pressed={isNight}
+                      className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                        isNight
+                          ? "bg-amber text-night"
+                          : "text-creamMuted hover:text-cream"
+                      }`}
+                    >
+                      After 5
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTimeMode("day")}
+                      aria-pressed={!isNight}
+                      className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                        !isNight
+                          ? "bg-amber text-night"
+                          : "text-creamMuted hover:text-cream"
+                      }`}
+                    >
+                      9–5
+                    </button>
+                  </div>
+                </>
+              )}
             </>
           )}
 
@@ -1501,7 +1641,7 @@ export default function FullScreenDeskApp() {
       {/* =====================================================================
           SIGNATURE PULL-CHAIN INTRO OVERLAY (Visual layer, aria-hidden except button)
       ===================================================================== */}
-      {chainMounted && !resumeOpen && (
+      {chainMounted && !resumeOpen && !isEmbedded && (
         <PullChainIntro
           viewportH={viewport.h}
           isMobile={isMobile}
@@ -1524,6 +1664,16 @@ export default function FullScreenDeskApp() {
         onPointerCancel={handleStagePointerUp}
         className="fixed inset-0 w-full h-full overflow-hidden bg-[#05080F] touch-none"
       >
+        {isEmbedded ? (
+          <div
+            aria-hidden="true"
+            style={{
+              background:
+                "radial-gradient(ellipse at 50% 38%, #101A2E 0%, #070B14 72%, #05080F 100%)",
+            }}
+            className="absolute inset-0"
+          />
+        ) : (
         <div
           id="desk-painted-stage"
           style={{
@@ -1991,6 +2141,7 @@ export default function FullScreenDeskApp() {
               );
             })}
         </div>
+        )}
 
         {/* MOBILE PAN INDICATOR ABOVE KEYCAP DOCK */}
         {isMobile && !activeDoorId && introState === "lit" && !resumeOpen && (
@@ -2035,6 +2186,8 @@ export default function FullScreenDeskApp() {
         {activeDoorId && (panelSettled || activeDoorId === "globe") && (
           <ZoomedScenePanels
             activeDoorId={activeDoorId}
+            isEmbedded={isEmbedded}
+            selectedProjectId={selectedProjectId}
             isClosing={panelClosing}
             isMobile={isMobile}
             prefersReducedMotion={prefersReducedMotion}
@@ -2042,7 +2195,14 @@ export default function FullScreenDeskApp() {
             phoneScreenRect={phoneScreenRect}
             globeOriginRect={globeOriginRect}
             globeExpanded={globeExpanded}
-            onClose={() => closeDoor(true)}
+            onClose={() => {
+              if (isEmbedded) {
+                setSelectedProjectId(null);
+                openDoor("monitor", false);
+              } else {
+                closeDoor(true);
+              }
+            }}
             onPrevDoor={() => stepDoor(-1)}
             onNextDoor={() => stepDoor(1)}
             onTriggerToluTalk={triggerToluTalk}

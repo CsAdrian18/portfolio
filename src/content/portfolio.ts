@@ -399,11 +399,11 @@ export const PORTFOLIO = {
         coords: { lat: 40.4168, lng: -3.7038 },
       },
       {
-        id: "tallahassee",
-        place: "Tallahassee, FL",
+        id: "florida",
+        place: "FL",
         statusLabel: "Current",
         // TODO(Adrian): write your own line
-        note: "Tallahassee, FL — FSU, then IT in local government. Building after 5.",
+        note: "FL — FSU, then IT in local government. Building after 5.",
         coords: { lat: 30.4383, lng: -84.2807 },
       },
     ] as JourneyStop[],

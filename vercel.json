@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/room/hi/:company",
+      "destination": "/room/index.html"
+    },
+    {
+      "source": "/room/hi/:company/",
+      "destination": "/room/index.html"
+    }
+  ]
+}

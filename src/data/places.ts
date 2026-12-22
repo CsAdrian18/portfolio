@@ -16,7 +16,7 @@ export const LIVED_COUNTRIES_COUNT = 5;
 export const GLOBE_COUNTER_LABEL = "5 countries lived · 30+ visited";
 
 export const PLACES: PlaceEntry[] = [
-  // Lived (5 countries + current home in Tallahassee, FL)
+  // Lived (5 countries + current home in FL)
   {
     name: "Panama",
     lat: 8.9824,
@@ -58,7 +58,7 @@ export const PLACES: PlaceEntry[] = [
     isoNumeric: "724",
   },
   {
-    name: "Tallahassee, FL",
+    name: "FL",
     lat: 30.4383,
     lng: -84.2807,
     type: "lived",
@@ -220,15 +220,6 @@ export const PLACES: PlaceEntry[] = [
     type: "city",
     country: "United States",
     state: "Florida",
-  },
-  {
-    name: "Tallahassee",
-    lat: 30.4383,
-    lng: -84.2807,
-    type: "city",
-    country: "United States",
-    state: "Florida",
-    current: true,
   },
   {
     name: "St. George Island",

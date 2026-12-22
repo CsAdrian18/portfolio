@@ -1,0 +1,885 @@
+/* Portfolio v8 — "Adrian's Room" (/room) Stylesheet */
+:root {
+  --room-bg: #080c15;
+  --room-surface: rgba(12, 18, 30, 0.84);
+  --room-surface-strong: rgba(10, 15, 26, 0.94);
+  --room-border: rgba(218, 198, 166, 0.22);
+  --room-border-amber: rgba(226, 168, 86, 0.62);
+  --room-cream: #f4efe4;
+  --room-muted: #b6aea0;
+  --room-stone: #a89c87;
+  --room-amber: #e2a856;
+  --room-amber-bright: #f0bc6e;
+  --room-night: #090d16;
+  --font-ui: var(--font-sans, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --font-display: var(--font-serif, "Instrument Serif", Georgia, serif);
+  --font-code: var(--font-mono, "JetBrains Mono", ui-monospace, monospace);
+  --font-note: var(--font-hand, "Gochi Hand", "Segoe Print", "Bradley Hand", cursive);
+}
+
+#room-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--room-bg);
+  color: var(--room-cream);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#room-canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+#room-canvas-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Mobile fallback 2D still container (skips heavy WebGL & push-in film on small/slow screens) */
+#room-mobile-still {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  overflow: hidden;
+  background: var(--room-bg);
+  touch-action: pan-y;
+}
+
+#room-root.is-mobile #room-mobile-still {
+  display: block;
+}
+
+#room-mobile-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+#room-mobile-still img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: opacity 0.35s ease;
+}
+
+#room-mobile-still .still-off {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#room-root.lamp-off #room-mobile-still .still-off {
+  opacity: 1;
+}
+
+/* Mobile sticky-note greeting badge anchored accurately to meta.notes[0] on /room/hi/<company> */
+#mobile-sticky-note {
+  position: fixed;
+  z-index: 4;
+  display: none;
+  padding: 5px 10px;
+  border-radius: 3px;
+  background: #f5e07a;
+  border-top: 4px solid #e5cd60;
+  color: #1b1712;
+  font-family: var(--font-note);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-5deg);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+#room-root.is-mobile #mobile-sticky-note.has-greeting {
+  display: block;
+}
+
+/* Hardware-composited warm dusk vignette (zero extra WebGL post-processing passes!) */
+#room-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(8, 12, 21, 0) 46%,
+    rgba(5, 8, 15, 0.44) 100%
+  );
+}
+
+/* Instant loading poster + progress indicator (never a blank screen) */
+#room-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 10vh;
+  background: var(--room-bg);
+  transition: opacity 0.26s ease, visibility 0.26s ease;
+}
+
+#room-loader.is-ready {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#room-poster-pic,
+#room-poster-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#room-poster-pic img {
+  filter: brightness(0.82) saturate(1.03);
+}
+
+.loader-hud {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.82);
+  border: 1px solid var(--room-border);
+  backdrop-filter: blur(8px);
+}
+
+.loader-label {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--room-cream);
+  opacity: 0.9;
+}
+
+.loader-track {
+  width: 176px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(244, 239, 228, 0.14);
+  overflow: hidden;
+}
+
+#room-load-fill {
+  height: 100%;
+  width: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c98a3c, #f0bc6e);
+  transition: width 0.22s ease-out;
+}
+
+/* Keyboard-focusable & tappable room object hotspots (projected from 3D bounding boxes) */
+#room-hotspots {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+#room-root.is-zoomed #room-hotspots,
+#room-root.is-zooming #room-hotspots {
+  display: none;
+}
+
+.room-hotspot {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--room-cream);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+/* Subtle room-matching focus outline (warm amber/stone glow, NO harsh yellow browser box!) */
+.room-hotspot:focus {
+  outline: none;
+}
+
+.room-hotspot:focus-visible {
+  outline: none;
+  border-color: rgba(226, 168, 86, 0.82);
+  background: rgba(226, 168, 86, 0.06);
+  box-shadow:
+    0 0 0 3px rgba(226, 168, 86, 0.18),
+    inset 0 0 18px rgba(226, 168, 86, 0.08);
+}
+
+.room-hotspot .hs-badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--room-surface-strong);
+  border: 1px solid var(--room-border-amber);
+  color: var(--room-cream);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.room-hotspot:hover {
+  border-color: rgba(226, 168, 86, 0.34);
+  background: rgba(226, 168, 86, 0.03);
+}
+
+#room-root.is-mobile .room-hotspot:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.room-hotspot:hover .hs-badge,
+.room-hotspot:focus-visible .hs-badge {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.room-hotspot[data-hot-key="hoodie"] .hs-badge {
+  left: 0;
+  transform: translateX(0) translateY(4px);
+}
+
+.room-hotspot[data-hot-key="hoodie"]:hover .hs-badge,
+.room-hotspot[data-hot-key="hoodie"]:focus-visible .hs-badge {
+  transform: translateX(0) translateY(0);
+}
+
+.room-hotspot[data-hot-key="mug"] .hs-badge {
+  left: auto;
+  right: 0;
+  transform: translateX(0) translateY(4px);
+}
+
+.room-hotspot[data-hot-key="mug"]:hover .hs-badge,
+.room-hotspot[data-hot-key="mug"]:focus-visible .hs-badge {
+  transform: translateX(0) translateY(0);
+}
+
+/* Touch/mobile visual pulse dot on hotspots so mobile visitors immediately see tappable items */
+.room-hotspot .hs-dot {
+  display: none;
+}
+
+#room-root.is-mobile .room-hotspot .hs-dot {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  margin-top: -5.5px;
+  border-radius: 999px;
+  background: var(--room-amber);
+  border: 2px solid #0b101b;
+  box-shadow: 0 0 0 4px rgba(226, 168, 86, 0.28);
+}
+
+/* Live portfolio iframe container projected precisely onto the 4 ultrawide screen corners */
+#monitor-screen-frame {
+  position: fixed;
+  z-index: 8;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #060a12;
+  box-shadow: 0 0 0 1px rgba(8, 11, 18, 0.95);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+#monitor-screen-frame.is-live {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.42s ease;
+}
+
+#monitor-screen-frame iframe {
+  border: 0;
+  display: block;
+  background: #060a12;
+}
+
+#monitor-screen-frame .screen-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.025) 0%,
+    rgba(255, 255, 255, 0) 42%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+}
+
+/* Top-left navigation bar & "Back to room" button */
+#room-topbar {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.room-wordmark {
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--room-surface);
+  border: 1px solid var(--room-border);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--room-cream);
+  letter-spacing: 0.01em;
+}
+
+.room-wordmark span {
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  color: var(--room-amber);
+  margin-left: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.room-btn {
+  appearance: none;
+  border: 1px solid var(--room-border);
+  background: var(--room-surface);
+  backdrop-filter: blur(10px);
+  color: var(--room-cream);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 13px;
+  min-height: 36px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.room-btn:hover {
+  background: var(--room-surface-strong);
+  border-color: var(--room-border-amber);
+}
+
+.room-btn:focus-visible,
+.recruiter-action:focus-visible,
+.recruiter-proj:focus-visible,
+#recruiter-toggle:focus-visible,
+#mug-note-close:focus-visible,
+#mug-note-contact:focus-visible,
+#room-credits a:focus-visible {
+  outline: 1.5px solid rgba(226, 168, 86, 0.85);
+  outline-offset: 2px;
+}
+
+.room-btn-amber {
+  background: var(--room-amber);
+  border-color: var(--room-amber);
+  color: var(--room-night);
+}
+
+.room-btn-amber:hover {
+  background: var(--room-amber-bright);
+  border-color: var(--room-amber-bright);
+  color: var(--room-night);
+}
+
+#btn-back-room,
+#btn-open-full {
+  display: none;
+}
+
+#room-root.is-zoomed #btn-back-room,
+#room-root.is-zoomed #btn-open-full {
+  display: inline-flex;
+}
+
+#room-root.is-zoomed .room-wordmark {
+  display: none;
+}
+
+/* Center bottom subtle prompt */
+#room-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 9;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.78);
+  border: 1px solid var(--room-border);
+  backdrop-filter: blur(8px);
+  color: var(--room-cream);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+#room-root.is-zoomed #room-hint,
+#room-root.is-zooming #room-hint {
+  opacity: 0;
+}
+
+/* Always-Visible Corner Recruiter Panel ("In a hurry?") */
+#recruiter-panel {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 12;
+  width: min(318px, calc(100vw - 32px));
+  border-radius: 13px;
+  background: rgba(11, 16, 28, 0.88);
+  border: 1px solid rgba(226, 168, 86, 0.36);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+  color: var(--room-cream);
+  overflow: hidden;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* When zoomed into the full monitor on desktop, compact the recruiter panel to its header pill so it never blocks the top-right of the monitor */
+#room-root.is-zoomed #recruiter-panel:not(.force-open) .recruiter-body {
+  display: none;
+}
+
+.recruiter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border-bottom: 1px solid rgba(244, 239, 228, 0.08);
+}
+
+#recruiter-panel.is-collapsed .recruiter-head {
+  border-bottom-color: transparent;
+}
+
+#recruiter-panel.is-collapsed .recruiter-body {
+  display: none;
+}
+
+.recruiter-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--room-amber);
+  letter-spacing: 0.02em;
+}
+
+.recruiter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--room-amber);
+  box-shadow: 0 0 8px rgba(226, 168, 86, 0.8);
+}
+
+#recruiter-toggle {
+  appearance: none;
+  border: 1px solid rgba(244, 239, 228, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--room-muted);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+#recruiter-toggle:hover {
+  color: var(--room-cream);
+  border-color: var(--room-border-amber);
+}
+
+.recruiter-body {
+  padding: 11px 13px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recruiter-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(244, 239, 228, 0.9);
+}
+
+.recruiter-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.recruiter-action {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--room-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--room-cream);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.recruiter-action:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--room-border-amber);
+}
+
+.recruiter-action.is-primary {
+  background: var(--room-amber);
+  border-color: var(--room-amber);
+  color: var(--room-night);
+}
+
+.recruiter-action.is-primary:hover {
+  background: var(--room-amber-bright);
+  border-color: var(--room-amber-bright);
+}
+
+.recruiter-subhead {
+  margin: 0;
+  font-family: var(--font-code);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--room-stone);
+}
+
+.recruiter-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.recruiter-proj {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(244, 239, 228, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--room-cream);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.recruiter-proj:hover {
+  background: rgba(226, 168, 86, 0.1);
+  border-color: var(--room-border-amber);
+}
+
+.recruiter-proj strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--room-cream);
+  white-space: nowrap;
+}
+
+.recruiter-proj span {
+  font-size: 11px;
+  color: var(--room-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recruiter-skip {
+  width: 100%;
+  margin-top: 2px;
+}
+
+/* Secrets counter (positioned below top-left wordmark so it is never overlapped by bottom-left dev badges) */
+#secrets-counter {
+  position: fixed;
+  left: 18px;
+  top: 58px;
+  z-index: 10;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: rgba(9, 13, 22, 0.78);
+  border: 1px solid var(--room-border);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-code);
+  font-size: 11px;
+  color: var(--room-muted);
+  letter-spacing: 0.02em;
+  transition: opacity 0.25s ease;
+}
+
+#room-root.is-zoomed #secrets-counter {
+  top: auto;
+  bottom: 16px;
+  left: 64px;
+}
+
+#secrets-counter strong {
+  color: var(--room-amber);
+  font-weight: 600;
+}
+
+#room-credits {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  z-index: 10;
+  font-size: 11px;
+  color: rgba(182, 174, 160, 0.78);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+#room-credits a {
+  color: var(--room-cream);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(226, 168, 86, 0.55);
+}
+
+#room-credits a:hover {
+  color: var(--room-amber);
+}
+
+/* Hover tooltip & status toast */
+#room-tooltip {
+  position: fixed;
+  z-index: 14;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--room-surface-strong);
+  border: 1px solid var(--room-border-amber);
+  color: var(--room-cream);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  white-space: nowrap;
+}
+
+#room-tooltip.is-on {
+  opacity: 1;
+}
+
+#room-toast {
+  position: fixed;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  z-index: 16;
+  max-width: min(520px, 90vw);
+  padding: 9px 15px;
+  border-radius: 10px;
+  background: var(--room-surface-strong);
+  border: 1px solid var(--room-border-amber);
+  color: var(--room-cream);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+#room-toast.is-on {
+  opacity: 1;
+}
+
+/* "Currently brewing" Mug Note Card */
+#mug-note-card {
+  position: fixed;
+  right: 24px;
+  bottom: 58px;
+  z-index: 15;
+  width: min(290px, calc(100vw - 40px));
+  padding: 15px 16px 14px;
+  border-radius: 8px;
+  background: #f3e49b;
+  border: 1px solid #d9c56d;
+  color: #1e1a14;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68);
+  transform: rotate(-1.4deg) translateY(8px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+}
+
+#mug-note-card.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: rotate(-1.4deg) translateY(0);
+}
+
+#mug-note-card .mug-kicker {
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b5c2e;
+  margin-bottom: 4px;
+}
+
+#mug-note-card h3 {
+  margin: 0 22px 6px 0;
+  font-family: var(--font-note);
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+#mug-note-card p {
+  margin: 0 0 11px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #2e281e;
+}
+
+#mug-note-close {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #4b4125;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+#mug-note-contact {
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  background: #1e1a14;
+  color: #f3e49b;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+
+/* Responsive layout for phones */
+@media (max-width: 767px) {
+  #room-topbar {
+    top: 10px;
+    left: 12px;
+  }
+
+  .room-wordmark {
+    font-size: 17px;
+    padding: 5px 10px;
+  }
+
+  .room-wordmark span {
+    display: none;
+  }
+
+  #recruiter-panel {
+    top: auto;
+    bottom: 38px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: 52dvh;
+    overflow-y: auto;
+  }
+
+  #room-hint {
+    top: 84px;
+    bottom: auto;
+    font-size: 11.5px;
+    padding: 5px 11px;
+    max-width: 90vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #secrets-counter {
+    left: 12px;
+    top: 46px;
+    bottom: auto;
+    font-size: 10px;
+    padding: 4px 8px;
+  }
+
+  #room-credits {
+    right: 12px;
+    bottom: 10px;
+    font-size: 9.5px;
+    max-width: 56vw;
+    text-align: right;
+  }
+}
