@@ -336,34 +336,25 @@ def build_cutting_mat_tex():
 
 
 def build_checkered_rug_tex():
-    w, h = 1024, 1024
+    """Plain dark charcoal-slate woven wool rug (subtle tactile weave, no checkerboard)."""
+    w, h = 512, 512
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     rng = np.random.RandomState(9)
 
-    # 14 x 10 classic ~17cm woven checks so pattern reads unmistakably under desk & chair
-    cx = np.floor(xx / (w / 14.0)).astype(np.int32)
-    cy = np.floor(yy / (h / 10.0)).astype(np.int32)
-    checker = ((cx + cy) % 2) == 0
-
-    cream = np.array([0.84, 0.80, 0.72], np.float32)
-    charcoal = np.array([0.055, 0.058, 0.068], np.float32)
-    arr = np.where(checker[..., None], cream, charcoal)
-
-    # Woven yarn micro-striation
+    base = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.036, 0.039, 0.048], np.float32)
     weave = (
-        0.90
-        + 0.12 * np.sin(xx * 1.8) * np.sin(yy * 1.8)
+        0.92
+        + 0.08 * np.sin(xx * 2.1) * np.sin(yy * 2.1)
         + 0.08 * (rng.rand(h, w) - 0.5)
     ).astype(np.float32)[..., None]
-    arr *= weave
+    arr = base * weave
 
-    # Subtle woven border binding
-    b = 14
-    arr[:b, :] *= 0.55
-    arr[-b:, :] *= 0.55
-    arr[:, :b] *= 0.55
-    arr[:, -b:] *= 0.55
-    return make_image("checkeredRugTex", arr)
+    b = 10
+    arr[:b, :] *= 0.72
+    arr[-b:, :] *= 0.72
+    arr[:, :b] *= 0.72
+    arr[:, -b:] *= 0.72
+    return make_image("darkRugTex", arr)
 
 
 def _draw_seg(arr, x0, y0, x1, y1, r, col):
@@ -560,36 +551,36 @@ def build_globe_tex():
 
 
 def build_hoodie_ba5_tex():
-    w, h = 512, 512
-    arr = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.036, 0.038, 0.045], np.float32)
-    # Clean, smooth vector-stroke "BA5" mark positioned on mid-back below the hood fold (y ≈ 250..305)
-    mc = (0.86, 0.82, 0.74)
-    sw = 3.8
-    # 'B' (x: 196..226, y: 248..298)
-    _draw_seg(arr, 198, 248, 198, 298, sw, mc)
-    _draw_seg(arr, 198, 248, 218, 248, sw, mc)
-    _draw_seg(arr, 218, 248, 225, 255, sw, mc)
-    _draw_seg(arr, 225, 255, 225, 266, sw, mc)
-    _draw_seg(arr, 225, 266, 218, 272, sw, mc)
-    _draw_seg(arr, 198, 272, 219, 272, sw, mc)
-    _draw_seg(arr, 219, 272, 227, 279, sw, mc)
-    _draw_seg(arr, 227, 279, 227, 291, sw, mc)
-    _draw_seg(arr, 227, 291, 219, 298, sw, mc)
-    _draw_seg(arr, 198, 298, 219, 298, sw, mc)
-    # 'A' (x: 240..272, y: 248..298)
-    _draw_seg(arr, 241, 298, 256, 248, sw, mc)
-    _draw_seg(arr, 256, 248, 271, 298, sw, mc)
-    _draw_seg(arr, 246, 280, 266, 280, sw, mc)
-    # '5' (x: 286..316, y: 248..298)
-    _draw_seg(arr, 315, 248, 287, 248, sw, mc)
-    _draw_seg(arr, 287, 248, 287, 271, sw, mc)
-    _draw_seg(arr, 287, 271, 309, 271, sw, mc)
-    _draw_seg(arr, 309, 271, 316, 278, sw, mc)
-    _draw_seg(arr, 316, 278, 316, 291, sw, mc)
-    _draw_seg(arr, 316, 291, 308, 298, sw, mc)
-    _draw_seg(arr, 287, 298, 308, 298, sw, mc)
-    # Subtle warm amber underline rule
-    _draw_seg(arr, 198, 312, 316, 312, 1.8, (0.84, 0.54, 0.24))
+    w, h = 1024, 1024
+    arr = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.032, 0.034, 0.040], np.float32)
+    # Crisp, bold, generously kerned "BA5" screen-print mark across upper-mid back (y: 320..445)
+    mc = (0.94, 0.91, 0.84)
+    sw = 10.5
+    # 'B' (x: 330..412, y: 320..440)
+    _draw_seg(arr, 334, 320, 334, 440, sw, mc)
+    _draw_seg(arr, 334, 320, 388, 320, sw, mc)
+    _draw_seg(arr, 388, 320, 406, 336, sw, mc)
+    _draw_seg(arr, 406, 336, 406, 362, sw, mc)
+    _draw_seg(arr, 406, 362, 388, 378, sw, mc)
+    _draw_seg(arr, 334, 378, 392, 378, sw, mc)
+    _draw_seg(arr, 392, 378, 412, 394, sw, mc)
+    _draw_seg(arr, 412, 394, 412, 424, sw, mc)
+    _draw_seg(arr, 412, 424, 392, 440, sw, mc)
+    _draw_seg(arr, 334, 440, 392, 440, sw, mc)
+    # 'A' (x: 458..558, y: 320..440)
+    _draw_seg(arr, 460, 440, 508, 320, sw, mc)
+    _draw_seg(arr, 508, 320, 556, 440, sw, mc)
+    _draw_seg(arr, 476, 402, 540, 402, sw, mc)
+    # '5' (x: 604..688, y: 320..440)
+    _draw_seg(arr, 684, 320, 608, 320, sw, mc)
+    _draw_seg(arr, 608, 320, 608, 376, sw, mc)
+    _draw_seg(arr, 608, 376, 666, 376, sw, mc)
+    _draw_seg(arr, 666, 376, 686, 394, sw, mc)
+    _draw_seg(arr, 686, 394, 686, 422, sw, mc)
+    _draw_seg(arr, 686, 422, 664, 440, sw, mc)
+    _draw_seg(arr, 608, 440, 664, 440, sw, mc)
+    # Clean warm amber accent bar below BA5
+    _draw_seg(arr, 334, 468, 686, 468, 4.2, (0.88, 0.56, 0.24))
     return make_image("hoodieBa5Tex", arr)
 
 
@@ -1154,8 +1145,8 @@ def build_curtain(name, x_start, x_end):
 S(build_curtain("curtain_right", WX1 - 0.14, WX1 + 0.18))
 S(cyl("curtain_rod", 0.011, WX1 - WX0 + 0.46, ((WX0 + WX1) / 2 + 0.02, Y1 - 0.07, WZ1 + 0.17), m_charcoal, rot=(0, R90, 0)))
 
-# Black-and-white checkered woven rug under the desk and chair (plane + solidify for exact 1:1 top UV mapping)
-rug_plane = plane("rug_checkered", 2.45, 1.75, (-0.05, -0.45, 0.002), (0, 0, 0), m_rug)
+# Plain dark charcoal woven rug under the desk and chair
+rug_plane = plane("rug_dark", 2.45, 1.75, (0.0, -0.42, 0.002), (0, 0, 0), m_rug)
 sol_rug = rug_plane.modifiers.new("sol", "SOLIDIFY")
 sol_rug.thickness = 0.007
 sol_rug.offset = 1.0
@@ -1165,9 +1156,9 @@ S(rug_plane)
 
 
 # ---------------------------------------------------------------------------
-# 7. Solid Walnut Desk, Green Cutting Mat & Ultrawide Live Monitor
+# 7. Solid Walnut Desk, Green Cutting Mat & Centered ~40%-Width Ultrawide Monitor
 # ---------------------------------------------------------------------------
-DX, DY, DW, DD, DZ = -0.05, 0.39, 2.12, 0.70, 0.75
+DX, DY, DW, DD, DZ = 0.00, 0.39, 2.12, 0.72, 0.75
 S(box("desk_top", (DW, DD, 0.042), (DX, DY, DZ - 0.021), m_desk, bevel=0.006))
 
 # Matte black steel U-frame desk legs + modesty cable tray
@@ -1178,14 +1169,14 @@ for sx in (-1, 1):
     S(box("desk_runner", (0.048, DD - 0.08, 0.036), (lx, DY, 0.018), m_charcoal, bevel=0.004))
 S(box("desk_crossbar", (DW - 0.18, 0.04, 0.04), (DX, DY + 0.18, DZ - 0.062), m_charcoal))
 
-# Self-healing green cutting mat centered in workspace
-MX, MY = 0.02, 0.48
-S(box("cutting_mat", (0.86, 0.42, 0.0035), (MX - 0.04, 0.25, DZ + 0.0018), m_cutmat, bevel=0.001))
+# Self-healing green cutting mat centered beneath the ultrawide monitor
+MX, MY = 0.00, 0.48
+S(box("cutting_mat", (0.76, 0.41, 0.0035), (MX, 0.25, DZ + 0.0018), m_cutmat, bevel=0.001))
 
-# 34" 21:9 Flat Ultrawide Monitor (flat plane so Phase C iframe projects cleanly to exact corners)
-SW, SH = 0.78, 0.335
-BEZ = 0.013
-MZ_CENTER = DZ + 0.33
+# Centered 21:9 Flat Ultrawide Monitor (~40.9% of the 2.12m desk width: 0.84m glass + bezel = 0.868m!)
+SW, SH = 0.84, 0.365
+BEZ = 0.014
+MZ_CENTER = DZ + 0.355
 SCR_Y = MY - 0.025
 
 # Heavy VESA monitor arm clamped to desk back
@@ -1242,7 +1233,7 @@ S(box("badge_clip", (0.014, 0.007, 0.012), (BX_BADGE + 0.002, BY_BADGE, BZ_BADGE
 # ---------------------------------------------------------------------------
 # 8. White/Navy Mechanical Keyboard (Soft Red/White Glow), Blue Wrist Rest, Mouse & Speakers
 # ---------------------------------------------------------------------------
-KX, KY = MX - 0.02, 0.21
+KX, KY = MX - 0.04, 0.22
 KB_TILT = math.radians(5.5)
 S(box("kb_case", (0.335, 0.132, 0.022), (KX, KY, DZ + 0.014), m_navy_case, bevel=0.005, rot=(KB_TILT, 0, 0)))
 
@@ -1295,95 +1286,102 @@ S(
 )
 
 # Ergonomic wireless mouse on right of cutting mat
-MSX, MSY = KX + 0.27, KY - 0.01
+MSX, MSY = KX + 0.26, KY - 0.01
 S(sphere("mouse_body", 0.033, (MSX, MSY, DZ + 0.018), m_charcoal, scale=(0.86, 1.48, 0.56)))
 S(cyl("mouse_wheel", 0.0055, 0.005, (MSX, MSY + 0.022, DZ + 0.034), m_silver, rot=(0, R90, 0), verts=16))
 
-# Studio desktop speakers with soft blue LED base glow
-for side, spx in (("L", MX - SW / 2 - 0.095), ("R", MX + SW / 2 + 0.095)):
-    spy = MY - 0.02
+# Studio desktop speakers flanking the larger centered ultrawide with soft blue LED base glow
+for side, spx in (("L", MX - SW / 2 - 0.092), ("R", MX + SW / 2 + 0.092)):
+    spy = MY - 0.01
     yaw = 0.16 if side == "L" else -0.16
-    S(box(f"speaker_{side}", (0.102, 0.125, 0.178), (spx, spy, DZ + 0.093), m_charcoal, bevel=0.009, rot=(0, 0, yaw)))
-    dx_f = -math.sin(yaw) * (-0.063)
-    dy_f = math.cos(yaw) * (-0.063)
-    S(cyl(f"spk_woofer_{side}", 0.034, 0.008, (spx + dx_f, spy + dy_f, DZ + 0.072), m_gunmetal, rot=(R90, 0, yaw)))
-    S(cyl(f"spk_cone_{side}", 0.025, 0.010, (spx + dx_f, spy + dy_f, DZ + 0.072), m_navy_case, rot=(R90, 0, yaw)))
-    S(cyl(f"spk_tweeter_{side}", 0.015, 0.008, (spx + dx_f, spy + dy_f, DZ + 0.138), m_silver, rot=(R90, 0, yaw)))
+    S(box(f"speaker_{side}", (0.098, 0.120, 0.174), (spx, spy, DZ + 0.091), m_charcoal, bevel=0.009, rot=(0, 0, yaw)))
+    dx_f = -math.sin(yaw) * (-0.061)
+    dy_f = math.cos(yaw) * (-0.061)
+    S(cyl(f"spk_woofer_{side}", 0.033, 0.008, (spx + dx_f, spy + dy_f, DZ + 0.070), m_gunmetal, rot=(R90, 0, yaw)))
+    S(cyl(f"spk_cone_{side}", 0.024, 0.010, (spx + dx_f, spy + dy_f, DZ + 0.070), m_navy_case, rot=(R90, 0, yaw)))
+    S(cyl(f"spk_tweeter_{side}", 0.014, 0.008, (spx + dx_f, spy + dy_f, DZ + 0.134), m_silver, rot=(R90, 0, yaw)))
     # Soft blue base LED bar
-    S(box(f"spk_led_{side}", (0.076, 0.095, 0.005), (spx, spy, DZ + 0.003), m_spk_blue, rot=(0, 0, yaw)))
+    S(box(f"spk_led_{side}", (0.074, 0.092, 0.005), (spx, spy, DZ + 0.003), m_spk_blue, rot=(0, 0, yaw)))
 
 
 # ---------------------------------------------------------------------------
-# 9. Homelab Corner: ZimaBoard Fanless Server, Network Switch & Raspberry Pi Cyberdeck (Tolu)
+# 9. Homelab (Left Under Lamp: 1.5x ZimaBoard + Switch) & Right Desk (1.5x Cyberdeck Tolu)
 # ---------------------------------------------------------------------------
-# ZimaBoard single-board server (silver aluminum chassis + black finned heatsink top + blinking LED)
-ZX, ZY = -0.68, 0.43
-ZW, ZD, ZH = 0.145, 0.092, 0.036
-S(box("zima_body", (ZW, ZD, ZH * 0.58), (ZX, ZY, DZ + ZH * 0.29), m_silver, bevel=0.003, rot=(0, 0, 0.14)))
-# 13 extruded dark gunmetal heatsink fins along the top
-for fi in range(13):
-    off = (fi - 6) * 0.0102
-    fx = ZX + off * math.cos(0.14)
-    fy = ZY + off * math.sin(0.14)
-    S(box(f"zima_fin_{fi}", (0.0055, ZD * 0.92, ZH * 0.48), (fx, fy, DZ + ZH * 0.78), m_gunmetal, bevel=0.001, rot=(0, 0, 0.14)))
+# 1.5x Scaled ZimaBoard single-board server placed directly in the warm golden desk-lamp pool!
+ZX, ZY = -0.71, 0.34
+Z_YAW = 0.22
+ZW, ZD, ZH = 0.218, 0.138, 0.054
+S(box("zima_body", (ZW, ZD, ZH * 0.58), (ZX, ZY, DZ + ZH * 0.29), m_silver, bevel=0.004, rot=(0, 0, Z_YAW)))
+# 15 extruded dark gunmetal heatsink fins along the top
+for fi in range(15):
+    off = (fi - 7) * 0.0134
+    fx = ZX + off * math.cos(Z_YAW)
+    fy = ZY + off * math.sin(Z_YAW)
+    S(box(f"zima_fin_{fi}", (0.0072, ZD * 0.92, ZH * 0.48), (fx, fy, DZ + ZH * 0.78), m_gunmetal, bevel=0.0015, rot=(0, 0, Z_YAW)))
 # Front RJ45 & USB ports + amber/green status LEDs
-z_front_x = ZX + math.sin(0.14) * (ZD / 2 + 0.001)
-z_front_y = ZY - math.cos(0.14) * (ZD / 2 + 0.001)
-S(box("zima_led_amber", (0.005, 0.003, 0.004), (z_front_x - 0.045, z_front_y, DZ + 0.012), m_led_amber, rot=(0, 0, 0.14)))
-S(box("zima_led_green", (0.005, 0.003, 0.004), (z_front_x - 0.034, z_front_y, DZ + 0.012), m_led_green, rot=(0, 0, 0.14)))
+z_front_x = ZX + math.sin(Z_YAW) * (ZD / 2 + 0.0015)
+z_front_y = ZY - math.cos(Z_YAW) * (ZD / 2 + 0.0015)
+S(box("zima_led_amber", (0.0075, 0.004, 0.006), (z_front_x - 0.068 * math.cos(Z_YAW), z_front_y - 0.068 * math.sin(Z_YAW), DZ + 0.018), m_led_amber, rot=(0, 0, Z_YAW)))
+S(box("zima_led_green", (0.0075, 0.004, 0.006), (z_front_x - 0.051 * math.cos(Z_YAW), z_front_y - 0.051 * math.sin(Z_YAW), DZ + 0.018), m_led_green, rot=(0, 0, Z_YAW)))
 for pi_port in range(2):
-    px_off = 0.005 + pi_port * 0.024
+    px_off = 0.010 + pi_port * 0.034
     S(
         box(
             f"zima_eth_{pi_port}",
-            (0.017, 0.006, 0.014),
-            (z_front_x + px_off * math.cos(0.14), z_front_y + px_off * math.sin(0.14), DZ + 0.012),
+            (0.024, 0.008, 0.020),
+            (z_front_x + px_off * math.cos(Z_YAW), z_front_y + px_off * math.sin(Z_YAW), DZ + 0.018),
             m_charcoal,
-            rot=(0, 0, 0.14),
+            rot=(0, 0, Z_YAW),
         )
     )
 
-# 5-Port Metal Gigabit Network Switch right behind ZimaBoard + Ethernet patch cables
-NX_SW, NY_SW = -0.74, 0.57
-S(box("net_switch_body", (0.155, 0.088, 0.027), (NX_SW, NY_SW, DZ + 0.0135), m_gunmetal, bevel=0.003, rot=(0, 0, 0.08)))
+# Scaled 5-Port Metal Gigabit Network Switch right behind ZimaBoard + Ethernet patch cables
+NX_SW, NY_SW = -0.74, 0.54
+S(box("net_switch_body", (0.205, 0.116, 0.036), (NX_SW, NY_SW, DZ + 0.018), m_gunmetal, bevel=0.004, rot=(0, 0, 0.10)))
 for sp_i in range(5):
-    off = -0.050 + sp_i * 0.025
-    sx_p = NX_SW + off * math.cos(0.08) + math.sin(0.08) * 0.044
-    sy_p = NY_SW + off * math.sin(0.08) - math.cos(0.08) * 0.044
-    S(box(f"switch_port_{sp_i}", (0.016, 0.005, 0.013), (sx_p, sy_p, DZ + 0.013), m_charcoal, rot=(0, 0, 0.08)))
+    off = -0.066 + sp_i * 0.033
+    sx_p = NX_SW + off * math.cos(0.10) + math.sin(0.10) * 0.058
+    sy_p = NY_SW + off * math.sin(0.10) - math.cos(0.10) * 0.058
+    S(box(f"switch_port_{sp_i}", (0.021, 0.006, 0.017), (sx_p, sy_p, DZ + 0.017), m_charcoal, rot=(0, 0, 0.10)))
     if sp_i in (0, 1, 3):
-        S(box(f"switch_led_{sp_i}", (0.004, 0.003, 0.003), (sx_p, sy_p - 0.001, DZ + 0.022), m_led_green if sp_i != 1 else m_led_amber))
+        S(box(f"switch_led_{sp_i}", (0.0055, 0.004, 0.004), (sx_p, sy_p - 0.001, DZ + 0.029), m_led_green if sp_i != 1 else m_led_amber))
 
-# Braided Ethernet patch cables connecting Switch -> ZimaBoard -> Pi Cyberdeck
+# Braided Ethernet patch cable connecting Switch -> ZimaBoard
 S(
     bezier_tube(
         "eth_cable_zima",
-        [(NX_SW - 0.02, NY_SW - 0.045, DZ + 0.012), (-0.78, 0.49, DZ + 0.018), (z_front_x + 0.005, z_front_y - 0.01, DZ + 0.012)],
-        0.0032,
+        [(NX_SW - 0.03, NY_SW - 0.058, DZ + 0.016), (-0.82, 0.45, DZ + 0.022), (z_front_x + 0.010 * math.cos(Z_YAW), z_front_y - 0.012, DZ + 0.018)],
+        0.0042,
         m_wrist_blue,
     )
 )
 
-# Raspberry Pi Cyberdeck ("Tolu") on left side of green cutting mat
-PIX, PIY = -0.34, 0.36
-PI_YAW = 0.20
-S(box("cyberdeck_base", (0.118, 0.086, 0.018), (PIX, PIY, DZ + 0.0125), m_charcoal, bevel=0.003, rot=(0, 0, PI_YAW)))
-S(box("pi_pcb", (0.088, 0.058, 0.004), (PIX - 0.006, PIY - 0.006, DZ + 0.023), m_pcb_green, rot=(0, 0, PI_YAW)))
-S(box("pi_usb_stack", (0.018, 0.036, 0.016), (PIX + 0.036, PIY - 0.008, DZ + 0.031), m_silver, bevel=0.0015, rot=(0, 0, PI_YAW)))
-S(box("pi_gpio", (0.052, 0.006, 0.008), (PIX - 0.012, PIY + 0.016, DZ + 0.028), m_brass, rot=(0, 0, PI_YAW)))
-S(box("pi_pwr_led", (0.004, 0.004, 0.003), (PIX - 0.044, PIY - 0.022, DZ + 0.026), m_kb_red_glow))
+# 1.5x Scaled Raspberry Pi Cyberdeck ("Tolu") moved into the open RIGHT side of the desk!
+PIX, PIY = 0.54, 0.25
+PI_YAW = -0.32  # Angled naturally toward the chair/viewer on the right side
+S(box("cyberdeck_base", (0.178, 0.130, 0.027), (PIX, PIY, DZ + 0.0185), m_charcoal, bevel=0.0045, rot=(0, 0, PI_YAW)))
+cp_ca, cp_sa = math.cos(PI_YAW), math.sin(PI_YAW)
 
-# Angled mini cyberdeck screen housing + glowing Tolu face
-SCR_TILT = math.radians(68)
-tolu_rot = (SCR_TILT, 0.0, PI_YAW)
-S(box("cyberdeck_hood", (0.098, 0.014, 0.064), (PIX, PIY + 0.020, DZ + 0.052), m_charcoal, bevel=0.003, rot=(math.radians(-22), 0, PI_YAW)))
-tolu_nrm = Vector((-math.sin(PI_YAW), -math.cos(PI_YAW), 0.36)).normalized()
+
+def pi_pt(lx, ly, lz):
+    return (PIX + lx * cp_ca - ly * cp_sa, PIY + lx * cp_sa + ly * cp_ca, DZ + lz)
+
+
+S(box("pi_pcb", (0.132, 0.088, 0.006), pi_pt(-0.008, -0.008, 0.034), m_pcb_green, rot=(0, 0, PI_YAW)))
+S(box("pi_usb_stack", (0.027, 0.054, 0.024), pi_pt(0.054, -0.012, 0.046), m_silver, bevel=0.002, rot=(0, 0, PI_YAW)))
+S(box("pi_gpio", (0.078, 0.009, 0.012), pi_pt(-0.016, 0.024, 0.042), m_brass, rot=(0, 0, PI_YAW)))
+S(box("pi_pwr_led", (0.006, 0.006, 0.0045), pi_pt(-0.064, -0.032, 0.039), m_kb_red_glow, rot=(0, 0, PI_YAW)))
+
+# Angled 1.5x mini cyberdeck screen housing + glowing Tolu face
+hood_center = Vector(pi_pt(0.0, 0.028, 0.078))
+S(box("cyberdeck_hood", (0.148, 0.021, 0.096), hood_center, m_charcoal, bevel=0.0045, rot=(math.radians(-22), 0, PI_YAW)))
+tolu_nrm = Vector((math.sin(PI_YAW), -math.cos(PI_YAW), 0.36)).normalized()
 tolu_face = S(
     plane(
         "cyberdeck_screen",
-        0.084,
-        0.052,
-        Vector((PIX, PIY + 0.020, DZ + 0.052)) + tolu_nrm * 0.0085,
+        0.126,
+        0.078,
+        hood_center + tolu_nrm * 0.0125,
         (math.radians(68), 0, PI_YAW),
         m_tolu_scr,
     )
@@ -1391,8 +1389,8 @@ tolu_face = S(
 S(
     bezier_tube(
         "eth_cable_pi",
-        [(NX_SW + 0.03, NY_SW - 0.045, DZ + 0.012), (-0.54, 0.49, DZ + 0.006), (PIX + 0.042, PIY + 0.01, DZ + 0.026)],
-        0.0030,
+        [pi_pt(-0.075, 0.02, 0.028), (0.38, 0.44, DZ + 0.008), (0.10, 0.50, DZ + 0.008)],
+        0.0038,
         m_charcoal,
     )
 )
@@ -1401,15 +1399,15 @@ S(
 # ---------------------------------------------------------------------------
 # 10. Articulated Desk Lamp with Beaded Brass Pull Chain (Left Side of Desk)
 # ---------------------------------------------------------------------------
-LX, LY = -0.94, 0.33
+LX, LY = -0.95, 0.36
 J0 = Vector((LX, LY, DZ + 0.028))
-J1 = Vector((LX - 0.05, LY + 0.06, DZ + 0.37))
-J2 = Vector((LX + 0.21, LY - 0.04, DZ + 0.56))
+J1 = Vector((LX - 0.04, LY + 0.05, DZ + 0.39))
+J2 = Vector((LX + 0.24, LY - 0.05, DZ + 0.60))
 
-S(cyl("lamp_base", 0.092, 0.026, (LX, LY, DZ + 0.013), m_charcoal))
-S(cyl("lamp_collar", 0.024, 0.030, (LX, LY, DZ + 0.032), m_brass))
+S(cyl("lamp_base", 0.095, 0.026, (LX, LY, DZ + 0.013), m_charcoal))
+S(cyl("lamp_collar", 0.025, 0.030, (LX, LY, DZ + 0.032), m_brass))
 for j_idx, jp in enumerate((J0, J1, J2)):
-    S(sphere(f"lamp_joint_{j_idx}", 0.018, jp, m_brass))
+    S(sphere(f"lamp_joint_{j_idx}", 0.019, jp, m_brass))
 
 # Twin parallel articulated architect arms
 S(rod("lamp_arm1a", J0, J1, 0.0085, m_charcoal))
@@ -1417,9 +1415,9 @@ S(rod("lamp_arm1b", J0 + Vector((0.022, 0, 0)), J1 + Vector((0.022, 0, 0)), 0.00
 S(rod("lamp_arm2a", J1, J2, 0.0085, m_charcoal))
 S(rod("lamp_arm2b", J1 + Vector((0, 0, 0.024)), J2 + Vector((0, 0, 0.024)), 0.0055, m_charcoal))
 
-LAMP_DIR = Vector((0.52, -0.22, -0.82)).normalized()
-shade_pos = J2 + LAMP_DIR * 0.085
-bpy.ops.mesh.primitive_cone_add(radius1=0.098, radius2=0.038, depth=0.145, vertices=36, end_fill_type="NOTHING")
+LAMP_DIR = Vector((0.64, -0.16, -0.75)).normalized()
+shade_pos = J2 + LAMP_DIR * 0.088
+bpy.ops.mesh.primitive_cone_add(radius1=0.102, radius2=0.040, depth=0.150, vertices=36, end_fill_type="NOTHING")
 shade = bpy.context.active_object
 shade.name = "lamp_shade"
 shade.rotation_euler = (-LAMP_DIR).to_track_quat("Z", "Y").to_euler()
@@ -1432,66 +1430,66 @@ bpy.ops.object.shade_smooth()
 S(assign_mat(shade, m_charcoal))
 
 # Brass socket cap + warm glowing inner bulb (visible_shadow=False so spotlight shines unobstructed)
-S(cyl("lamp_socket_cap", 0.034, 0.048, J2 + LAMP_DIR * 0.015, m_brass, rot=(-LAMP_DIR).to_track_quat("Z", "Y").to_euler()))
+S(cyl("lamp_socket_cap", 0.035, 0.048, J2 + LAMP_DIR * 0.015, m_brass, rot=(-LAMP_DIR).to_track_quat("Z", "Y").to_euler()))
 BULB_POS = J2 + LAMP_DIR * 0.115
-bulb_obj = S(sphere("lamp_bulb", 0.030, BULB_POS, m_lamp_bulb))
+bulb_obj = S(sphere("lamp_bulb", 0.032, BULB_POS, m_lamp_bulb))
 bulb_obj.visible_shadow = False
 
 # Beaded brass pull chain hanging from the lamp socket!
-CHAIN_TOP = J2 + Vector((0.036, -0.028, -0.025))
+CHAIN_TOP = J2 + Vector((0.038, -0.028, -0.025))
 for bi in range(18):
-    bz = CHAIN_TOP.z - bi * 0.0105
+    bz = CHAIN_TOP.z - bi * 0.011
     bx_s = CHAIN_TOP.x + math.sin(bi * 0.16) * 0.0012
-    S(sphere(f"lamp_chain_bead_{bi}", 0.0033, (bx_s, CHAIN_TOP.y, bz), m_brass, segs=12, rings=10))
+    S(sphere(f"lamp_chain_bead_{bi}", 0.0036, (bx_s, CHAIN_TOP.y, bz), m_brass, segs=12, rings=10))
 # Brass acorn pull finial at bottom of chain
-S(cyl("lamp_chain_pull", 0.0068, 0.020, (CHAIN_TOP.x, CHAIN_TOP.y, CHAIN_TOP.z - 18 * 0.0105 - 0.010), m_brass, r2=0.0035, verts=16))
+S(cyl("lamp_chain_pull", 0.0072, 0.022, (CHAIN_TOP.x, CHAIN_TOP.y, CHAIN_TOP.z - 18 * 0.011 - 0.011), m_brass, r2=0.0038, verts=16))
 
 
 # ---------------------------------------------------------------------------
-# 11. Right Side of Desk: Desk Globe, Open Planner/Notebook & Coffee Mug
+# 11. 1.5x Desk Globe (Right), Open Planner/Notebook (Left-Front Under Lamp) & Coffee Mug
 # ---------------------------------------------------------------------------
-# Small desk globe (walnut base + brass meridian + procedural painted world sphere)
-GX, GY = 0.68, 0.46
-S(cyl("globe_base", 0.064, 0.018, (GX, GY, DZ + 0.009), m_wood_dark))
-S(cyl("globe_stem", 0.009, 0.048, (GX, GY, DZ + 0.036), m_brass))
-GLB_C = Vector((GX, GY, DZ + 0.156))
+# 1.5x Scaled Desk Globe (r = 0.138m -> 27.6cm diameter sphere + brass meridian + turned walnut base)
+GX, GY = 0.78, 0.45
+S(cyl("globe_base", 0.096, 0.024, (GX, GY, DZ + 0.012), m_wood_dark))
+S(cyl("globe_stem", 0.013, 0.068, (GX, GY, DZ + 0.052), m_brass))
+GLB_C = Vector((GX, GY, DZ + 0.232))
 S(
     bezier_tube(
         "globe_meridian",
         [
-            (GX, GY, DZ + 0.056),
-            (GX + 0.106, GY - 0.01, DZ + 0.105),
-            (GX + 0.108, GY - 0.01, DZ + 0.205),
-            (GX + 0.025, GY, DZ + 0.262),
+            (GX, GY, DZ + 0.082),
+            (GX + 0.158, GY - 0.015, DZ + 0.156),
+            (GX + 0.160, GY - 0.015, DZ + 0.306),
+            (GX + 0.036, GY, DZ + 0.390),
         ],
-        0.0045,
+        0.0068,
         m_brass,
     )
 )
-S(sphere("globe_sphere", 0.092, GLB_C, m_globe, rot_dummy=None) if False else sphere("globe_sphere", 0.092, GLB_C, m_globe))
-bpy.data.objects["globe_sphere"].rotation_euler = (math.radians(14), math.radians(-21), math.radians(115))
+S(sphere("globe_sphere", 0.138, GLB_C, m_globe))
+bpy.data.objects["globe_sphere"].rotation_euler = (math.radians(14), math.radians(-20), math.radians(108))
 
-# Open weekly planner / notebook + dark pen
-NBX, NBY = 0.54, 0.19
-NB_ROT = -0.19
-S(box("notebook_cover", (0.255, 0.185, 0.010), (NBX, NBY, DZ + 0.005), m_leather, bevel=0.002, rot=(0, 0, NB_ROT)))
+# Open weekly planner / notebook + dark pen placed in the warm lamp-lit left-front workspace
+NBX, NBY = -0.53, 0.15
+NB_ROT = 0.15
+S(box("notebook_cover", (0.245, 0.178, 0.010), (NBX, NBY, DZ + 0.005), m_leather, bevel=0.002, rot=(0, 0, NB_ROT)))
 for side_sgn in (-1, 1):
-    off_x = side_sgn * 0.061
+    off_x = side_sgn * 0.059
     px_n = NBX + off_x * math.cos(NB_ROT)
     py_n = NBY + off_x * math.sin(NB_ROT)
-    S(box(f"notebook_page_{side_sgn}", (0.118, 0.174, 0.008), (px_n, py_n, DZ + 0.012), m_paper, bevel=0.002, rot=(0, side_sgn * -0.025, NB_ROT)))
+    S(box(f"notebook_page_{side_sgn}", (0.114, 0.168, 0.008), (px_n, py_n, DZ + 0.012), m_paper, bevel=0.002, rot=(0, side_sgn * -0.025, NB_ROT)))
 # Brass twin-wire spiral rings along notebook spine
 for ri in range(11):
-    ry_off = (ri - 5) * 0.0145
+    ry_off = (ri - 5) * 0.014
     rx_w = NBX - ry_off * math.sin(NB_ROT)
     ry_w = NBY + ry_off * math.cos(NB_ROT)
     S(cyl(f"notebook_ring_{ri}", 0.0055, 0.003, (rx_w, ry_w, DZ + 0.017), m_brass, rot=(0, R90, NB_ROT), verts=14))
 # Pen resting diagonally across planner
-S(rod("notebook_pen", (NBX + 0.01, NBY - 0.055, DZ + 0.020), (NBX + 0.105, NBY + 0.048, DZ + 0.020), 0.0046, m_charcoal))
-S(rod("notebook_pen_tip", (NBX + 0.105, NBY + 0.048, DZ + 0.020), (NBX + 0.118, NBY + 0.061, DZ + 0.020), 0.0022, m_brass))
+S(rod("notebook_pen", (NBX - 0.01, NBY - 0.052, DZ + 0.020), (NBX + 0.088, NBY + 0.045, DZ + 0.020), 0.0046, m_charcoal))
+S(rod("notebook_pen_tip", (NBX + 0.088, NBY + 0.045, DZ + 0.020), (NBX + 0.101, NBY + 0.058, DZ + 0.020), 0.0022, m_brass))
 
-# Ceramic stoneware coffee mug (right desk front)
-MGX, MGY = 0.83, 0.24
+# Ceramic stoneware coffee mug (right desk front beside cyberdeck & globe)
+MGX, MGY = 0.87, 0.19
 bpy.ops.mesh.primitive_cylinder_add(radius=0.043, depth=0.096, location=(MGX, MGY, DZ + 0.048), vertices=36, end_fill_type="NOTHING")
 mug_wall = bpy.context.active_object
 mug_wall.name = "mug_body"
@@ -1528,12 +1526,12 @@ def build_framed_print(name, art_mat, w, h, cx, cz):
     S(plane(f"{name}_art", w, h, (cx, Y1 - 0.010, cz), (R90, 0, 0), art_mat))
 
 
-# 1) "17:00 · BUILT AFTER 5" original print (left-center above monitor)
-build_framed_print("poster_1700", m_poster1700, 0.29, 0.37, -0.44, 1.48)
-# 2) Original World Map with 6 amber pins (center above monitor)
-build_framed_print("poster_worldmap", m_postermap, 0.44, 0.31, 0.04, 1.48)
+# 1) "17:00 · BUILT AFTER 5" original print (left-center above larger ultrawide)
+build_framed_print("poster_1700", m_poster1700, 0.28, 0.35, -0.45, 1.53)
+# 2) Original World Map with 6 amber pins (centered above ultrawide)
+build_framed_print("poster_worldmap", m_postermap, 0.43, 0.30, 0.02, 1.53)
 # 3) Original Abstract Botanical print (right of map, beside window)
-build_framed_print("poster_botanical", m_posterbot, 0.26, 0.33, 0.51, 1.48)
+build_framed_print("poster_botanical", m_posterbot, 0.25, 0.32, 0.50, 1.53)
 
 # Floating walnut shelf on the upper-left wall holding books & trailing ivy planter
 SH_X, SH_Z, SH_W, SH_D = -1.04, 1.66, 0.68, 0.20
@@ -1641,15 +1639,15 @@ build_potted_plant("sill_plant", (WX0 + 0.24, Y1 - 0.07, WZ0 - 0.046), 0.056, 0.
 # Lush potted floor Monstera right of the desk
 build_potted_plant("floor_monstera", (1.24, 0.18, 0.0), 0.145, 0.27, 15, 0.34, 0.115)
 
-# Tiny desk succulent pot near homelab & monitor left speaker
-S(cyl("desk_succ_pot", 0.032, 0.048, (-0.55, 0.30, DZ + 0.024), m_ceramic, r2=0.026))
+# Tiny desk succulent pot tucked between ZimaBoard and left speaker
+S(cyl("desk_succ_pot", 0.030, 0.045, (-0.55, 0.49, DZ + 0.0225), m_ceramic, r2=0.024))
 for sk in range(8):
     sa = sk * (math.pi * 2 / 8)
     S(
         sphere(
             f"desk_succ_{sk}",
-            0.015,
-            (-0.55 + math.cos(sa) * 0.015, 0.30 + math.sin(sa) * 0.015, DZ + 0.053),
+            0.014,
+            (-0.55 + math.cos(sa) * 0.014, 0.49 + math.sin(sa) * 0.014, DZ + 0.050),
             m_leaf_mid if sk % 2 else m_leaf_bright,
             scale=(0.75, 0.75, 1.35),
         )
@@ -1657,18 +1655,18 @@ for sk in range(8):
 
 
 # ---------------------------------------------------------------------------
-# 14. Glowing Warm String Lights Draped Across Wall & Window Frame (Visible in 16:10 Frame!)
+# 14. Glowing Warm String Lights Draped Across Wall & Window Frame (Visible in Tighter Frame!)
 # ---------------------------------------------------------------------------
 STRING_PINS = [
-    (-1.46, 1.92),
-    (-0.82, 1.85),
-    (-0.18, 1.82),
-    (0.46, 1.85),
-    (WX0 - 0.02, 1.94),
-    ((WX0 + WX1) / 2, 1.88),
-    (WX1 + 0.02, 1.94),
+    (-1.42, 1.83),
+    (-0.80, 1.79),
+    (-0.18, 1.77),
+    (0.45, 1.79),
+    (WX0 - 0.02, 1.84),
+    ((WX0 + WX1) / 2, 1.79),
+    (WX1 + 0.02, 1.84),
 ]
-STRING_SAGS = [0.09, 0.085, 0.085, 0.08, 0.065, 0.065]
+STRING_SAGS = [0.068, 0.062, 0.062, 0.060, 0.055, 0.055]
 BULB_POSITIONS = []
 wire_pts = []
 for (xa, za), (xb, zb), sag in zip(STRING_PINS[:-1], STRING_PINS[1:], STRING_SAGS):
@@ -1694,10 +1692,10 @@ for idx_b, wp in enumerate(wire_pts):
 
 
 # ---------------------------------------------------------------------------
-# 15. Foreground Black Mesh Chair with Draped Black "BA5" Hoodie
+# 15. Foreground Black Mesh Chair with Clearly Legible Draped Black "BA5" Hoodie
 # ---------------------------------------------------------------------------
-CHX, CHY = -0.64, -0.46
-CH_YAW = math.radians(-26)  # Angled toward desk at front-left so BA5 hoodie & desk stay clearly visible
+CHX, CHY = -0.50, -0.04
+CH_YAW = math.radians(-10)  # Tucked at front-left of desk, facing camera squarely so "BA5" reads clearly
 
 
 def chair_pt(lx, ly, lz):
@@ -1706,49 +1704,49 @@ def chair_pt(lx, ly, lz):
 
 
 # 5-star caster base + gas lift cylinder
-S(cyl("chair_gaslift", 0.024, 0.32, (CHX, CHY, 0.23), m_charcoal))
+S(cyl("chair_gaslift", 0.024, 0.26, (CHX, CHY, 0.19), m_charcoal))
 for leg_i in range(5):
     la = CH_YAW + leg_i * (2 * math.pi / 5)
-    tip_x, tip_y = CHX + math.cos(la) * 0.29, CHY + math.sin(la) * 0.29
-    S(rod(f"chair_star_{leg_i}", (CHX, CHY, 0.085), (tip_x, tip_y, 0.052), 0.015, m_charcoal))
-    S(cyl(f"chair_wheel_{leg_i}", 0.024, 0.020, (tip_x, tip_y, 0.025), m_charcoal, rot=(0, R90, la), verts=16))
+    tip_x, tip_y = CHX + math.cos(la) * 0.27, CHY + math.sin(la) * 0.27
+    S(rod(f"chair_star_{leg_i}", (CHX, CHY, 0.075), (tip_x, tip_y, 0.048), 0.015, m_charcoal))
+    S(cyl(f"chair_wheel_{leg_i}", 0.023, 0.020, (tip_x, tip_y, 0.024), m_charcoal, rot=(0, R90, la), verts=16))
 
-# Contoured seat cushion (+Y in chair local space faces forward toward the desk)
-S(box("chair_seat", (0.48, 0.46, 0.062), chair_pt(0, 0.02, 0.43), m_chair_mesh, bevel=0.018, rot=(0, 0, CH_YAW)))
+# Contoured seat cushion (+Y in chair local space faces forward under the desk)
+S(box("chair_seat", (0.45, 0.43, 0.055), chair_pt(0, 0.02, 0.35), m_chair_mesh, bevel=0.018, rot=(0, 0, CH_YAW)))
 
-# Ergonomic mesh backrest (at local y = -0.21, facing +Y toward desk; back of chair faces camera -Y!)
-BACK_C = chair_pt(0, -0.21, 0.77)
-S(box("chair_back_frame", (0.45, 0.036, 0.56), BACK_C, m_charcoal, bevel=0.014, rot=(math.radians(-7), 0, CH_YAW)))
-S(box("chair_back_mesh", (0.39, 0.022, 0.49), chair_pt(0, -0.208, 0.77), m_chair_mesh, bevel=0.008, rot=(math.radians(-7), 0, CH_YAW)))
+# Low-back studio mesh backrest (top at z ~ 0.83m so it never blocks lamp base, ZimaBoard, or planner!)
+BACK_C = chair_pt(0, -0.19, 0.60)
+S(box("chair_back_frame", (0.43, 0.034, 0.45), BACK_C, m_charcoal, bevel=0.014, rot=(math.radians(-5), 0, CH_YAW)))
+S(box("chair_back_mesh", (0.37, 0.022, 0.39), chair_pt(0, -0.188, 0.60), m_chair_mesh, bevel=0.008, rot=(math.radians(-5), 0, CH_YAW)))
 # T-armrests
 for sx in (-1, 1):
-    S(rod(f"chair_arm_post_{sx}", chair_pt(sx * 0.24, -0.02, 0.43), chair_pt(sx * 0.25, -0.02, 0.62), 0.014, m_charcoal))
-    S(box(f"chair_arm_pad_{sx}", (0.068, 0.23, 0.024), chair_pt(sx * 0.25, 0.01, 0.63), m_charcoal, bevel=0.008, rot=(0, 0, CH_YAW)))
+    S(rod(f"chair_arm_post_{sx}", chair_pt(sx * 0.225, -0.02, 0.35), chair_pt(sx * 0.235, -0.02, 0.51), 0.013, m_charcoal))
+    S(box(f"chair_arm_pad_{sx}", (0.060, 0.21, 0.022), chair_pt(sx * 0.235, 0.01, 0.52), m_charcoal, bevel=0.008, rot=(0, 0, CH_YAW)))
 
 
 # Sculpted heavyweight black "BA5" hoodie draped organically over the chair backrest (facing camera!)
 def build_draped_hoodie():
     bm = bmesh.new()
-    nu, nv = 26, 28
+    nu, nv = 28, 28
     grid = []
     for j in range(nv + 1):
         v = j / nv  # v=0 top of chair shoulder -> v=1 bottom hem hanging down back of chair
         row = []
         for i in range(nu + 1):
             u = i / nu  # u=0..1 across width of backrest
-            # Width tapers slightly at shoulders and flares softly with folds below
-            w_half = 0.215 * (0.88 + 0.16 * math.sin(v * math.pi * 0.85))
+            w_half = 0.205 * (0.90 + 0.14 * math.sin(v * math.pi * 0.85))
             lx = (u - 0.5) * 2.0 * w_half
-            # Wrap over top edge of backrest (v < 0.16) then drape down the camera-facing rear side (local -Y)
-            if v < 0.16:
-                t_top = v / 0.16
-                lz = 1.03 + 0.038 * math.sin(t_top * math.pi)
-                ly = -0.175 - 0.072 * t_top
+            if v < 0.14:
+                t_top = v / 0.14
+                lz = 0.835 + 0.028 * math.sin(t_top * math.pi)
+                ly = -0.162 - 0.062 * t_top
             else:
-                t_body = (v - 0.16) / 0.84
-                lz = 1.03 - t_body * 0.54
-                fold = 0.018 * math.sin(u * math.pi * 5.0 + t_body * 2.2) * (0.35 + 0.65 * t_body)
-                ly = -0.247 - 0.022 * math.sin(t_body * math.pi * 0.8) + fold
+                t_body = (v - 0.14) / 0.86
+                lz = 0.835 - t_body * 0.42
+                # Smooth center print panel so cloth ridges don't pinch 'A' in "BA5"; lush folds toward sides/hem
+                center_flat = 1.0 - 0.85 * math.exp(-(((u - 0.5) / 0.24) ** 2))
+                fold = 0.016 * center_flat * math.sin(u * math.pi * 5.0 + t_body * 2.0) * (0.35 + 0.65 * t_body)
+                ly = -0.224 - 0.016 * math.sin(t_body * math.pi * 0.8) + fold
             wx, wy, wz = chair_pt(lx, ly, lz)
             row.append(bm.verts.new((wx, wy, wz)))
         grid.append(row)
@@ -1757,7 +1755,6 @@ def build_draped_hoodie():
     for j in range(nv):
         for i in range(nu):
             f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
-            # Map UV cleanly so "BA5" mark sits right on the upper back/shoulder facing camera
             uvs = [
                 (i / nu, 1.0 - j / nv),
                 ((i + 1) / nu, 1.0 - j / nv),
@@ -1775,7 +1772,7 @@ def build_draped_hoodie():
     for p in me.polygons:
         p.use_smooth = True
     sol_h = o.modifiers.new("sol", "SOLIDIFY")
-    sol_h.thickness = 0.014
+    sol_h.thickness = 0.013
     sub_h = o.modifiers.new("sub", "SUBSURF")
     sub_h.levels = 1
     sub_h.render_levels = 1
@@ -1789,19 +1786,19 @@ def build_draped_hoodie():
 
 S(build_draped_hoodie())
 
-# Soft folded hood collar at top of backrest (kept high so the mid-back "BA5" mark below it is unobstructed)
+# Compact folded hood collar along top rim so mid-back "BA5" mark sits completely unobstructed
 hood_pts = [
-    chair_pt(-0.11, -0.22, 1.055),
-    chair_pt(-0.05, -0.275, 1.005),
-    chair_pt(0.05, -0.28, 0.995),
-    chair_pt(0.11, -0.225, 1.055),
+    chair_pt(-0.098, -0.205, 0.855),
+    chair_pt(-0.042, -0.244, 0.822),
+    chair_pt(0.042, -0.246, 0.820),
+    chair_pt(0.098, -0.208, 0.855),
 ]
-S(bezier_tube("hoodie_hood_fold", hood_pts, 0.036, m_hoodie_fold, res=5))
+S(bezier_tube("hoodie_hood_fold", hood_pts, 0.026, m_hoodie_fold, res=5))
 S(
     bezier_tube(
         "hoodie_sleeve_l",
-        [chair_pt(-0.20, -0.23, 1.01), chair_pt(-0.26, -0.25, 0.80), chair_pt(-0.24, -0.22, 0.58)],
-        0.042,
+        [chair_pt(-0.19, -0.21, 0.82), chair_pt(-0.23, -0.23, 0.65), chair_pt(-0.21, -0.20, 0.48)],
+        0.034,
         m_hoodie_fold,
         res=4,
     )
@@ -1809,8 +1806,8 @@ S(
 S(
     bezier_tube(
         "hoodie_sleeve_r",
-        [chair_pt(0.20, -0.23, 1.01), chair_pt(0.25, -0.24, 0.82), chair_pt(0.22, -0.19, 0.62)],
-        0.040,
+        [chair_pt(0.19, -0.21, 0.82), chair_pt(0.22, -0.22, 0.66), chair_pt(0.20, -0.18, 0.50)],
+        0.033,
         m_hoodie_fold,
         res=4,
     )
@@ -1833,17 +1830,32 @@ bg_node = world.node_tree.nodes["Background"]
 bg_node.inputs["Color"].default_value = (0.07, 0.11, 0.22, 1.0)
 bg_node.inputs["Strength"].default_value = float(os.environ.get("AMB", "0.025"))
 
-# 1) Desk Lamp Warm Key Spotlight (2700K tungsten cone onto homelab, mat, keyboard & desk)
-LAMP_ENERGY = float(os.environ.get("LAMP", "165.0"))
-bpy.ops.object.light_add(type="SPOT", location=J2 + LAMP_DIR * 0.11)
+# 1) Desk Lamp Warm Key Spotlight (2700K tungsten cone onto 1.5x ZimaBoard, notebook, mat & keyboard)
+LAMP_ENERGY = float(os.environ.get("LAMP", "175.0"))
+LAMP_ORIGIN = J2 + LAMP_DIR * 0.11
+bpy.ops.object.light_add(type="SPOT", location=LAMP_ORIGIN)
 lamp_spot = bpy.context.active_object
 lamp_spot.name = "LampSpot"
 lamp_spot.data.energy = LAMP_ENERGY
-lamp_spot.data.color = (1.0, 0.65, 0.32)
-lamp_spot.data.spot_size = math.radians(96.0)
-lamp_spot.data.spot_blend = 0.68
+lamp_spot.data.color = (1.0, 0.66, 0.33)
+lamp_spot.data.spot_size = math.radians(108.0)
+lamp_spot.data.spot_blend = 0.72
 lamp_spot.data.shadow_soft_size = 0.045
 lamp_spot.rotation_euler = LAMP_DIR.to_track_quat("-Z", "Y").to_euler()
+lamp_spot.visible_glossy = False
+
+# Co-located wide cross-desk tungsten reach from the same lamp bulb so the 1.5x Cyberdeck & 1.5x Globe on the right are warmly lit!
+RIGHT_REACH_DIR = (Vector((0.68, 0.34, DZ + 0.10)) - LAMP_ORIGIN).normalized()
+bpy.ops.object.light_add(type="SPOT", location=LAMP_ORIGIN)
+lamp_right_reach = bpy.context.active_object
+lamp_right_reach.name = "LampRightReach"
+lamp_right_reach.data.energy = LAMP_ENERGY * 0.72
+lamp_right_reach.data.color = (1.0, 0.67, 0.35)
+lamp_right_reach.data.spot_size = math.radians(64.0)
+lamp_right_reach.data.spot_blend = 0.82
+lamp_right_reach.data.shadow_soft_size = 0.065
+lamp_right_reach.rotation_euler = RIGHT_REACH_DIR.to_track_quat("-Z", "Y").to_euler()
+lamp_right_reach.visible_glossy = False
 
 # Subtle warm shade bounce fill right under the lamp head so nearby brick & ivy glow softly
 bpy.ops.object.light_add(type="POINT", location=J2 + LAMP_DIR * 0.17)
@@ -1886,20 +1898,20 @@ for sl_x in (-0.85, 0.05, 1.05):
     sl_pt.data.shadow_soft_size = 0.16
     sl_pt.visible_glossy = False
 
-# 4) Subtle Cool Room Back-Fill behind camera + soft floor bounce so BA5 hoodie mark & checkered rug read clearly
-bpy.ops.object.light_add(type="AREA", location=(-0.35, -1.65, 1.18))
+# 4) Subtle Cool Room Back-Fill aimed gently at chair back so "BA5" hoodie mark reads crisp and clear
+bpy.ops.object.light_add(type="AREA", location=(-0.48, -1.05, 0.76))
 room_fill = bpy.context.active_object
 room_fill.name = "RoomSoftFill"
-room_fill.data.size = 1.6
-room_fill.data.energy = 3.4
-room_fill.data.color = (0.46, 0.56, 0.86)
-room_fill.rotation_euler = (math.radians(82), 0.0, math.radians(-12))
+room_fill.data.size = 1.0
+room_fill.data.energy = 3.2
+room_fill.data.color = (0.64, 0.68, 0.88)
+room_fill.rotation_euler = (math.radians(88), 0.0, math.radians(-4))
 room_fill.visible_glossy = False
 
-bpy.ops.object.light_add(type="POINT", location=(-0.15, -0.15, 0.48))
+bpy.ops.object.light_add(type="POINT", location=(-0.10, -0.15, 0.44))
 under_desk_bounce = bpy.context.active_object
 under_desk_bounce.name = "UnderDeskBounce"
-under_desk_bounce.data.energy = 3.6
+under_desk_bounce.data.energy = 1.8
 under_desk_bounce.data.color = (1.0, 0.68, 0.36)
 under_desk_bounce.data.shadow_soft_size = 0.35
 under_desk_bounce.visible_glossy = False
@@ -1925,18 +1937,18 @@ def add_camera(name, loc, target, fov_deg, use_dof=False, fstop=5.6):
     return c
 
 
-# Seated / standing-behind-chair perspective: frames BA5 chair hoodie (left foreground),
-# desk lamp + homelab + ivy (left), ultrawide + keyboard + wall prints (center),
-# globe + mug + dusk window + string lights + Monstera + checkered rug (right/floor)
-A_POS = Vector((0.10, -1.86, 1.38))
-A_TGT = Vector((-0.02, 0.34, 0.93))
+# Closer & slightly lower chair-view camera: desk fills ~90% of frame width, much less floor,
+# centered ~40%-width ultrawide monitor, crisp BA5 hoodie mark bottom-left, 1.5x ZimaBoard left,
+# and 1.5x Cyberdeck + 1.5x Globe warmly lit on the right!
+A_POS = Vector((0.02, -1.36, 1.19))
+A_TGT = Vector((0.00, 0.38, 0.99))
 FOV_A = 74.0
 FOV_B = float(os.environ.get("FOVB", "94.0"))
-B_POS = SC + Vector((0.0, -0.52, 0.0))
+B_POS = SC + Vector((0.0, -0.55, 0.0))
 
 camA = add_camera("CamA", A_POS, A_TGT, FOV_A, use_dof=False)
 camB = add_camera("CamB", B_POS, SC, FOV_B, use_dof=False)
-camPreview = add_camera("CamPreview", A_POS, A_TGT, 71.0, use_dof=True, fstop=5.0)
+camPreview = add_camera("CamPreview", A_POS, A_TGT, 69.0, use_dof=True, fstop=5.2)
 
 print(f"SCENE_BUILT in {time.time() - T_START:.2f}s (objects={len(bpy.data.objects)})")
 
@@ -1978,9 +1990,9 @@ if MODE == "preview":
 # MODE 2: Phase B Push-In Camera Path Frames (CamA -> CamB)
 # ---------------------------------------------------------------------------
 if MODE == "path":
-    n_frames = int(os.environ.get("FRAMES", "36"))
+    n_frames = int(os.environ.get("FRAMES", "48"))
     res = int(os.environ.get("RES", "1080"))
-    pspp = int(os.environ.get("SPP", "40"))
+    pspp = int(os.environ.get("SPP", "44"))
     pdir = os.path.join(OUT, "path")
     os.makedirs(pdir, exist_ok=True)
     scene.render.use_persistent_data = True
@@ -2031,23 +2043,24 @@ if MODE == "path":
 # MODE 3: Phase B Final Renders (projA, projB, projA_off), room.json & Draco room.glb
 # ---------------------------------------------------------------------------
 if MODE == "final":
-    res_a = int(os.environ.get("RES_A", "2400"))
+    res_a = int(os.environ.get("RES_A", "2200"))
     res_b = int(os.environ.get("RES_B", "1920"))
-    spp = int(os.environ.get("SPP", "160"))
+    spp = int(os.environ.get("SPP", "128"))
     scene.render.use_persistent_data = True
 
     render_still(camA, res_a, res_a, spp, os.path.join(OUT, "projA.png"))
     render_still(camB, res_b, res_b, spp, os.path.join(OUT, "projB.png"))
 
-    # Lamp-off render (projA_off)
-    e_spot0, e_bnc0 = lamp_spot.data.energy, lamp_bounce.data.energy
+    # Lamp-off render (projA_off) — switches off all three desk-lamp light components
+    e_spot0, e_reach0, e_bnc0 = lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy
     lamp_spot.data.energy = 0.0
+    lamp_right_reach.data.energy = 0.0
     lamp_bounce.data.energy = 0.0
     bulb_bsdf = m_lamp_bulb.node_tree.nodes["Principled BSDF"]
     s_bulb0 = bulb_bsdf.inputs["Emission Strength"].default_value
-    bulb_bsdf.inputs["Emission Strength"].default_value = 0.05
-    render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.85), os.path.join(OUT, "projA_off.png"))
-    lamp_spot.data.energy, lamp_bounce.data.energy = e_spot0, e_bnc0
+    bulb_bsdf.inputs["Emission Strength"].default_value = 0.04
+    render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.75), os.path.join(OUT, "projA_off.png"))
+    lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy = e_spot0, e_reach0, e_bnc0
     bulb_bsdf.inputs["Emission Strength"].default_value = s_bulb0
 
     def cam_dict(c, fov):
@@ -2128,7 +2141,11 @@ if MODE == "final":
         "duskDir": [round(v, 5) for v in DUSK_DIR],
         "lampBulb": [round(v, 5) for v in BULB_POS],
         "mugSteamOrigin": [MGX, MGY, round(DZ + 0.098, 5)],
-        "zimaLed": [round(z_front_x - 0.045, 5), round(z_front_y - 0.004, 5), round(DZ + 0.012, 5)],
+        "zimaLed": [
+            round(z_front_x - 0.068 * math.cos(Z_YAW), 5),
+            round(z_front_y - 0.068 * math.sin(Z_YAW) - 0.004, 5),
+            round(DZ + 0.018, 5),
+        ],
         "bulbs": [[round(c, 5) for c in b] for b in BULB_POSITIONS],
         "hot": {k: b for k, b in ((k, bbox_for(*v)) for k, v in hot_defs.items()) if b},
         "notes": notes_meta,
