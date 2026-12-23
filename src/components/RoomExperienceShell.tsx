@@ -219,21 +219,10 @@ export default function RoomExperienceShell({
           </button>
         </div>
 
-        {/* Bottom Prompt, Secrets Counter & Credits */}
+        {/* Bottom Prompt & Secrets Counter (credit kept in README.md and room.js/build_room.py header comments) */}
         <div id="room-hint">Click the monitor to enter — or explore the desk</div>
         <div id="secrets-counter" aria-live="polite">
           <strong>0 / 8</strong> things found
-        </div>
-        <div id="room-credits">
-          Credits: Room technique inspired by{" "}
-          <a
-            href="https://github.com/lefotugrapher/kayzee-xp"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            kayzee-xp
-          </a>{" "}
-          by Kshitiz Mittal
         </div>
 
         <div id="room-tooltip" aria-hidden="true" />
