@@ -63,7 +63,7 @@ const DISCOVERABLE_ITEMS = [
     key: "mug",
     label: "Coffee Mug — See what's currently brewing",
     shortLabel: "Coffee Mug · Currently brewing",
-    mobilePos: { left: 87, top: 60, width: 7, height: 10 },
+    mobilePos: { left: 81, top: 60, width: 7, height: 10 },
   },
 ];
 
@@ -328,10 +328,11 @@ async function initRoom() {
 
       if (isMobile) {
         Object.assign(btn.style, {
-          left: `${item.mobilePos.left}%`,
-          top: `${item.mobilePos.top}%`,
-          width: `${item.mobilePos.width}%`,
-          height: `${item.mobilePos.height}%`,
+          left: "0px",
+          top: "0px",
+          transform: `translate3d(${Math.round((item.mobilePos.left / 100) * window.innerWidth)}px, ${Math.round((item.mobilePos.top / 100) * window.innerHeight)}px, 0)`,
+          width: `${Math.max(44, Math.round((item.mobilePos.width / 100) * window.innerWidth))}px`,
+          height: `${Math.max(44, Math.round((item.mobilePos.height / 100) * window.innerHeight))}px`,
         });
       }
 
@@ -474,12 +475,12 @@ async function initRoom() {
         const anchorOverrides = {
           lamp: [-0.71, 0.31, 1.24],
           hoodie: [-0.66, -0.22, 0.64],
-          zimaboard: [-0.71, 0.34, 0.78],
+          zimaboard: [-0.70, 0.34, 0.78],
           notebook: [-0.53, 0.15, 0.765],
           monitor: [0.0, 0.452, 1.105],
           cyberdeck: [0.54, 0.25, 0.815],
           globe: [0.78, 0.45, 0.98],
-          mug: [0.87, 0.19, 0.80],
+          mug: [0.79, 0.18, 0.805],
         };
         for (const item of DISCOVERABLE_ITEMS) {
           const btn = hotspotButtons.get(item.key);
@@ -496,6 +497,8 @@ async function initRoom() {
           const py = Math.round(topOff + uv[1] * side);
           const boxSize = item.key === "monitor" ? 96 : 48;
           Object.assign(btn.style, {
+            left: "0px",
+            top: "0px",
             transform: `translate3d(${px - boxSize / 2}px, ${py - boxSize / 2}px, 0)`,
             width: `${boxSize}px`,
             height: `${boxSize}px`,
@@ -626,7 +629,7 @@ async function initRoom() {
   const yieldTask = () => new Promise((r) => window.setTimeout(r, 0));
   const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> Three.js (x, y-up, -z)
   const D2R = Math.PI / 180;
-  const MAX_FOV = 69.0; // Matches approved CamPreview 69 deg inside CamA's 74 deg render
+  const MAX_FOV = 71.5; // Matches approved v8.1 CamPreview 71.5 deg inside CamA's 75.5 deg render
 
   const canvasWrap = document.getElementById("room-canvas-wrap");
   const pickDpr = () => Math.min(window.devicePixelRatio || 1, 2, Math.max(0.85, 1500 / window.innerHeight));
@@ -782,7 +785,7 @@ async function initRoom() {
       }
       float seen(sampler2D dm, vec2 uv, float fd, float b) {
         vec2 c = clamp(uv, 0.003, 0.997);
-        const float T = 1.0 / 2048.0;
+        const float T = 1.0 / 1024.0;
         float far = max(
           max(texture2D(dm, c).r, texture2D(dm, c + vec2(T, 0.0)).r),
           max(texture2D(dm, c - vec2(T, 0.0)).r, max(texture2D(dm, c + vec2(0.0, T)).r, texture2D(dm, c - vec2(0.0, T)).r))
@@ -898,8 +901,8 @@ async function initRoom() {
 
   const depthOverrideMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   function renderDepthFrom(cam) {
-    const rt = new THREE.WebGLRenderTarget(1536, 1536, {
-      depthTexture: new THREE.DepthTexture(1536, 1536, THREE.UnsignedIntType),
+    const rt = new THREE.WebGLRenderTarget(1024, 1024, {
+      depthTexture: new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType),
     });
     rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter;
     scene.overrideMaterial = depthOverrideMat;
@@ -1361,19 +1364,19 @@ async function initRoom() {
   }
   hotBoxes.sort((a, b) => a.vol - b.vol);
 
-  // Tight non-overlapping 3D focus boxes so adjacent props (e.g. globe vs cyberdeck, lamp vs zimaboard/notebook) never overlap in 2D
+  // Tight non-overlapping 3D focus boxes so adjacent props (e.g. globe vs cyberdeck/mug/bull, lamp vs headphones/zimaboard/notebook) never overlap in 2D
   const HOT_BOX_OVERRIDES = {
     monitor: [
       [-0.43, 0.445, 0.89],
       [0.43, 0.52, 1.30],
     ],
     globe: [
-      [0.675, 0.35, 0.86],
+      [0.675, 0.35, 0.87],
       [0.955, 0.61, 1.18],
     ],
     lamp: [
-      [-0.95, 0.21, 0.89],
-      [-0.55, 0.43, 1.40],
+      [-0.95, 0.24, 0.99],
+      [-0.55, 0.46, 1.40],
     ],
     hoodie: [
       [-0.86, -0.35, 0.51],
@@ -1746,15 +1749,21 @@ async function initRoom() {
     });
   };
 
-  // Lazy-stream projB on idle; warm push-in film on first user interaction or after 3.2s idle so initial load stays ultra-light (~543 KB)
-  loadRawDisplayTex("projB")
-    .then((t) => {
-      roomMat.uniforms.tB.value = t;
-      roomMat.uniforms.uHasB.value = 1;
-      kick();
-    })
-    .catch(() => {});
+  // Lazy-stream projB, push-in film & projA_off on first user pointer/keyboard activity (with gentle idle fallbacks) so initial load stays ultra-fast!
+  let projBStarted = false;
+  function ensureProjBTexture() {
+    if (projBStarted) return;
+    projBStarted = true;
+    loadRawDisplayTex("projB")
+      .then((t) => {
+        roomMat.uniforms.tB.value = t;
+        roomMat.uniforms.uHasB.value = 1;
+        kick();
+      })
+      .catch(() => {});
+  }
   const warmFilmsOnce = () => {
+    ensureProjBTexture();
     preloadFilms();
     window.removeEventListener("pointermove", warmFilmsOnce);
     window.removeEventListener("pointerdown", warmFilmsOnce);
@@ -1763,8 +1772,9 @@ async function initRoom() {
   window.addEventListener("pointermove", warmFilmsOnce, { passive: true, once: true });
   window.addEventListener("pointerdown", warmFilmsOnce, { passive: true, once: true });
   window.addEventListener("keydown", warmFilmsOnce, { passive: true, once: true });
-  window.setTimeout(warmFilmsOnce, 3200);
-  window.setTimeout(ensureLampOffTexture, 3600);
+  window.setTimeout(ensureProjBTexture, 6500);
+  window.setTimeout(warmFilmsOnce, 7200);
+  window.setTimeout(ensureLampOffTexture, 8000);
 
   // Pointer raycasting + subtle mouse parallax
   const mouseNorm = new THREE.Vector2(0, 0);
@@ -1779,14 +1789,30 @@ async function initRoom() {
     "poster_1700",
     "poster_worldmap",
     "poster_botanical",
+    "bull",
+    "headphones",
+    "medal",
+    "sketch_server",
+    "sketch_palm",
+    "ringlight",
+    "dumbbells",
+    "shoes",
   ]);
 
   const EXTRA_TIPS = {
-    keyboard: "Mechanical Keyboard · Click to enter portfolio",
+    keyboard: "Mechanical Keyboard · Coiled cable & RGB underglow",
     badge: "ID Badge · 9-to-5 identity & access experience",
     poster_1700: "17:00 · Built After 5 studio print",
-    poster_worldmap: "World Map · 5 countries lived, 30+ visited",
+    poster_worldmap: "Travel Wall · 5 countries lived, 30+ visited",
     poster_botanical: "Botanical study · Tech + nature",
+    bull: "Desk Plush Bull · Real room companion",
+    headphones: "Studio Headphones · Late-night focus playlist",
+    medal: "Race Medal & Trophy · Distance running",
+    sketch_server: "Taped Sketch · Homelab rack diagram",
+    sketch_palm: "Taped Sketch · Coastal run & palms",
+    ringlight: "Creator Ring Light · Tech content (@adriandior1)",
+    dumbbells: "Hex Dumbbells · Post-work training",
+    shoes: "Running Shoes · Miles after 5",
   };
 
   function pickRoomObject(clientX, clientY) {
@@ -1852,6 +1878,20 @@ async function initRoom() {
       triggerObjectAction("globe");
     } else if (k === "poster_botanical") {
       showToast("Original botanical print — balancing homelab hardware with trailing ivy.", 2800);
+    } else if (k === "bull") {
+      showToast("Plush desk bull — a real fixture from my desk corner, keeping watch over late-night builds.", 3200);
+    } else if (k === "headphones") {
+      showToast("Over-ear studio headphones — dialed in for after-hours coding sessions.", 2800);
+    } else if (k === "medal" || k === "shoes") {
+      showToast("Distance running — logging miles to clear my head between 9-to-5 IT and building after 5.", 3200);
+    } else if (k === "dumbbells") {
+      showToast("Hex dumbbells under the desk — keeping fitness right beside the homelab.", 2800);
+    } else if (k === "sketch_server") {
+      triggerObjectAction("zimaboard");
+    } else if (k === "sketch_palm") {
+      triggerObjectAction("globe");
+    } else if (k === "ringlight") {
+      showToast("Creator tripod & ring light — filming tech & identity content after hours (@adriandior1).", 3400);
     }
   });
 
@@ -1902,7 +1942,7 @@ async function initRoom() {
   let tPrev = tStart;
   let running = false;
   let firstPaint = true;
-  let halfRateToggle = false;
+  let lastIdleRenderAt = 0;
   let lipCur = 0;
   const tmpLook = new THREE.Vector3();
   const tmpParallax = new THREE.Vector3();
@@ -1916,10 +1956,14 @@ async function initRoom() {
   }
 
   function tick(now) {
-    // Half-rate idle tick when pointer is resting in chair view (saves laptop battery/GPU on Iris Xe)
-    if (!firstPaint && !zoom && !zoomed && now - lastInputAt > 1800 && (halfRateToggle = !halfRateToggle)) {
-      window.requestAnimationFrame(tick);
-      return;
+    // Low-power 12 fps ambient tick when pointer is resting in chair view; instant full-rate 60-120 fps on any pointer/zoom activity!
+    const lampSettling = Math.abs(lampTarget - lampCur) > 0.005;
+    if (!firstPaint && !zoom && !zoomed && !lampSettling && now - lastInputAt > 1200) {
+      if (now - lastIdleRenderAt < 82) {
+        window.requestAnimationFrame(tick);
+        return;
+      }
+      lastIdleRenderAt = now;
     }
 
     const dt = Math.min(0.05, (now - tPrev) / 1000);

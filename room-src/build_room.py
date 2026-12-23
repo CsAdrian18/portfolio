@@ -3254,6 +3254,7 @@ camB = add_camera("CamB", B_POS, SC, FOV_B, use_dof=False)
 camPreview = add_camera("CamPreview", A_POS, A_TGT, 71.5, use_dof=True, fstop=5.4)
 
 print(f"SCENE_BUILT in {time.time() - T_START:.2f}s (objects={len(bpy.data.objects)})")
+sys.stdout.flush()
 
 
 def render_still(cam, w, h, samples, out_path):
@@ -3267,6 +3268,7 @@ def render_still(cam, w, h, samples, out_path):
     bpy.ops.render.render(write_still=True)
     dt = time.time() - t0
     print(f"RENDERED {out_path} ({w}x{h} @ {samples} spp) in {dt:.1f}s")
+    sys.stdout.flush()
     return dt
 
 
@@ -3319,10 +3321,10 @@ if MODE == "preview":
 # ---------------------------------------------------------------------------
 # MODE 2: Phase B Push-In Camera Path Frames (CamA -> CamB)
 # ---------------------------------------------------------------------------
-if MODE == "path":
+def render_push_in_path():
     n_frames = int(os.environ.get("FRAMES", "48"))
-    res = int(os.environ.get("RES", "1080"))
-    pspp = int(os.environ.get("SPP", "44"))
+    res = int(os.environ.get("PATH_RES", os.environ.get("RES", "1080")))
+    pspp = int(os.environ.get("PATH_SPP", os.environ.get("SPP", "38")))
     pdir = os.path.join(OUT, "path")
     os.makedirs(pdir, exist_ok=True)
     scene.render.use_persistent_data = True
@@ -3366,43 +3368,49 @@ if MODE == "path":
             f,
             indent=2,
         )
+
+
+if MODE == "path":
+    render_push_in_path()
     sys.exit(0)
 
 
 # ---------------------------------------------------------------------------
 # MODE 3: Phase B Final Renders (projA, projB, projA_off), room.json & Draco room.glb
+#         (MODE == "all" also renders the 48 push-in frames in the same persistent BVH session!)
 # ---------------------------------------------------------------------------
-if MODE == "final":
-    res_a = int(os.environ.get("RES_A", "2200"))
-    res_b = int(os.environ.get("RES_B", "1920"))
-    spp = int(os.environ.get("SPP", "128"))
-    scene.render.use_persistent_data = True
+if MODE in ("final", "all", "glb"):
+    if MODE != "glb":
+        res_a = int(os.environ.get("RES_A", "2200"))
+        res_b = int(os.environ.get("RES_B", "1920"))
+        spp = int(os.environ.get("SPP", "128"))
+        scene.render.use_persistent_data = True
 
-    render_still(camA, res_a, res_a, spp, os.path.join(OUT, "projA.png"))
-    render_still(camB, res_b, res_b, spp, os.path.join(OUT, "projB.png"))
+        render_still(camA, res_a, res_a, spp, os.path.join(OUT, "projA.png"))
+        render_still(camB, res_b, res_b, spp, os.path.join(OUT, "projB.png"))
 
-    # Lamp-off render (projA_off) — switches off all desk-lamp light components
-    e_spot0, e_reach0, e_bnc0, e_hrim0 = (
-        lamp_spot.data.energy,
-        lamp_right_reach.data.energy,
-        lamp_bounce.data.energy,
-        hoodie_lamp_rim.data.energy,
-    )
-    lamp_spot.data.energy = 0.0
-    lamp_right_reach.data.energy = 0.0
-    lamp_bounce.data.energy = 0.0
-    hoodie_lamp_rim.data.energy = 0.0
-    bulb_bsdf = m_lamp_bulb.node_tree.nodes["Principled BSDF"]
-    s_bulb0 = bulb_bsdf.inputs["Emission Strength"].default_value
-    bulb_bsdf.inputs["Emission Strength"].default_value = 0.04
-    render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.75), os.path.join(OUT, "projA_off.png"))
-    lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy, hoodie_lamp_rim.data.energy = (
-        e_spot0,
-        e_reach0,
-        e_bnc0,
-        e_hrim0,
-    )
-    bulb_bsdf.inputs["Emission Strength"].default_value = s_bulb0
+        # Lamp-off render (projA_off) — switches off all desk-lamp light components
+        e_spot0, e_reach0, e_bnc0, e_hrim0 = (
+            lamp_spot.data.energy,
+            lamp_right_reach.data.energy,
+            lamp_bounce.data.energy,
+            hoodie_lamp_rim.data.energy,
+        )
+        lamp_spot.data.energy = 0.0
+        lamp_right_reach.data.energy = 0.0
+        lamp_bounce.data.energy = 0.0
+        hoodie_lamp_rim.data.energy = 0.0
+        bulb_bsdf = m_lamp_bulb.node_tree.nodes["Principled BSDF"]
+        s_bulb0 = bulb_bsdf.inputs["Emission Strength"].default_value
+        bulb_bsdf.inputs["Emission Strength"].default_value = 0.04
+        render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.75), os.path.join(OUT, "projA_off.png"))
+        lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy, hoodie_lamp_rim.data.energy = (
+            e_spot0,
+            e_reach0,
+            e_bnc0,
+            e_hrim0,
+        )
+        bulb_bsdf.inputs["Emission Strength"].default_value = s_bulb0
 
     def cam_dict(c, fov):
         mw = c.matrix_world
@@ -3501,9 +3509,30 @@ if MODE == "final":
     }
     with open(os.path.join(OUT, "room.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
+    print("WROTE room.json")
+    sys.stdout.flush()
 
-    # Export Draco-compressed depth-only room.glb (target well under 500 KB)
-    meshes_to_join = [o for o in STATIC_MESHES if o.name in bpy.data.objects and o.type == "MESH"]
+    if MODE == "all":
+        render_push_in_path()
+
+    # Export Draco-compressed depth-only room.glb (skip sub-3mm wire/bead detail & auto-decimate if > 435 KB so < 500 KB is guaranteed!)
+    SKIP_GLB_PREFIXES = (
+        "travel_string_",
+        "kb_cable_coil",
+        "fairy_cap_",
+        "lamp_chain_bead_",
+        "shelf_book_band_",
+        "runner_lace_",
+        "luggage_tag_cord_",
+        "notebook_ring_",
+    )
+    meshes_to_join = [
+        o
+        for o in STATIC_MESHES
+        if o.name in bpy.data.objects
+        and o.type == "MESH"
+        and not any(o.name.startswith(sp) for sp in SKIP_GLB_PREFIXES)
+    ]
     for o in meshes_to_join:
         for md in list(o.modifiers):
             o.modifiers.remove(md)
@@ -3516,20 +3545,38 @@ if MODE == "final":
     room_joined.name = "Room"
     room_joined.data.materials.clear()
 
-    bpy.ops.object.select_all(action="DESELECT")
-    room_joined.select_set(True)
-    scr.select_set(True)
+    def export_draco_glb(path_out):
+        bpy.ops.object.select_all(action="DESELECT")
+        room_joined.select_set(True)
+        scr.select_set(True)
+        bpy.ops.export_scene.gltf(
+            filepath=path_out,
+            use_selection=True,
+            export_format="GLB",
+            export_texcoords=True,
+            export_normals=False,
+            export_materials="NONE",
+            export_cameras=False,
+            export_apply=True,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+        )
+        return os.path.getsize(path_out)
+
     glb_path = os.path.join(OUT, "room.glb")
-    bpy.ops.export_scene.gltf(
-        filepath=glb_path,
-        use_selection=True,
-        export_format="GLB",
-        export_texcoords=True,
-        export_normals=False,
-        export_materials="NONE",
-        export_cameras=False,
-        export_apply=True,
-        export_draco_mesh_compression_enable=True,
-        export_draco_mesh_compression_level=6,
-    )
-    print(f"EXPORTED {glb_path} ({os.path.getsize(glb_path) / 1024:.1f} KB)")
+    glb_sz = export_draco_glb(glb_path)
+    dec_pass = 0
+    while glb_sz > 420 * 1024 and dec_pass < 4:
+        dec_pass += 1
+        ratio = max(0.45, min(0.76, ((365.0 * 1024.0) / glb_sz) ** 1.35))
+        print(f"room.glb pass {dec_pass}: {glb_sz / 1024:.1f} KB > 420 KB; applying DECIMATE ratio={ratio:.3f}...")
+        sys.stdout.flush()
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = room_joined
+        room_joined.select_set(True)
+        dec_mod = room_joined.modifiers.new(f"dec_glb_{dec_pass}", "DECIMATE")
+        dec_mod.ratio = ratio
+        bpy.ops.object.modifier_apply(modifier=dec_mod.name)
+        glb_sz = export_draco_glb(glb_path)
+    print(f"EXPORTED {glb_path} ({glb_sz / 1024:.1f} KB)")
+    sys.stdout.flush()

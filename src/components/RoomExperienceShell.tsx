@@ -30,7 +30,7 @@ export default function RoomExperienceShell({
 
     const script = document.createElement("script");
     script.type = "module";
-    script.src = `/room/room.js?v=8.5`;
+    script.src = `/room/room.js?v=8.9`;
     script.dataset.adrianRoomJs = "1";
     document.body.appendChild(script);
 
