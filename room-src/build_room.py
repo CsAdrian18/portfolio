@@ -1,4 +1,4 @@
-# Portfolio v8.1 — "Adrian's Room" (100% Procedural Blender 5.x Lived-In Studio Scene)
+# Portfolio v8.2 — "Adrian's Room" (100% Procedural Blender 5.x Lived-In Studio Scene)
 # Builds the entire dusk/after-hours studio room from Python code (zero .blend or third-party assets).
 #
 # Credits: Two-viewpoint Blender camera projection + push-in film technique inspired by
@@ -241,7 +241,7 @@ def build_monitor_screen_tex():
     arr[38:40, :] = np.array([0.10, 0.14, 0.22], np.float32)
     arr[13:25, 24:36] = np.array([0.92, 0.65, 0.28], np.float32)  # amber dot
     draw_pixel_text(arr, "ADRIAN STUDIO", 48, 12, 2, (0.86, 0.83, 0.76))
-    draw_pixel_text(arr, "FL : AFTER 5", w - 210, 12, 2, (0.92, 0.66, 0.31))
+    draw_pixel_text(arr, "AFTER 5", w - 140, 12, 2, (0.92, 0.66, 0.31))
 
     # Left main terminal window
     tx0, ty0, tx1, ty1 = 56, 76, 980, 636
@@ -460,7 +460,7 @@ def build_poster_1700_tex():
 
     paper[650:656, w // 2 - 190 : w // 2 + 190] = rust
     draw_pixel_text(paper, "BUILT AFTER 5", 224, 698, 5, ink, spacing=1)
-    draw_pixel_text(paper, "STUDIO : FL", 286, 756, 4, (0.34, 0.32, 0.29), spacing=1)
+    draw_pixel_text(paper, "STUDIO", 328, 756, 4, (0.34, 0.32, 0.29), spacing=1)
     return make_image("poster1700Tex", paper)
 
 
@@ -933,6 +933,354 @@ def build_sketch_palm_runner_tex():
     _draw_seg(paper, 350, 364, 316, 380, 2.5, ink)
     _draw_seg(paper, 316, 380, 306, 364, 2.4, ink)
     return make_image("sketchPalmRunnerTex", paper)
+
+
+# ---------------------------------------------------------------------------
+# 2b. v8.2 TrueType-to-NumPy 4x-MSAA Font Rasterizer + Sticky Notes, Race Bib,
+#     Sports Watchface & Original Music Poster ("After 5, the music's louder.")
+# ---------------------------------------------------------------------------
+TTF_HAND = "C:/Windows/Fonts/segoeprb.ttf"
+TTF_SANS = "C:/Windows/Fonts/arialbd.ttf"
+TTF_SERIF = "C:/Windows/Fonts/georgiab.ttf"
+_LOADED_FONTS = {}
+_FONT_REF_H = {}
+
+
+def _get_blender_font(ttf_path):
+    if ttf_path and os.path.exists(ttf_path):
+        if ttf_path not in _LOADED_FONTS:
+            _LOADED_FONTS[ttf_path] = bpy.data.fonts.load(ttf_path)
+        return _LOADED_FONTS[ttf_path]
+    return None
+
+
+def _font_text_triangles(text, ttf_path):
+    fnt = _get_blender_font(ttf_path)
+    cu = bpy.data.curves.new("_tmp_ttf_cu", type="FONT")
+    cu.dimensions = "2D"
+    cu.fill_mode = "BOTH"
+    cu.resolution_u = 6
+    if fnt is not None:
+        cu.font = fnt
+    cu.body = text
+    cu.size = 1.0
+    cu.align_x = "LEFT"
+    cu.align_y = "BOTTOM"
+    tobj = bpy.data.objects.new("_tmp_ttf_obj", cu)
+    bpy.context.collection.objects.link(tobj)
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tobj.evaluated_get(deps))
+    me.calc_loop_triangles()
+    if len(me.vertices) > 0 and len(me.loop_triangles) > 0:
+        v2 = np.array([[v.co.x, v.co.y] for v in me.vertices], dtype=np.float32)
+        tris = np.array([[lt.vertices[0], lt.vertices[1], lt.vertices[2]] for lt in me.loop_triangles], dtype=np.int32)
+    else:
+        v2 = np.zeros((0, 2), dtype=np.float32)
+        tris = np.zeros((0, 3), dtype=np.int32)
+    bpy.data.objects.remove(tobj, do_unlink=True)
+    bpy.data.curves.remove(cu)
+    bpy.data.meshes.remove(me)
+    return v2, tris
+
+
+def _get_font_ref_height(ttf_path):
+    key = ttf_path or "_default"
+    if key not in _FONT_REF_H:
+        v_ref, _ = _font_text_triangles("Hg", ttf_path)
+        _FONT_REF_H[key] = float(max(0.45, v_ref[:, 1].max() - v_ref[:, 1].min())) if len(v_ref) else 0.85
+    return _FONT_REF_H[key]
+
+
+def draw_ttf_line(
+    arr,
+    text,
+    cx_px,
+    cy_px,
+    target_h_px,
+    max_w_px,
+    color,
+    ttf_path=TTF_SANS,
+    bold_dilate=0,
+    icon=None,
+    tilt_deg=0.0,
+):
+    """4x-supersampled TrueType text rasterizer directly onto an (H, W, 3) NumPy texture,
+    with optional crisp vector Sharpie icon ('check', 'arrow', 'lock') placed cleanly at line end."""
+    h, w, _ = arr.shape
+    v2, tris = _font_text_triangles(text, ttf_path)
+    if len(v2) == 0 or len(tris) == 0:
+        return
+    ref_h = _get_font_ref_height(ttf_path)
+    xmin, ymin = v2.min(axis=0)
+    xmax, ymax = v2.max(axis=0)
+    bw = max(1e-4, float(xmax - xmin))
+
+    icon_extra_units = 0.0
+    if icon == "check":
+        icon_extra_units = ref_h * 0.88
+    elif icon == "arrow":
+        icon_extra_units = ref_h * 0.92
+    elif icon == "lock":
+        icon_extra_units = ref_h * 0.86
+
+    total_units_w = bw + icon_extra_units
+    scale = float(target_h_px) / ref_h
+    if total_units_w * scale > max_w_px:
+        scale = float(max_w_px) / total_units_w
+
+    # Center combined (text + optional trailing icon) around (cx_px, cy_px)
+    x_mid = xmin + 0.5 * total_units_w
+    y_mid = 0.5 * float(ymin + ymax)
+
+    ang = math.radians(tilt_deg)
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    dx_u = (v2[:, 0] - x_mid) * scale
+    dy_u = -(v2[:, 1] - y_mid) * scale  # image Y points downward
+    rx_px = cx_px + dx_u * ca - dy_u * sa
+    ry_px = cy_px + dx_u * sa + dy_u * ca
+
+    H2, W2 = h * 2, w * 2
+    px2 = rx_px * 2.0
+    py2 = ry_px * 2.0
+    mask2 = np.zeros((H2, W2), dtype=np.float32)
+
+    for i0, i1, i2 in tris:
+        ax, ay = float(px2[i0]), float(py2[i0])
+        bx, by = float(px2[i1]), float(py2[i1])
+        cx_t, cy_t = float(px2[i2]), float(py2[i2])
+        ix0 = max(0, int(math.floor(min(ax, bx, cx_t))))
+        ix1 = min(W2, int(math.ceil(max(ax, bx, cx_t))) + 1)
+        iy0 = max(0, int(math.floor(min(ay, by, cy_t))))
+        iy1 = min(H2, int(math.ceil(max(ay, by, cy_t))) + 1)
+        if ix0 >= ix1 or iy0 >= iy1:
+            continue
+        area = (bx - ax) * (cy_t - ay) - (by - ay) * (cx_t - ax)
+        if abs(area) < 1e-4:
+            continue
+        gy, gx = np.mgrid[iy0:iy1, ix0:ix1].astype(np.float32)
+        gx += 0.5
+        gy += 0.5
+        e0 = (bx - ax) * (gy - ay) - (by - ay) * (gx - ax)
+        e1 = (cx_t - bx) * (gy - by) - (cy_t - by) * (gx - bx)
+        e2 = (ax - cx_t) * (gy - cy_t) - (ay - cy_t) * (gx - cx_t)
+        if area > 0.0:
+            inside = (e0 >= -1e-3) & (e1 >= -1e-3) & (e2 >= -1e-3)
+        else:
+            inside = (e0 <= 1e-3) & (e1 <= 1e-3) & (e2 <= 1e-3)
+        mask2[iy0:iy1, ix0:ix1][inside] = 1.0
+
+    for _ in range(bold_dilate):
+        mp = np.pad(mask2, 1, mode="edge")
+        mask2 = np.maximum.reduce([mask2, mp[:-2, 1:-1], mp[2:, 1:-1], mp[1:-1, :-2], mp[1:-1, 2:]])
+
+    alpha = mask2.reshape(h, 2, w, 2).mean(axis=(1, 3))[..., None]
+    col_np = np.array(color, dtype=np.float32)
+    arr[:] = arr * (1.0 - alpha) + col_np * alpha
+
+    # Optional crisp hand-drawn trailing icon ('check', 'arrow', 'lock')
+    if icon:
+        ic_local_x = (xmax + 0.56 * icon_extra_units - x_mid) * scale
+        ic_x = cx_px + ic_local_x * ca
+        ic_y = cy_px + ic_local_x * sa
+        ih = ref_h * scale
+        sw = max(2.8, ih * 0.095)
+        if icon == "check":
+            _draw_seg(arr, ic_x - ih * 0.24, ic_y + ih * 0.04, ic_x - ih * 0.06, ic_y + ih * 0.24, sw, color)
+            _draw_seg(arr, ic_x - ih * 0.06, ic_y + ih * 0.24, ic_x + ih * 0.28, ic_y - ih * 0.24, sw, color)
+        elif icon == "arrow":
+            _draw_seg(arr, ic_x - ih * 0.28, ic_y, ic_x + ih * 0.24, ic_y, sw * 0.92, color)
+            _draw_seg(arr, ic_x + ih * 0.05, ic_y - ih * 0.19, ic_x + ih * 0.25, ic_y, sw * 0.92, color)
+            _draw_seg(arr, ic_x + ih * 0.05, ic_y + ih * 0.19, ic_x + ih * 0.25, ic_y, sw * 0.92, color)
+        elif icon == "lock":
+            # Shackle arch + solid padlock body + tiny keyhole dot
+            _draw_oval_stroke(arr, ic_x, ic_y - ih * 0.14, ih * 0.15, ih * 0.19, sw * 0.78, color)
+            bx0 = max(0, int(round(ic_x - ih * 0.23)))
+            bx1 = min(w, int(round(ic_x + ih * 0.23)))
+            by0 = max(0, int(round(ic_y - ih * 0.05)))
+            by1 = min(h, int(round(ic_y + ih * 0.30)))
+            if bx0 < bx1 and by0 < by1:
+                gold_fill = np.array([0.84, 0.58, 0.16], dtype=np.float32)
+                arr[by0:by1, bx0:bx1] = gold_fill
+                b_th = max(2, int(round(sw * 0.7)))
+                arr[by0 : by0 + b_th, bx0:bx1] = col_np
+                arr[by1 - b_th : by1, bx0:bx1] = col_np
+                arr[by0:by1, bx0 : bx0 + b_th] = col_np
+                arr[by0:by1, bx1 - b_th : bx1] = col_np
+                kh_y, kh_x = int(round((by0 + by1) * 0.5)), int(round(ic_x))
+                arr[max(0, kh_y - 3) : min(h, kh_y + 4), max(0, kh_x - 2) : min(w, kh_x + 3)] = col_np
+
+
+def build_sticky_note_tex(idx, base_rgb, lines_spec):
+    """512x512 handwritten IT/identity sticky-note texture (yellow, pink, or mint) readable in chair view."""
+    w, h = 512, 512
+    rng = np.random.RandomState(310 + idx)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    paper = np.zeros((h, w, 3), dtype=np.float32) + np.array(base_rgb, dtype=np.float32)
+    # Subtle paper fiber grain + top adhesive strip + soft bottom-corner curl shading
+    grain = 0.975 + 0.05 * rng.rand(h, w, 1).astype(np.float32)
+    paper *= grain
+    paper[0:58, :] *= 0.93
+    paper[58:61, :] *= 0.89
+    curl_shade = 1.0 - 0.06 * np.clip((yy - 410.0) / 102.0, 0.0, 1.0)[..., None]
+    paper *= curl_shade
+
+    # Thin crisp outer paper edge definition so pastel note pops cleanly against bezel or brick
+    edge_col = np.array(base_rgb, dtype=np.float32) * 0.72
+    paper[0:4, :] = edge_col
+    paper[-4:, :] = edge_col
+    paper[:, 0:4] = edge_col
+    paper[:, -4:] = edge_col
+
+    ink = (0.045, 0.042, 0.048)
+    n_lines = len(lines_spec)
+    if n_lines == 2:
+        line_ys = [212.0, 356.0]
+        target_h = 114.0
+    else:
+        line_ys = [166.0, 286.0, 406.0]
+        target_h = 96.0
+
+    for li, (txt, ic) in enumerate(lines_spec):
+        jitter_deg = (-1.6 if (li + idx) % 2 == 0 else 1.4)
+        draw_ttf_line(
+            paper,
+            txt,
+            cx_px=256.0,
+            cy_px=line_ys[li],
+            target_h_px=target_h,
+            max_w_px=454.0,
+            color=ink,
+            ttf_path=TTF_HAND,
+            bold_dilate=3,
+            icon=ic,
+            tilt_deg=jitter_deg,
+        )
+    return make_image(f"stickyNoteTex_{idx}", paper)
+
+
+def build_race_bib_tex():
+    """Original runner's race bib ('CAPITAL CITY 10K' / '517', zero brand or sponsor logos)."""
+    w, h = 512, 384
+    rng = np.random.RandomState(517)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h
+
+    # Crisp Tyvek off-white paper with subtle diagonal runner-singlet crinkle folds
+    crinkle = 0.96 + 0.045 * np.sin(u * 19.0 + v * 13.0) + 0.025 * np.cos(u * 33.0 - v * 27.0)
+    noise = 0.98 + 0.04 * rng.rand(h, w).astype(np.float32)
+    paper = (np.zeros((h, w, 3), dtype=np.float32) + np.array([0.95, 0.94, 0.90], np.float32)) * (crinkle * noise)[..., None]
+
+    teal_banner = np.array([0.08, 0.28, 0.42], dtype=np.float32)
+    rust_stripe = np.array([0.78, 0.32, 0.16], dtype=np.float32)
+    ink = (0.08, 0.09, 0.12)
+    cream = (0.96, 0.95, 0.92)
+
+    # Top race header banner + thin accent rule
+    paper[14:86, 14 : w - 14] = teal_banner
+    paper[86:94, 14 : w - 14] = rust_stripe
+    draw_ttf_line(paper, "CAPITAL CITY 10K", 256.0, 50.0, 40.0, 444.0, cream, ttf_path=TTF_SANS, bold_dilate=1)
+
+    # Large bold race number "517"
+    draw_ttf_line(paper, "517", 256.0, 212.0, 170.0, 420.0, ink, ttf_path=TTF_SANS, bold_dilate=2)
+
+    # Bottom timing-chip tear-off stub divider & generic barcode stripes
+    for px_d in range(20, w - 20, 12):
+        paper[312:315, px_d : px_d + 7] = (0.55, 0.54, 0.50)
+    draw_ttf_line(paper, "10K FINISHER", 142.0, 346.0, 26.0, 210.0, (0.24, 0.26, 0.30), ttf_path=TTF_SANS)
+    cx_b = 290
+    while cx_b < w - 28:
+        bw_s = int(rng.choice([3, 5, 7]))
+        paper[326:366, cx_b : cx_b + bw_s] = ink
+        cx_b += bw_s + int(rng.choice([3, 5]))
+
+    # 4 corner safety-pin grommet holes
+    for gx, gy in [(32, 32), (w - 32, 32), (32, h - 26), (w - 32, h - 26)]:
+        d2 = (xx - gx) ** 2 + (yy - gy) ** 2
+        paper[d2 < 7.0**2] = (0.32, 0.31, 0.29)
+    return make_image("raceBib517Tex", np.clip(paper, 0.0, 1.0))
+
+
+def build_watch_face_tex():
+    """Generic circular GPS running sports watch OLED face (pace ring + '5:12', zero brand logos)."""
+    w, h = 256, 256
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    arr = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.02, 0.03, 0.05], np.float32)
+    r = np.sqrt((xx - 128.0) ** 2 + (yy - 128.0) ** 2)
+    ang = np.degrees(np.arctan2(yy - 128.0, xx - 128.0))
+    # Glowing emerald/cyan pace ring around outer dial
+    ring_bg = (r > 94.0) & (r < 110.0)
+    arr[ring_bg] = (0.06, 0.16, 0.18)
+    ring_prog = ring_bg & (ang > -130.0) & (ang < 145.0)
+    arr[ring_prog] = (0.20, 0.92, 0.68)
+    draw_ttf_line(arr, "5:12", 128.0, 118.0, 62.0, 152.0, (0.94, 0.97, 1.0), ttf_path=TTF_SANS, bold_dilate=1)
+    draw_ttf_line(arr, "10K", 128.0, 168.0, 30.0, 100.0, (0.28, 0.88, 0.96), ttf_path=TTF_SANS)
+    return make_image("sportsWatchFaceTex", arr)
+
+
+def build_poster_music_tex():
+    """Original framed music poster: stylized vinyl + waveform artwork + 'After 5, the music's louder.'"""
+    w, h = 800, 1040
+    rng = np.random.RandomState(608)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    # Deep midnight-charcoal archival studio print ground
+    bg = np.zeros((h, w, 3), dtype=np.float32) + np.array([0.065, 0.082, 0.125], dtype=np.float32)
+    bg *= 0.97 + 0.05 * rng.rand(h, w, 1).astype(np.float32)
+
+    cream = np.array([0.94, 0.90, 0.82], dtype=np.float32)
+    amber = np.array([0.93, 0.62, 0.24], dtype=np.float32)
+    rust = np.array([0.82, 0.36, 0.17], dtype=np.float32)
+
+    # Thin cream gallery inner frame rule
+    m = 44
+    bg[m : m + 3, m : w - m] = cream * 0.72
+    bg[h - m - 3 : h - m, m : w - m] = cream * 0.72
+    bg[m : h - m, m : m + 3] = cream * 0.72
+    bg[m : h - m, w - m - 3 : w - m] = cream * 0.72
+
+    # 1) Stylized Vinyl Record Disc in upper half (cx=400, cy=310, R=192)
+    vcx, vcy = 400.0, 310.0
+    dx, dy = xx - vcx, yy - vcy
+    vr = np.sqrt(dx * dx + dy * dy)
+    vang = np.arctan2(dy, dx)
+
+    disc = vr < 194.0
+    bg[disc] = np.array([0.025, 0.028, 0.040], dtype=np.float32)
+    # Concentric vinyl groove sheen + diagonal warm studio highlight lobes
+    sheen = (np.cos(vang * 2.0 - 0.85) ** 4) * 0.16
+    grooves = 0.035 * (0.5 + 0.5 * np.sin(vr * 0.75))
+    groove_zone = (vr > 74.0) & (vr < 188.0)
+    bg[groove_zone] += (sheen + grooves)[groove_zone, None] * np.array([0.85, 0.78, 0.68], np.float32)
+    # Outer rim & warm burnt-amber center record label + spindle hole
+    _draw_oval_stroke(bg, vcx, vcy, 193.0, 193.0, 2.4, tuple(cream * 0.55))
+    bg[vr < 70.0] = rust
+    bg[(vr >= 52.0) & (vr < 56.0)] = amber
+    bg[vr < 11.5] = np.array([0.05, 0.06, 0.09], np.float32)
+    # Minimalist geometric tonearm on upper-right
+    _draw_oval_stroke(bg, 616.0, 148.0, 18.0, 18.0, 3.0, tuple(cream * 0.85))
+    _draw_seg(bg, 616.0, 148.0, 566.0, 326.0, 3.6, tuple(cream * 0.85))
+    _draw_seg(bg, 566.0, 326.0, 534.0, 356.0, 5.2, tuple(amber))
+
+    # 2) Clean Symmetric Audio Waveform Across Middle Band (cy = 610)
+    n_bars = 27
+    bar_x0, bar_x1 = 116.0, 684.0
+    for bi in range(n_bars):
+        bt = bi / (n_bars - 1)
+        bx_c = bar_x0 + bt * (bar_x1 - bar_x0)
+        env = math.exp(-(((bt - 0.5) / 0.34) ** 2))
+        bh_half = 16.0 + 76.0 * env * (0.48 + 0.52 * abs(math.sin(bi * 1.35 + 0.4)))
+        b_col = amber if (bi % 3 != 0) else cream
+        _draw_seg(bg, bx_c, 612.0 - bh_half, bx_c, 612.0 + bh_half, 5.2, tuple(b_col))
+
+    bg[718:722, 130 : w - 130] = rust
+
+    # 3) High-Contrast Editorial Headline: "After 5, the music's louder."
+    draw_ttf_line(bg, "After 5,", 400.0, 796.0, 86.0, 640.0, tuple(amber), ttf_path=TTF_SERIF, bold_dilate=1)
+    draw_ttf_line(bg, "the music's louder.", 400.0, 898.0, 76.0, 676.0, tuple(cream), ttf_path=TTF_SERIF, bold_dilate=1)
+
+    return make_image("posterMusicTex", np.clip(bg, 0.0, 1.0))
 
 
 # ---------------------------------------------------------------------------
@@ -1411,8 +1759,102 @@ boarding_imgs = [build_boarding_pass_tex(0), build_boarding_pass_tex(1)]
 luggage_imgs = [build_luggage_tag_tex(0), build_luggage_tag_tex(1)]
 sketch_server_img = build_sketch_server_tex()
 sketch_palm_img = build_sketch_palm_runner_tex()
+race_bib_img = build_race_bib_tex()
+watch_face_img = build_watch_face_tex()
+poster_music_img = build_poster_music_tex()
+
+STICKY_SPECS = [
+    # 0: Yellow (monitor bottom-right bezel — also NOTE_OBJS[0] anchor for /room/hi/<company>)
+    (
+        "Conditional Access 🔒",
+        (0.98, 0.88, 0.40),
+        [("Conditional", None), ("Access", "lock")],
+        "bezel",
+        0.315,
+        -0.040,
+        0.078,
+        0.076,
+        -0.112,
+    ),
+    # 1: Mint (monitor bottom-left bezel)
+    (
+        "MFA everywhere",
+        (0.64, 0.92, 0.78),
+        [("MFA", None), ("everywhere", None)],
+        "bezel",
+        -0.315,
+        -0.040,
+        0.078,
+        0.076,
+        0.095,
+    ),
+    # 2: Pink (monitor bottom-center-right bezel, clear of hanging ID badge)
+    (
+        "least privilege ✓",
+        (0.97, 0.69, 0.77),
+        [("least", None), ("privilege", "check")],
+        "bezel",
+        0.088,
+        -0.039,
+        0.076,
+        0.074,
+        0.074,
+    ),
+    # 3: Yellow (brick wall above-left of monitor)
+    (
+        "Joiner → Mover → Leaver",
+        (0.98, 0.88, 0.40),
+        [("Joiner", "arrow"), ("Mover", "arrow"), ("Leaver", None)],
+        "wall",
+        -0.365,
+        1.385,
+        0.090,
+        0.088,
+        0.088,
+    ),
+    # 4: Pink (brick wall above-right of monitor)
+    (
+        "check the sign-in logs",
+        (0.97, 0.69, 0.77),
+        [("check the", None), ("sign-in logs", None)],
+        "wall",
+        0.415,
+        1.385,
+        0.092,
+        0.086,
+        -0.096,
+    ),
+    # 5: Mint (brick wall left of monitor below homelab sketch)
+    (
+        "rotate the keys",
+        (0.64, 0.92, 0.78),
+        [("rotate", None), ("the keys", None)],
+        "wall",
+        -0.620,
+        1.075,
+        0.086,
+        0.084,
+        -0.105,
+    ),
+]
+sticky_imgs = [build_sticky_note_tex(i, sp[1], sp[2]) for i, sp in enumerate(STICKY_SPECS)]
+m_stickies = [
+    mat(f"stickyHand_{i}", (1, 1, 1), 0.78, image_obj=im, emit="IMAGE", strength=0.14, kind="paper")
+    for i, im in enumerate(sticky_imgs)
+]
 
 m_cert = mat("certArt", (1, 1, 1), 0.74, image_obj=cert_img, kind="paper")
+m_race_bib = mat("raceBib517", (1, 1, 1), 0.78, image_obj=race_bib_img, kind="paper")
+m_postermusic = mat("posterMusic", (1, 1, 1), 0.74, image_obj=poster_music_img, kind="paper")
+m_watch_face = mat("sportsWatchFace", (0.02, 0.03, 0.05), 0.14, image_obj=watch_face_img, emit="IMAGE", strength=2.6)
+m_ctrl_blue = mat("controllerMatteBlue", (0.105, 0.275, 0.610), 0.54, kind="plastic")
+m_ctrl_dark = mat("controllerSlate", (0.055, 0.062, 0.080), 0.48, kind="plastic")
+m_ctrl_glow = mat("controllerLightStrip", (0.30, 0.78, 1.0), 0.2, emit=(0.24, 0.72, 1.0), strength=8.5)
+m_ctrl_dot_g = mat("ctrlDotGreen", (0.22, 0.68, 0.46), 0.45, kind="plastic")
+m_ctrl_dot_a = mat("ctrlDotAmber", (0.86, 0.62, 0.20), 0.45, kind="plastic")
+m_ctrl_dot_r = mat("ctrlDotCoral", (0.82, 0.30, 0.26), 0.45, kind="plastic")
+m_ctrl_dot_b = mat("ctrlDotSky", (0.28, 0.60, 0.92), 0.45, kind="plastic")
+m_watch_band = mat("watchSiliconeNavy", (0.065, 0.095, 0.155), 0.66, kind="plastic")
 m_travel_snaps = [mat(f"travelSnap_{i}", (1, 1, 1), 0.62, image_obj=im, kind="paper") for i, im in enumerate(travel_snap_imgs)]
 m_boarding = [mat(f"boardingPass_{i}", (1, 1, 1), 0.74, image_obj=im, kind="paper") for i, im in enumerate(boarding_imgs)]
 m_luggage = [mat(f"luggageTag_{i}", (1, 1, 1), 0.78, image_obj=im, kind="paper") for i, im in enumerate(luggage_imgs)]
@@ -1606,15 +2048,44 @@ S(box("mon_power_led", (0.010, 0.003, 0.003), (MX + SW / 2 - 0.04, SCR_Y - 0.008
 SC = Vector((MX, SCR_Y - 0.003, MZ_CENTER))
 scr = plane("Screen", SW, SH, SC, (R90, 0, 0), m_screen)
 
-# Blank tilted sticky notes on monitor bottom-right bezel (for /room/hi/<company> dynamic greetings)
+# 6 Handwritten IT / Identity Sticky Notes (Yellow, Pink & Mint on monitor bezel and brick wall above/around desk)
+def build_curled_sticky(name, w_n, h_n, loc, tilt_rad, note_mat):
+    """Slightly curled 3D sticky-note sheet (flush top adhesive strip, gentle bottom-edge forward lift)."""
+    bm = bmesh.new()
+    ny = 5
+    rows_v = []
+    for j in range(ny + 1):
+        vf = j / ny  # 0 = bottom edge, 1 = top adhesive edge
+        lz = (vf - 0.5) * h_n
+        lift_y = -0.0026 * ((1.0 - vf) ** 1.85)
+        r0 = bm.verts.new((-w_n * 0.5, lift_y, lz))
+        r1 = bm.verts.new((w_n * 0.5, lift_y, lz))
+        rows_v.append((r0, r1))
+    uv_l = bm.loops.layers.uv.new("UVMap")
+    for j in range(ny):
+        v0, v1 = j / ny, (j + 1) / ny
+        f = bm.faces.new((rows_v[j][0], rows_v[j][1], rows_v[j + 1][1], rows_v[j + 1][0]))
+        for lp, uv_c in zip(f.loops, [(0.0, v0), (1.0, v0), (1.0, v1), (0.0, v1)]):
+            lp[uv_l].uv = uv_c
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.location = loc
+    o.rotation_euler = (0.0, tilt_rad, 0.0)
+    return assign_mat(o, note_mat)
+
+
 NOTE_OBJS = []
-for idx, (txt, smat, dx, dz, rz) in enumerate(
-    [
-        ("building after 5", m_sticky_yel, SW / 2 - 0.045, -SH / 2 - 0.024, -0.09),
-        ("local AI online", m_sticky_sage, -SW / 2 + 0.095, -SH / 2 - 0.022, 0.07),
-    ]
-):
-    np_obj = S(plane(f"sticky{idx}", 0.064, 0.064, (MX + dx, SCR_Y - 0.009, MZ_CENTER + dz), (R90, rz, 0), smat))
+for idx, (txt, _rgb, _lines, zone, px_off, pz_val, nw, nh, rz) in enumerate(STICKY_SPECS):
+    if zone == "bezel":
+        n_loc = (MX + px_off, SCR_Y - 0.0095, MZ_CENTER - SH / 2 + pz_val)
+    else:
+        n_loc = (px_off, Y1 - 0.0075, pz_val)
+    np_obj = S(build_curled_sticky(f"sticky{idx}", nw, nh, n_loc, rz, m_stickies[idx]))
     NOTE_OBJS.append((np_obj, txt))
 
 # Lanyard ID badge hanging from monitor arm underneath left side of ultrawide
@@ -1638,9 +2109,10 @@ S(box("badge_clip", (0.014, 0.007, 0.012), (BX_BADGE + 0.002, BY_BADGE, BZ_BADGE
 
 
 # ---------------------------------------------------------------------------
-# 8. White/Navy Mechanical Keyboard (Soft Red/White Glow), Blue Wrist Rest, Mouse & Speakers
+# 8. White/Navy Mechanical Keyboard (Soft Red/White Glow), Blue Wrist Rest, Mouse,
+#    Matte Blue Generic Wireless Game Controller, Sports Watch & Speakers
 # ---------------------------------------------------------------------------
-KX, KY = MX - 0.04, 0.22
+KX, KY = MX - 0.06, 0.22
 KB_TILT = math.radians(5.5)
 S(box("kb_case", (0.335, 0.132, 0.022), (KX, KY, DZ + 0.014), m_navy_case, bevel=0.005, rot=(KB_TILT, 0, 0)))
 
@@ -1729,21 +2201,113 @@ S(
     )
 )
 
-# Smartphone face-down (frosted dark back + generic camera bump, zero logo) & generic AirPods-style pebble case
-PHX, PHY, PH_YAW = 0.315, 0.165, -0.14
+# Smartphone face-down & generic earbuds pebble case tucked neatly on upper-left of desk mat so right side stays uncluttered!
+PHX, PHY, PH_YAW = -0.345, 0.365, 0.16
 S(box("desk_phone_body", (0.074, 0.150, 0.0086), (PHX, PHY, DZ + 0.0085), m_phone_glass, bevel=0.0035, rot=(0, 0, PH_YAW)))
 S(box("desk_phone_island", (0.029, 0.031, 0.0024), (PHX - 0.016, PHY + 0.048, DZ + 0.0138), m_charcoal, bevel=0.002, rot=(0, 0, PH_YAW)))
 for lx_o, ly_o in [(-0.007, 0.007), (-0.007, -0.007), (0.007, 0.0)]:
     S(cyl(f"desk_phone_lens_{lx_o}_{ly_o}", 0.0052, 0.0022, (PHX - 0.016 + lx_o, PHY + 0.048 + ly_o, DZ + 0.0152), m_gunmetal, verts=16))
 
-APX, APY = 0.355, 0.285
-S(box("earbuds_case", (0.056, 0.023, 0.042), (APX, APY, DZ + 0.0155), m_white_gloss, bevel=0.009, rot=(R90 * 0.92, 0, -0.35)))
-S(sphere("earbuds_led", 0.0018, (APX - 0.003, APY - 0.012, DZ + 0.0265), m_led_amber, segs=10, rings=8))
+APX, APY = -0.268, 0.395
+S(box("earbuds_case", (0.056, 0.023, 0.042), (APX, APY, DZ + 0.0155), m_white_gloss, bevel=0.009, rot=(R90 * 0.92, 0, 0.28)))
+S(sphere("earbuds_led", 0.0018, (APX + 0.003, APY - 0.012, DZ + 0.0265), m_led_amber, segs=10, rings=8))
 
-# Ergonomic wireless mouse on right of cutting mat
-MSX, MSY = KX + 0.26, KY - 0.01
+# Ergonomic wireless mouse right beside keyboard
+MSX, MSY = KX + 0.232, KY + 0.01
 S(sphere("mouse_body", 0.033, (MSX, MSY, DZ + 0.018), m_charcoal, scale=(0.86, 1.48, 0.56)))
 S(cyl("mouse_wheel", 0.0055, 0.005, (MSX, MSY + 0.022, DZ + 0.034), m_silver, rot=(0, R90, 0), verts=16))
+
+# Generic Matte Blue Wireless Game Controller resting to the right of the keyboard (zero brand logos or console replica!)
+CTRL_X, CTRL_Y, CTRL_YAW = 0.325, 0.182, -0.30
+CTRL_PITCH = math.radians(11.0)
+ct_ca, ct_sa = math.cos(CTRL_YAW), math.sin(CTRL_YAW)
+ct_cp, ct_sp = math.cos(CTRL_PITCH), math.sin(CTRL_PITCH)
+
+
+def ctrl_pt(lx, ly, lz):
+    # Apply gentle forward pitch around local X so face controls & light strip face the chair view naturally
+    py = ly * ct_cp - lz * ct_sp
+    pz = ly * ct_sp + lz * ct_cp
+    return (CTRL_X + lx * ct_ca - py * ct_sa, CTRL_Y + lx * ct_sa + py * ct_ca, DZ + 0.022 + pz)
+
+
+CTRL_ROT = Euler((CTRL_PITCH, 0.0, CTRL_YAW), "XYZ")
+# Rounded matte-blue center bridge + dark under-chassis
+S(box("ctrl_bridge", (0.092, 0.056, 0.023), ctrl_pt(0.0, 0.004, 0.003), m_ctrl_blue, bevel=0.008, rot=CTRL_ROT))
+S(box("ctrl_under", (0.078, 0.048, 0.012), ctrl_pt(0.0, 0.002, -0.006), m_ctrl_dark, bevel=0.004, rot=CTRL_ROT))
+
+# Two flared ergonomic matte-blue hand grips
+for s_g in (-1, 1):
+    g_obj = S(
+        sphere(
+            f"ctrl_grip_{s_g}",
+            0.024,
+            ctrl_pt(s_g * 0.053, -0.020, -0.003),
+            m_ctrl_blue,
+            scale=(0.82, 1.95, 0.68),
+            segs=22,
+            rings=14,
+        )
+    )
+    g_obj.rotation_euler = Euler((CTRL_PITCH * 0.7, s_g * -0.10, CTRL_YAW + s_g * -0.24), "XYZ")
+    # Dark top shoulder bumper bar
+    S(
+        box(
+            f"ctrl_bumper_{s_g}",
+            (0.028, 0.010, 0.010),
+            ctrl_pt(s_g * 0.036, 0.031, 0.006),
+            m_ctrl_dark,
+            bevel=0.003,
+            rot=CTRL_ROT,
+        )
+    )
+
+# Two concave dark analog thumbsticks
+for s_st, (stx, sty) in enumerate([(-0.023, -0.009), (0.023, -0.009)]):
+    S(cyl(f"ctrl_stick_stem_{s_st}", 0.0042, 0.010, ctrl_pt(stx, sty, 0.016), m_ctrl_dark, rot=CTRL_ROT, verts=14))
+    S(cyl(f"ctrl_stick_cap_{s_st}", 0.0092, 0.0036, ctrl_pt(stx, sty, 0.0215), m_ctrl_dark, rot=CTRL_ROT, verts=20))
+
+# Simple cross (+) D-pad on upper-left pad
+S(box("ctrl_dpad_h", (0.020, 0.0066, 0.0045), ctrl_pt(-0.042, 0.010, 0.015), m_ctrl_dark, bevel=0.0012, rot=CTRL_ROT))
+S(box("ctrl_dpad_v", (0.0066, 0.020, 0.0045), ctrl_pt(-0.042, 0.010, 0.015), m_ctrl_dark, bevel=0.0012, rot=CTRL_ROT))
+
+# 4 simple plain colored dot face buttons on upper-right pad (zero console logos or letter glyphs!)
+for b_i, (bdx, bdy, b_mat) in enumerate(
+    [
+        (0.0, 0.0085, m_ctrl_dot_a),
+        (0.0085, 0.0, m_ctrl_dot_r),
+        (0.0, -0.0085, m_ctrl_dot_g),
+        (-0.0085, 0.0, m_ctrl_dot_b),
+    ]
+):
+    S(cyl(f"ctrl_btn_{b_i}", 0.0036, 0.0045, ctrl_pt(0.042 + bdx, 0.010 + bdy, 0.015), b_mat, rot=CTRL_ROT, verts=14))
+
+# Tiny generic menu pills + softly glowing sky-blue LED light strip across upper-center bridge!
+for m_s in (-1, 1):
+    S(cyl(f"ctrl_menu_{m_s}", 0.0022, 0.0035, ctrl_pt(m_s * 0.013, 0.011, 0.015), m_ctrl_dark, rot=CTRL_ROT, verts=12))
+S(box("ctrl_light_strip", (0.032, 0.0038, 0.0026), ctrl_pt(0.0, 0.021, 0.0152), m_ctrl_glow, bevel=0.0008, rot=CTRL_ROT))
+
+# Runner's GPS Sports Watch lying flat/angled on the warm lamp-lit left side of the desk (between planner & keyboard)
+WT_X, WT_Y, WT_YAW = -0.335, 0.145, 0.38
+wt_ca, wt_sa = math.cos(WT_YAW), math.sin(WT_YAW)
+
+
+def wt_pt(lx, ly, lz):
+    return (WT_X + lx * wt_ca - ly * wt_sa, WT_Y + lx * wt_sa + ly * wt_ca, DZ + 0.004 + lz)
+
+
+WT_ROT = (0.0, 0.0, WT_YAW)
+# Flexible perforated silicone sport strap halves resting flat on desk mat
+S(box("watch_strap_top", (0.021, 0.056, 0.0032), wt_pt(0.0, 0.042, 0.0022), m_watch_band, bevel=0.0012, rot=WT_ROT))
+S(box("watch_strap_bot", (0.021, 0.058, 0.0032), wt_pt(0.0, -0.043, 0.0022), m_watch_band, bevel=0.0012, rot=WT_ROT))
+S(box("watch_keeper", (0.0235, 0.007, 0.0052), wt_pt(0.0, -0.046, 0.0026), m_charcoal, bevel=0.001, rot=WT_ROT))
+S(box("watch_buckle", (0.023, 0.009, 0.0042), wt_pt(0.0, 0.068, 0.0026), m_silver, bevel=0.001, rot=WT_ROT))
+# Matte slate round GPS watch case + bezel + orange start/lap physical side button + glowing OLED pace face
+S(cyl("watch_case", 0.0225, 0.0105, wt_pt(0.0, 0.0, 0.0062), m_ctrl_dark, rot=WT_ROT, verts=28))
+S(cyl("watch_bezel", 0.0210, 0.0022, wt_pt(0.0, 0.0, 0.0116), m_gunmetal, rot=WT_ROT, verts=28))
+S(cyl("watch_face", 0.0182, 0.0012, wt_pt(0.0, 0.0, 0.0124), m_watch_face, rot=WT_ROT, verts=28))
+S(cyl("watch_btn_start", 0.0024, 0.004, wt_pt(0.0225, 0.008, 0.0072), m_key_accent, rot=(0, R90, WT_YAW + 0.34), verts=12))
+S(cyl("watch_btn_lap", 0.0022, 0.0035, wt_pt(0.0225, -0.008, 0.0072), m_silver, rot=(0, R90, WT_YAW - 0.34), verts=12))
 
 # Studio desktop speakers flanking the larger centered ultrawide with soft blue LED base glow
 for side, spx in (("L", MX - SW / 2 - 0.092), ("R", MX + SW / 2 + 0.092)):
@@ -2110,15 +2674,17 @@ def build_framed_print(name, art_mat, w, h, cx, cz):
     S(plane(f"{name}_art", w, h, (cx, Y1 - 0.010, cz), (R90, 0, 0), art_mat))
 
 
-# 1) "17:00 · BUILT AFTER 5" original print (left-center above larger ultrawide)
-build_framed_print("poster_1700", m_poster1700, 0.27, 0.34, -0.46, 1.58)
+# 1) "17:00 · BUILT AFTER 5" original print (left-center above ultrawide)
+build_framed_print("poster_1700", m_poster1700, 0.225, 0.285, -0.470, 1.60)
 # 2) Original World Map with 6 amber pins (centered above ultrawide)
-WM_CX, WM_CZ, WM_W, WM_H = 0.02, 1.59, 0.43, 0.30
+WM_CX, WM_CZ, WM_W, WM_H = -0.045, 1.605, 0.380, 0.265
 build_framed_print("poster_worldmap", m_postermap, WM_W, WM_H, WM_CX, WM_CZ)
-# 3) Original Abstract Botanical print (right of map, beside window)
-build_framed_print("poster_botanical", m_posterbot, 0.24, 0.31, 0.48, 1.58)
+# 3) Original Abstract Botanical print (right of map)
+build_framed_print("poster_botanical", m_posterbot, 0.175, 0.230, 0.300, 1.61)
+# 4) Original Music Poster: Stylized Vinyl & Waveform + "After 5, the music's louder." (right gallery beside window)
+build_framed_print("poster_music", m_postermusic, 0.195, 0.250, 0.545, 1.585)
 
-# --- Travel Wall: Postcards, Polaroids & Boarding Passes Pinned with Tiny Strings to the World Map! ---
+# --- Travel Wall: Postcards, Polaroids, Boarding Passes & Race Bib ("Capital City 10K" #517) ---
 # Exact 3D wall coordinates of the 6 world-map pins (Panama, Germany, Nigeria, Saudi Arabia, Spain, Florida)
 map_pin_3d = [
     (WM_CX + (pu - 0.5) * WM_W, Y1 - 0.013, WM_CZ + (0.5 - pv) * WM_H)
@@ -2129,13 +2695,11 @@ for mp_i, mp_co in enumerate(map_pin_3d):
 
 travel_cards_spec = [
     # (cx, cz, w, h, tilt_rad, snap_idx, target_pin_idx, is_polaroid)
-    (-0.275, 1.52, 0.068, 0.082, 0.11, 0, 0, True),
-    (-0.265, 1.38, 0.084, 0.060, -0.08, 5, 5, False),
-    (-0.10, 1.365, 0.066, 0.080, 0.07, 4, 1, True),
-    (0.05, 1.362, 0.086, 0.060, -0.06, 3, 2, False),
-    (0.285, 1.51, 0.068, 0.082, -0.10, 1, 3, True),
-    (0.305, 1.38, 0.066, 0.080, 0.09, 2, 4, True),
-    (-0.14, 1.77, 0.082, 0.058, -0.09, 6, 4, False),
+    (-0.300, 1.565, 0.064, 0.078, 0.10, 0, 0, True),
+    (-0.220, 1.385, 0.064, 0.078, -0.07, 5, 5, True),
+    (-0.115, 1.382, 0.082, 0.058, 0.06, 4, 1, False),
+    (-0.005, 1.385, 0.064, 0.078, -0.05, 3, 2, True),
+    (-0.170, 1.785, 0.080, 0.056, -0.08, 6, 4, False),
 ]
 for tc_i, (tcx, tcz, tcw, tch, t_rot, s_idx, p_idx, is_pol) in enumerate(travel_cards_spec):
     y_card = Y1 - 0.007
@@ -2151,10 +2715,20 @@ for tc_i, (tcx, tcz, tcw, tch, t_rot, s_idx, p_idx, is_pol) in enumerate(travel_
     mid_co = ((pin_co[0] + dst_co[0]) * 0.5, Y1 - 0.015, (pin_co[2] + dst_co[2]) * 0.5 - 0.018)
     S(bezier_tube(f"travel_string_{tc_i}", [pin_co, mid_co, dst_co], 0.0010, m_red_string, res=2))
 
-# Couple of generic perforated Boarding-Pass shapes pinned beside the travel cluster
-for bp_i, (bpx, bpz, bprot) in enumerate([(0.19, 1.36, 0.08), (0.16, 1.77, -0.07)]):
-    S(plane(f"boarding_pass_{bp_i}", 0.112, 0.046, (bpx, Y1 - 0.006, bpz), (R90, bprot, 0), m_boarding[bp_i]))
-    S(sphere(f"boarding_pin_{bp_i}", 0.0042, (bpx - 0.042, Y1 - 0.009, bpz + 0.012), m_brass, segs=10, rings=8))
+# Perforated Boarding-Pass stubs pinned beside the travel cluster
+for bp_i, (bpx, bpz, bprot) in enumerate([(0.105, 1.382, 0.06), (0.065, 1.785, -0.06)]):
+    S(plane(f"boarding_pass_{bp_i}", 0.102, 0.044, (bpx, Y1 - 0.006, bpz), (R90, bprot, 0), m_boarding[bp_i]))
+    S(sphere(f"boarding_pin_{bp_i}", 0.0042, (bpx - 0.038, Y1 - 0.009, bpz + 0.011), m_brass, segs=10, rings=8))
+
+# Race Bib ("CAPITAL CITY 10K" #517) pinned to the wall right beside the travel photos!
+BIB_CX, BIB_CZ, BIB_W, BIB_H, BIB_ROT = 0.255, 1.386, 0.118, 0.088, -0.065
+S(plane("race_bib_sheet", BIB_W, BIB_H, (BIB_CX, Y1 - 0.0068, BIB_CZ), (R90, BIB_ROT, 0), m_race_bib))
+bib_ca, bib_sa = math.cos(BIB_ROT), math.sin(BIB_ROT)
+for bp_k, (bsx, bsz) in enumerate([(-1, 1), (1, 1), (-1, -1), (1, -1)]):
+    lx_b, lz_b = bsx * (BIB_W * 0.42), bsz * (BIB_H * 0.40)
+    px_b = BIB_CX + lx_b * bib_ca + lz_b * bib_sa
+    pz_b = BIB_CZ - lx_b * bib_sa + lz_b * bib_ca
+    S(sphere(f"race_bib_pin_{bp_k}", 0.0038, (px_b, Y1 - 0.0095, pz_b), m_silver if bp_k >= 2 else m_brass, segs=10, rings=8))
 
 
 # --- 2 Original Hand-Drawn Line Sketches Pinned to the Brick Wall with Angled Masking Tape ---
@@ -2168,10 +2742,10 @@ def build_taped_sketch(name, sk_mat, w, h, cx, cz, rot_z):
         S(plane(f"{name}_tape_{ci}", 0.030, 0.011, (tx, Y1 - 0.0075, tz), (R90, rot_z + t_ang, 0), m_masking_tape))
 
 
-# Sketch 1 (centered cleanly in the brick gap between lamp shade & monitor left bezel so all 4 tape corners show!): small server rack
-build_taped_sketch("sketch_server_rack", m_sketch_srv, 0.144, 0.180, -0.612, 1.22, 0.045)
-# Sketch 2 (right wall between botanical print, speaker & window): coastal palm tree + runner in mid-stride
-build_taped_sketch("sketch_palm_runner", m_sketch_plm, 0.155, 0.195, 0.645, 1.25, -0.050)
+# Sketch 1 (left brick wall above mint sticky note, between lamp shade & monitor): small server rack
+build_taped_sketch("sketch_server_rack", m_sketch_srv, 0.136, 0.170, -0.620, 1.245, 0.045)
+# Sketch 2 (right brick wall below music poster, between right speaker & window): coastal palm tree + runner
+build_taped_sketch("sketch_palm_runner", m_sketch_plm, 0.142, 0.178, 0.595, 1.245, -0.050)
 
 # --- Loaded Left Walnut Wall Shelf (IT Books, Framed Certificate, Running Trophy & Race Medal, Polaroids, Succulent, Luggage Tags) ---
 SH_X, SH_Z, SH_W, SH_D = -1.01, 1.65, 0.76, 0.21
@@ -3251,7 +3825,7 @@ B_POS = SC + Vector((0.0, -0.55, 0.0))
 
 camA = add_camera("CamA", A_POS, A_TGT, FOV_A, use_dof=False)
 camB = add_camera("CamB", B_POS, SC, FOV_B, use_dof=False)
-camPreview = add_camera("CamPreview", A_POS, A_TGT, 71.5, use_dof=True, fstop=5.4)
+camPreview = add_camera("CamPreview", A_POS, A_TGT, 71.5, use_dof=True, fstop=8.2)
 
 print(f"SCENE_BUILT in {time.time() - T_START:.2f}s (objects={len(bpy.data.objects)})")
 sys.stdout.flush()
@@ -3403,7 +3977,11 @@ if MODE in ("final", "all", "glb"):
         bulb_bsdf = m_lamp_bulb.node_tree.nodes["Principled BSDF"]
         s_bulb0 = bulb_bsdf.inputs["Emission Strength"].default_value
         bulb_bsdf.inputs["Emission Strength"].default_value = 0.04
+        for _sm in m_stickies:
+            _sm.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.025
         render_still(camA, int(res_a * 0.75), int(res_a * 0.75), int(spp * 0.75), os.path.join(OUT, "projA_off.png"))
+        for _sm in m_stickies:
+            _sm.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.14
         lamp_spot.data.energy, lamp_right_reach.data.energy, lamp_bounce.data.energy, hoodie_lamp_rim.data.energy = (
             e_spot0,
             e_reach0,
@@ -3458,11 +4036,16 @@ if MODE in ("final", "all", "glb"):
         "notebook": (["notebook_"], ()),
         "mug": (["mug_"], ()),
         "badge": (["badge_"], ()),
+        "certificate": (["shelf_cert_"], ()),
         "poster_1700": (["poster_1700_"], ()),
         "poster_worldmap": (["poster_worldmap_"], ()),
         "poster_botanical": (["poster_botanical_"], ()),
+        "poster_music": (["poster_music_"], ()),
         "bull": (["bull_"], ()),
         "headphones": (["hp_"], ()),
+        "controller": (["ctrl_"], ()),
+        "watch": (["watch_"], ()),
+        "race_bib": (["race_bib_"], ()),
         "medal": (["race_medal_", "shelf_trophy_"], ()),
         "sketch_server": (["sketch_server_rack"], ()),
         "sketch_palm": (["sketch_palm_runner"], ()),
@@ -3515,7 +4098,7 @@ if MODE in ("final", "all", "glb"):
     if MODE == "all":
         render_push_in_path()
 
-    # Export Draco-compressed depth-only room.glb (skip sub-3mm wire/bead detail & auto-decimate if > 435 KB so < 500 KB is guaranteed!)
+    # Export Draco-compressed depth-only room.glb (skip sub-4mm wire/bead/button detail & auto-decimate to ~320 KB so Desktop Lighthouse >= 80!)
     SKIP_GLB_PREFIXES = (
         "travel_string_",
         "kb_cable_coil",
@@ -3525,6 +4108,11 @@ if MODE in ("final", "all", "glb"):
         "runner_lace_",
         "luggage_tag_cord_",
         "notebook_ring_",
+        "ctrl_btn_",
+        "ctrl_dpad_",
+        "ctrl_menu_",
+        "watch_btn_",
+        "race_bib_pin_",
     )
     meshes_to_join = [
         o
@@ -3566,10 +4154,10 @@ if MODE in ("final", "all", "glb"):
     glb_path = os.path.join(OUT, "room.glb")
     glb_sz = export_draco_glb(glb_path)
     dec_pass = 0
-    while glb_sz > 420 * 1024 and dec_pass < 4:
+    while glb_sz > 350 * 1024 and dec_pass < 4:
         dec_pass += 1
-        ratio = max(0.45, min(0.76, ((365.0 * 1024.0) / glb_sz) ** 1.35))
-        print(f"room.glb pass {dec_pass}: {glb_sz / 1024:.1f} KB > 420 KB; applying DECIMATE ratio={ratio:.3f}...")
+        ratio = max(0.42, min(0.76, ((305.0 * 1024.0) / glb_sz) ** 1.35))
+        print(f"room.glb pass {dec_pass}: {glb_sz / 1024:.1f} KB > 350 KB; applying DECIMATE ratio={ratio:.3f}...")
         sys.stdout.flush()
         bpy.ops.object.select_all(action="DESELECT")
         bpy.context.view_layer.objects.active = room_joined

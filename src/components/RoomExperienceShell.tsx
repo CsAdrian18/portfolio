@@ -30,7 +30,7 @@ export default function RoomExperienceShell({
 
     const script = document.createElement("script");
     script.type = "module";
-    script.src = `/room/room.js?v=8.9`;
+    script.src = `/room/room.js?v=8.10`;
     script.dataset.adrianRoomJs = "1";
     document.body.appendChild(script);
 
@@ -98,7 +98,7 @@ export default function RoomExperienceShell({
         {/* Top-Left Controls & "Back to room" */}
         <header id="room-topbar">
           <div className="room-wordmark">
-            Adrian Williams <span>FL · After 5</span>
+            Adrian Williams <span>After 5</span>
           </div>
           <button
             id="btn-back-room"
@@ -107,7 +107,7 @@ export default function RoomExperienceShell({
           >
             ← Back to room
           </button>
-          <a id="btn-open-full" href="/?lit=1" className="room-btn">
+          <a id="btn-open-full" href="/#projects" className="room-btn">
             Open full site ↗
           </a>
         </header>
@@ -139,7 +139,7 @@ export default function RoomExperienceShell({
           </div>
           <div className="recruiter-body">
             <p className="recruiter-summary">
-              IT, cloud &amp; cybersecurity in local government (FL).
+              IT, cloud &amp; cybersecurity in local government.
               <br />
               Building iOS apps, offline local AI hardware &amp; security tools
               after hours.
@@ -189,8 +189,24 @@ export default function RoomExperienceShell({
                 <span>Offline Raspberry Pi + ZimaBoard AI</span>
               </button>
             </div>
+            <p className="recruiter-subhead">Certifications</p>
+            <ul className="recruiter-certs">
+              <li>
+                <strong>ISC2 Certified in Cybersecurity (CC)</strong>, Jun 2026
+              </li>
+              <li>
+                <strong>CJIS Security &amp; Privacy Training</strong>, Oct 2026
+                (valid through Oct 2027)
+              </li>
+              <li>
+                <strong>
+                  Anthropic Claude Academy: AI Fluency, Claude 101
+                </strong>
+                , Nov 2026
+              </li>
+            </ul>
             <a
-              href="/?lit=1"
+              href="/#projects"
               className="room-btn recruiter-skip"
               style={{ justifyContent: "center" }}
             >
@@ -199,21 +215,39 @@ export default function RoomExperienceShell({
           </div>
         </aside>
 
-        {/* "Currently brewing" Mug Note */}
+        {/* "Currently brewing" Mug / About Note */}
         <div
           id="mug-note-card"
           role="dialog"
-          aria-label="Currently brewing note"
+          aria-label="Currently brewing and credentials note"
         >
           <button id="mug-note-close" type="button" aria-label="Close note">
             ✕
           </button>
-          <div className="mug-kicker">Desk Mug · After 5</div>
+          <div className="mug-kicker">Desk Mug · About &amp; Credentials</div>
           <h3>Currently brewing ☕</h3>
           <p>
             Late-night Ethiopian pour-over — fueling Entra ID lab checks, Tolu
             custom wake-word training, and Built After 5.
           </p>
+          <div className="mug-certs-wrap">
+            <div className="mug-certs-label">Certifications</div>
+            <ul className="mug-certs">
+              <li>
+                <strong>ISC2 Certified in Cybersecurity (CC)</strong>, Jun 2026
+              </li>
+              <li>
+                <strong>CJIS Security &amp; Privacy Training</strong>, Oct 2026
+                (valid through Oct 2027)
+              </li>
+              <li>
+                <strong>
+                  Anthropic Claude Academy: AI Fluency, Claude 101
+                </strong>
+                , Nov 2026
+              </li>
+            </ul>
+          </div>
           <button id="mug-note-contact" type="button">
             Say hello →
           </button>

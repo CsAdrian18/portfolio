@@ -10,7 +10,7 @@ interface LivePresenceBadgeProps {
 
 /**
  * Top-bar live presence indicator next to Adrian's name:
- * "FL · 9:41 PM · building after 5"
+ * "9:41 PM · building after 5"
  * Minute digits slide 100% -> 0 (masked, 300ms ease-out) on minute ticks.
  */
 export default function LivePresenceBadge({
@@ -47,7 +47,7 @@ export default function LivePresenceBadge({
 
   return (
     <div
-      aria-label={`Florida local time ${presence.timeString}, status: ${presence.status}`}
+      aria-label={`Local time ${presence.timeString}, status: ${presence.status}`}
       className="inline-flex items-center gap-1 sm:gap-2 px-1.5 sm:px-2.5 py-1 rounded-full bg-nightSurface border border-nightBorder shadow-sm text-[10px] sm:text-xs text-cream leading-none shrink-0"
     >
       <span
@@ -56,8 +56,7 @@ export default function LivePresenceBadge({
       />
 
       <span className="font-mono text-cream/95 whitespace-nowrap inline-flex items-center">
-        <span className="sm:hidden">FL&nbsp;{presence.hourPart}</span>
-        <span className="hidden sm:inline">FL · {presence.hourPart}</span>
+        <span>{presence.hourPart}</span>
         <span className="inline-flex overflow-hidden h-[1.1em] items-center">
           <span
             key={tickKey}

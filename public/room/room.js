@@ -222,7 +222,7 @@ async function initRoom() {
       e.stopPropagation();
       const projId = btn.getAttribute("data-room-project");
       if (isMobile) {
-        window.location.href = "/?lit=1#projects";
+        window.location.href = "/#projects";
         return;
       }
       openPortfolioSection("projects", projId, true);
@@ -366,17 +366,17 @@ async function initRoom() {
     if (isMobile) {
       // Mobile: skip heavy push-in film and navigate cleanly to the matching section of the regular site
       const mobileHashMap = {
-        monitor: "/?lit=1#projects",
-        globe: "/?lit=1#travel",
-        zimaboard: "/?lit=1#homelab",
-        cyberdeck: "/?lit=1#homelab",
-        hoodie: "/?lit=1#ba5",
-        notebook: "/?lit=1#about",
+        monitor: "/#projects",
+        globe: "/#travel",
+        zimaboard: "/#homelab",
+        cyberdeck: "/#homelab",
+        hoodie: "/#ba5",
+        notebook: "/#about",
       };
       if (key === "cyberdeck") {
         showToast("Tolu local AI: 'hey jarvis' works today; custom 'hey tolu' wake word is WIP.", 2400);
       }
-      window.location.href = mobileHashMap[key] || "/?lit=1";
+      window.location.href = mobileHashMap[key] || "/#projects";
       return;
     }
 
@@ -1146,16 +1146,15 @@ async function initRoom() {
     entry.tex.needsUpdate = true;
   }
 
-  (meta.notes || []).forEach((n, idx) => {
-    const isGreeting = idx === 0 && Boolean(companyGreeting);
+  // 4) Dynamic 3D sticky-note greeting overlay on monitor bottom-right bezel (active ONLY on /room/hi/<company> so all 6 Cycles-baked handwritten IT/identity sticky notes show cleanly on /room!)
+  if (companyGreeting && meta.notes && meta.notes[0]) {
+    const n = meta.notes[0];
+    const isGreeting = true;
     let corners = n.corners.map(B); // TL, TR, BR, BL
-    if (isGreeting) {
-      // Gently scale greeting note 1.42x around its center so "Hi, Acme 👋" reads effortlessly even from the chair view!
-      const center = corners
-        .reduce((acc, v) => acc.add(v), new THREE.Vector3())
-        .multiplyScalar(0.25);
-      corners = corners.map((v) => center.clone().add(v.clone().sub(center).multiplyScalar(1.42)));
-    }
+    const center = corners
+      .reduce((acc, v) => acc.add(v), new THREE.Vector3())
+      .multiplyScalar(0.25);
+    corners = corners.map((v) => center.clone().add(v.clone().sub(center).multiplyScalar(1.36)));
     const nrm = new THREE.Vector3()
       .subVectors(corners[1], corners[0])
       .cross(new THREE.Vector3().subVectors(corners[3], corners[0]))
@@ -1167,7 +1166,7 @@ async function initRoom() {
       "position",
       new THREE.Float32BufferAttribute(
         corners.flatMap((v) => {
-          const p = v.clone().addScaledVector(nrm, isGreeting ? 0.0024 : 0.0018);
+          const p = v.clone().addScaledVector(nrm, 0.0024);
           return [p.x, p.y, p.z];
         }),
         3
@@ -1194,9 +1193,8 @@ async function initRoom() {
     );
     mesh.renderOrder = 4;
     scene.add(mesh);
-    const labelText = isGreeting ? companyGreeting.greeting : n.text;
-    noteEntries.push({ canvas, tex, text: labelText, isGreeting });
-  });
+    noteEntries.push({ canvas, tex, text: companyGreeting.greeting, isGreeting });
+  }
 
   const refreshNotes = () => noteEntries.forEach((n, i) => paintStickyNote(i, n.text));
   refreshNotes();
@@ -1353,8 +1351,15 @@ async function initRoom() {
   camera.updateMatrixWorld(true);
 
   // Build 3D bounding boxes for raycasting & non-overlapping 2D accessible button projection
+  const hotSource = {
+    certificate: [
+      [-0.88, 0.68, 1.66],
+      [-0.71, 0.78, 1.80],
+    ],
+    ...(meta.hot || {}),
+  };
   const hotBoxes = [];
-  for (const [k, b] of Object.entries(meta.hot || {})) {
+  for (const [k, b] of Object.entries(hotSource)) {
     const box = new THREE.Box3(
       new THREE.Vector3(b[0][0], b[0][2], -b[1][1]),
       new THREE.Vector3(b[1][0], b[1][2], -b[0][1])
@@ -1532,8 +1537,10 @@ async function initRoom() {
         ba5: "#ba5",
         about: "#about",
         contact: "#contact",
+        credentials: "#credentials",
+        experience: "#experience",
       };
-      btnFullEl.setAttribute("href", `/?lit=1${hashMap[section] || ""}`);
+      btnFullEl.setAttribute("href", `/${hashMap[section] || "#projects"}`);
     }
 
     if (iframeEl) {
@@ -1786,11 +1793,16 @@ async function initRoom() {
     ...DISCOVERABLE_ITEMS.map((d) => d.key),
     "keyboard",
     "badge",
+    "certificate",
     "poster_1700",
     "poster_worldmap",
     "poster_botanical",
+    "poster_music",
     "bull",
     "headphones",
+    "controller",
+    "watch",
+    "race_bib",
     "medal",
     "sketch_server",
     "sketch_palm",
@@ -1802,11 +1814,16 @@ async function initRoom() {
   const EXTRA_TIPS = {
     keyboard: "Mechanical Keyboard · Coiled cable & RGB underglow",
     badge: "ID Badge · 9-to-5 identity & access experience",
+    certificate: "Framed Certificate · Certifications & training",
     poster_1700: "17:00 · Built After 5 studio print",
     poster_worldmap: "Travel Wall · 5 countries lived, 30+ visited",
     poster_botanical: "Botanical study · Tech + nature",
+    poster_music: "Music Print · After 5, the music's louder.",
     bull: "Desk Plush Bull · Real room companion",
     headphones: "Studio Headphones · Late-night focus playlist",
+    controller: "Wireless Controller · Unwinding after a build",
+    watch: "Sports Watch · Pacing 10K miles after 5",
+    race_bib: "Race Bib #517 · Capital City 10K",
     medal: "Race Medal & Trophy · Distance running",
     sketch_server: "Taped Sketch · Homelab rack diagram",
     sketch_palm: "Taped Sketch · Coastal run & palms",
@@ -1872,18 +1889,24 @@ async function initRoom() {
       triggerObjectAction("monitor");
     } else if (k === "badge") {
       openPortfolioSection("experience", null, false);
+    } else if (k === "certificate") {
+      openPortfolioSection("credentials", null, false);
     } else if (k === "poster_1700") {
       triggerObjectAction("hoodie");
     } else if (k === "poster_worldmap") {
       triggerObjectAction("globe");
     } else if (k === "poster_botanical") {
       showToast("Original botanical print — balancing homelab hardware with trailing ivy.", 2800);
+    } else if (k === "poster_music") {
+      showToast("After 5, the music's louder.", 2800);
     } else if (k === "bull") {
       showToast("Plush desk bull — a real fixture from my desk corner, keeping watch over late-night builds.", 3200);
     } else if (k === "headphones") {
       showToast("Over-ear studio headphones — dialed in for after-hours coding sessions.", 2800);
-    } else if (k === "medal" || k === "shoes") {
-      showToast("Distance running — logging miles to clear my head between 9-to-5 IT and building after 5.", 3200);
+    } else if (k === "controller") {
+      showToast("Wireless controller — quick gaming break once the homelab build passes.", 3000);
+    } else if (k === "medal" || k === "shoes" || k === "watch" || k === "race_bib") {
+      showToast("Distance running — Capital City 10K (#517) & miles logged after 5.", 3200);
     } else if (k === "dumbbells") {
       showToast("Hex dumbbells under the desk — keeping fitness right beside the homelab.", 2800);
     } else if (k === "sketch_server") {

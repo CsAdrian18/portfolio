@@ -483,7 +483,7 @@ export default function ZoomedScenePanels({
         {activeDoorId === "frames" && (
           <div className="space-y-3">
             <h2 className="font-serif text-2xl text-cream">
-              Education &amp; Certification
+              Education &amp; Certifications
             </h2>
             <div className="rounded-xl bg-paperStock text-ink p-3.5 border border-[#D8CCB4] space-y-2.5">
               <div>
@@ -498,14 +498,19 @@ export default function ZoomedScenePanels({
                 </p>
               </div>
               <div className="pt-2.5 border-t border-ink/15">
-                {PORTFOLIO.work.certifications.map((c) => (
-                  <div key={c.name}>
-                    <p className="font-serif text-xl text-ink">{c.name}</p>
-                    <p className="text-xs text-inkMuted">
-                      {c.issuer} ({c.status})
-                    </p>
-                  </div>
-                ))}
+                <p className="text-[10px] uppercase tracking-wider text-inkMuted font-semibold mb-1.5">
+                  Certifications
+                </p>
+                <ol className="space-y-1.5 text-xs text-ink/90 list-decimal pl-4">
+                  {PORTFOLIO.work.certifications.map((c) => (
+                    <li key={c.name}>
+                      <strong className="font-semibold text-ink">
+                        {c.name}
+                      </strong>
+                      , {c.date}
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
           </div>
@@ -634,7 +639,7 @@ export default function ZoomedScenePanels({
         )}
 
         {activeDoorId === "coffee" && (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <h2 className="font-serif text-2xl text-cream">
               {PORTFOLIO.about.heading}
             </h2>
@@ -643,6 +648,21 @@ export default function ZoomedScenePanels({
                 {p}
               </p>
             ))}
+            <div className="pt-2.5 mt-2 border-t border-nightBorder">
+              <p className="text-[10px] uppercase tracking-wider text-creamMuted font-semibold mb-1.5">
+                Certifications
+              </p>
+              <ol className="space-y-1 text-xs text-cream/90 list-decimal pl-4">
+                {PORTFOLIO.work.certifications.map((c) => (
+                  <li key={c.name}>
+                    <strong className="font-semibold text-cream">
+                      {c.name}
+                    </strong>
+                    , {c.date}
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         )}
 
@@ -1273,19 +1293,19 @@ export default function ZoomedScenePanels({
           </div>
 
           <div className="pt-4">
-            <p className="text-[11px] uppercase tracking-wider text-inkMuted font-semibold mb-1">
-              Certification
+            <p className="text-[11px] uppercase tracking-wider text-inkMuted font-semibold mb-2">
+              Certifications
             </p>
-            {PORTFOLIO.work.certifications.map((cert) => (
-              <div key={cert.name}>
-                <h3 className="font-serif text-2xl text-ink leading-snug">
-                  {cert.name}
-                </h3>
-                <p className="text-xs text-inkMuted mt-0.5">
-                  {cert.issuer} · {cert.status}
-                </p>
-              </div>
-            ))}
+            <ol className="space-y-2 text-xs text-ink/90 leading-relaxed list-decimal pl-4">
+              {PORTFOLIO.work.certifications.map((cert) => (
+                <li key={cert.name}>
+                  <strong className="font-semibold text-ink">
+                    {cert.name}
+                  </strong>
+                  , {cert.date}
+                </li>
+              ))}
+            </ol>
           </div>
 
             <PanelNavFooter
@@ -1511,6 +1531,22 @@ export default function ZoomedScenePanels({
             {PORTFOLIO.about.paragraphs.map((p, idx) => (
               <p key={idx}>{p}</p>
             ))}
+          </div>
+
+          <div className="pt-3.5 mt-3.5 border-t border-nightBorder">
+            <p className="text-[11px] uppercase tracking-wider text-creamMuted font-semibold mb-2">
+              Certifications
+            </p>
+            <ol className="space-y-1.5 text-xs text-cream/90 leading-relaxed list-decimal pl-4">
+              {PORTFOLIO.work.certifications.map((cert) => (
+                <li key={cert.name}>
+                  <strong className="font-semibold text-cream">
+                    {cert.name}
+                  </strong>
+                  , {cert.date}
+                </li>
+              ))}
+            </ol>
           </div>
 
             <PanelNavFooter

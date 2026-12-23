@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://portfolio.pages.dev"),
   title: "Adrian Williams — Desk, After Hours",
   description:
-    "Personal portfolio of Adrian Williams. Technical Support Analyst in local government (FL) working in identity & access by day; building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
+    "Personal portfolio of Adrian Williams. IT Systems & Microsoft 365 professional in local government working in identity & access by day; building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
   keywords: [
     "Adrian Williams",
     "Technical Support Analyst",
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Adrian Williams — building after 5",
     description:
-      "Technical Support Analyst in FL by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
+      "IT Systems & Microsoft 365 professional by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
     type: "website",
     locale: "en_US",
     siteName: "Adrian Williams",
@@ -84,7 +84,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Adrian Williams — building after 5",
     description:
-      "Technical Support Analyst in FL by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
+      "IT Systems & Microsoft 365 professional by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
     images: ["/scene/og-building-after-5.jpg"],
   },
   robots: {

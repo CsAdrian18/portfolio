@@ -200,16 +200,18 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
 
               <div className="pt-5 border-t border-nightBorder/70">
                 <h2 className="font-serif text-3xl text-cream mb-3">
-                  Certification
+                  Certifications
                 </h2>
-                {PORTFOLIO.work.certifications.map((c) => (
-                  <div key={c.name}>
-                    <p className="font-serif text-xl text-cream">{c.name}</p>
-                    <p className="text-xs text-creamMuted mt-0.5">
-                      {c.issuer} ({c.status})
-                    </p>
-                  </div>
-                ))}
+                <ol className="space-y-2 text-sm text-cream/90 leading-relaxed list-decimal pl-4">
+                  {PORTFOLIO.work.certifications.map((c) => (
+                    <li key={c.name}>
+                      <strong className="font-semibold text-cream">
+                        {c.name}
+                      </strong>
+                      , {c.date}
+                    </li>
+                  ))}
+                </ol>
               </div>
 
               <div className="pt-5 border-t border-nightBorder/70">

@@ -389,7 +389,7 @@ export default function LiveDeskOverlays({
             <span className="truncate">adrian@desk</span>
           </span>
           <span className="text-cream font-medium tracking-tight shrink-0">
-            {displayedClock ? `FL · ${displayedClock}` : "FL"}
+            {displayedClock || "After 5"}
           </span>
         </div>
 

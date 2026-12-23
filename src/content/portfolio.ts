@@ -58,9 +58,8 @@ export function isFilledValue(val: string | undefined): val is string {
 export const PORTFOLIO = {
   meta: {
     name: "Adrian Williams",
-    roleLine: "Technical Support Analyst · local government, FL",
-    // TODO(Adrian): drop your PDF at public/assets/resume.pdf and change "[RESUME_PDF]" to "/assets/resume.pdf"
-    resumePdfPath: "[RESUME_PDF]",
+    roleLine: "IT Systems & Microsoft 365 Engineer · Local Government",
+    resumePdfPath: "/resume/Adrian_Williams_Resume.pdf",
   },
 
   contacts: {
@@ -155,29 +154,29 @@ export const PORTFOLIO = {
   about: {
     heading: "About me",
     paragraphs: [
-      "I'm Adrian — a third-culture kid who grew up across Panama, Germany, Nigeria, Saudi Arabia, and Spain before moving to Florida for university.",
-      "From 9 to 5, I work as a Technical Support Analyst in local government in FL, handling Microsoft Entra ID, Active Directory, Conditional Access, MFA, and vendor account provisioning.",
-      "After 5, I pour a cup of coffee, turn the desk lamp on, and build apps, local AI hardware, identity tools, and Built After 5.",
+      "I'm Adrian — a third-culture kid who grew up across Panama, Germany, Nigeria, Saudi Arabia, and Spain before moving to the U.S. for university.",
+      "From 9 to 5, I work as a Technical Support Analyst in local government, administering Microsoft 365, Entra ID, Active Directory, Conditional Access, MFA, and end-to-end vendor account provisioning across a 4,000+ user environment.",
+      "After 5, I pour a cup of coffee, turn the desk lamp on, and build apps, self-hosted local AI hardware, identity tools, and Built After 5.",
     ],
   },
 
   homelabSpec: {
     heading: "Homelab & Tolu",
-    status: "in progress",
+    status: "active on desk",
     whatRunsWhere: [
       {
-        node: "Raspberry Pi (Tolu)",
-        role: "Desk mic + speaker node driving the mini OLED face — currently using the 'hey jarvis' placeholder wake word while custom 'hey tolu' model training wraps up.",
+        node: "ZimaBoard x86 Server (ZimaOS + SSD)",
+        role: "Runs self-hosted local LLM services (Ollama and Open WebUI) over the LAN with SSD storage so inference and voice stay offline.",
       },
       {
-        node: "ZimaBoard x86 Server",
-        role: "Compact home server handling local LLM inference over the LAN and self-hosted experiments so audio stays offline.",
+        node: "Raspberry Pi Cyberdeck (Tolu)",
+        role: "Custom desk mic + speaker node driving the mini screen face — currently using the 'hey jarvis' placeholder wake word while custom 'hey tolu' model training wraps up.",
       },
     ],
     hardware: [
-      "ZimaBoard single-board server",
-      "Raspberry Pi + mini OLED screen",
-      "Local LAN inference (Python + local LLM)",
+      "ZimaBoard + ZimaOS + SSD storage",
+      "Ollama & Open WebUI (local LLMs)",
+      "Custom Raspberry Pi cyberdeck",
     ],
     toluLines: [
       "still learning 'hey tolu' — try 'hey jarvis' for now.",
@@ -211,7 +210,7 @@ export const PORTFOLIO = {
       title: "MajorHub",
       shortTitle: "MajorHub",
       oneLiner:
-        "Privacy-first iOS app to compare college majors and universities using U.S. Dept. of Education and BLS outcomes data.",
+        "Privacy-first cross-platform iOS app that ingests U.S. Department of Education and BLS datasets to compare college majors and institutions.",
       detail:
         "Majors & schools catalog, 7-question fit quiz, side-by-side compare, and transparent MajorHub Score — stored on device with no account required.",
       stack: ["React Native", "Expo", "TypeScript", "iOS"],
@@ -224,11 +223,11 @@ export const PORTFOLIO = {
       title: "Sentinel ID",
       shortTitle: "Sentinel ID",
       oneLiner:
-        "AI-assisted Microsoft Entra ID identity-security auditor that checks tenant posture via Microsoft Graph.",
+        "Microsoft Entra ID identity-auditing tool (demo mode) using the Microsoft Graph API to detect stale accounts, missing MFA, risky sign-ins, and excess privilege.",
       detail:
-        "Read-only, tested on a personal dev tenant — built after hours to explore posture checks and approval-gated remediation workflows.",
-      stack: ["Python", "Microsoft Graph", "Streamlit", "Entra ID"],
-      status: "read-only, tested on a personal dev tenant",
+        "Read-only and tested on a personal dev tenant — built after hours with planned human-in-the-loop approval gates for remediation.",
+      stack: ["Python", "Microsoft Graph API", "Streamlit", "Entra ID"],
+      status: "demo mode · personal dev tenant",
       linkLabel: "View Sentinel ID on GitHub",
       linkHref: "https://github.com/CsAdrian18/sentinel-id",
     },
@@ -250,11 +249,11 @@ export const PORTFOLIO = {
       title: "Homelab",
       shortTitle: "Homelab",
       oneLiner:
-        "ZimaBoard home server + Raspberry Pi setup for local AI inference, self-hosting, and network experiments.",
+        "Self-hosted local LLM services (Ollama and Open WebUI) on a ZimaBoard with SSD storage, alongside a custom Raspberry Pi cyberdeck.",
       detail:
-        "Low-power hardware running local models and internal services at my desk.",
-      stack: ["ZimaBoard", "Raspberry Pi", "Linux", "Self-Hosting"],
-      status: "in progress",
+        "Hands-on Linux CLI, ZimaOS systems administration, and local LAN networking infrastructure running quietly on my desk.",
+      stack: ["Linux CLI", "ZimaOS", "ZimaBoard", "Raspberry Pi"],
+      status: "active on desk",
     },
     {
       id: "jobradar",
@@ -296,25 +295,25 @@ export const PORTFOLIO = {
   work: {
     heading: "9-to-5 Experience",
     role: {
-      title: "Technical Support Analyst",
-      employer: "local government, FL",
+      title: "Technical Support Analyst (Microsoft 365 & Systems Focus)",
+      employer: "Local government",
       period: "Sep 2025 – present",
       summary:
-        "Identity, access, and endpoint administration across a public-sector environment, with end-to-end ownership of vendor network account provisioning.",
+        "Microsoft 365, identity, access, and endpoint administration across a 4,000+ user public-sector environment, with end-to-end ownership of vendor account provisioning.",
       highlights: [
-        "Administers identities, groups, and policies across Microsoft Entra ID, Active Directory, Intune, Conditional Access, and MFA.",
-        "Owns vendor network account provisioning end to end across Entra ID, Active Directory, Microsoft 365, and vendor remote access.",
-        "Manages Microsoft 365 and Exchange Online mailboxes, licensing, distribution groups, and shared permissions.",
-        "Automates directory tasks with PowerShell and resolves remote and ticketed incidents with BeyondTrust Remote Support and SolarWinds Service Desk.",
+        "Administers Microsoft 365 for a 4,000+ user environment: licensing, Exchange Online mailboxes, shared mailboxes, distribution lists, and Teams, SharePoint, and OneDrive escalations.",
+        "Owns end-to-end vendor account provisioning (20+ accounts/month) across Entra ID, Active Directory, and Microsoft 365, scoping BeyondTrust jump-group remote access.",
+        "Runs PowerShell for Group Policy updates and diagnoses Conditional Access and MFA sign-in failures, print servers, enterprise apps, and NetMotion VPN / DNS escalations.",
+        "Contains compromised accounts by blocking sign-ins, revoking active sessions, resetting credentials, and escalating phishing reports to the Security team.",
       ],
       tools: [
+        "Microsoft 365",
+        "Exchange Online",
         "Microsoft Entra ID",
         "Active Directory",
         "Conditional Access",
         "MFA",
         "Microsoft Intune",
-        "Microsoft 365",
-        "Exchange Online",
         "PowerShell",
         "BeyondTrust",
         "SolarWinds Service Desk",
@@ -328,8 +327,15 @@ export const PORTFOLIO = {
     certifications: [
       {
         name: "ISC2 Certified in Cybersecurity (CC)",
-        issuer: "ISC2",
-        status: "Active",
+        date: "Jun 2026",
+      },
+      {
+        name: "CJIS Security & Privacy Training",
+        date: "Oct 2026 (valid through Oct 2027)",
+      },
+      {
+        name: "Anthropic Claude Academy: AI Fluency, Claude 101",
+        date: "Nov 2026",
       },
     ],
   },
