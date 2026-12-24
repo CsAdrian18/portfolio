@@ -1,9 +1,9 @@
-# Adrian Williams — Interactive Studio Room (`/room`) & Desk Portfolio (`/`)
+# Adrian Williams · Interactive Studio Room (`/room`) & Desktop Portfolio (`/`)
 
 Personal portfolio built with **Next.js (App Router, Static Export)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Three.js**:
 
-- **`/room` (Portfolio v8 — "Adrian's Room"):** Real **Blender 5.x Cycles** 3D after-hours studio room using two-viewpoint camera projection (`projA` chair view, `projB` monitor close-up, `projA_off` lamp-off state), a Draco-compressed depth proxy mesh (`room.glb`), a 48-frame native push-in/push-out film, live 3D-registered atmosphere layers (monitor screen glow, blinking terminal cursor, mug steam, ZimaBoard LED blink, string lights, and handwritten bezel sticky notes), an always-visible `"In a hurry?"` recruiter panel, and personalized `/room/hi/<company>` greeting links. Clicking the ultrawide monitor pushes in and loads the live portfolio inside the 4 projected screen corners (`/?embedded=1`).
-- **`/` (Painted Desk Portfolio):** Full-screen interactive desk experience with 11 zoom-into-object sections (`#projects`, `#homelab`, `#majorhub`, `#experience`, `#credentials`, `#notes`, `#travel` 3D Natural Earth globe, `#ba5`, `#content`, `#contact`, `#about`) and a semantic one-page `Resume view` (`#resume`).
+- **`/room` (Portfolio v8.3, "Adrian's Room"):** Real **Blender 5.x Cycles** 3D after-hours studio room using two-viewpoint camera projection (`projA` chair view, `projB` monitor close-up, `projA_off` lamp-off state), a Draco-compressed depth proxy mesh (`room.glb`), a 48-frame native push-in/push-out film, live 3D-registered atmosphere layers (monitor screen glow, blinking terminal cursor, ZimaBoard LED blink, string lights, and handwritten bezel sticky notes), a taped paper `"In a hurry?"` index card, and personalized `/room/hi/<company>` greeting links. Clicking the ultrawide monitor pushes in and loads the live desktop portfolio inside the 4 projected screen corners (`/?embedded=1`).
+- **`/` (Studio Desktop & Desk Portfolio):** Interactive computer desktop (`MonitorDesktop`) with custom object icons, draggable and stackable windows, a single bottom taskbar, mobile home-screen grid, 3D Natural Earth globe (`#travel`), and semantic one-page `Resume view` (`#resume`).
 
 ---
 
@@ -92,7 +92,21 @@ Personal company greeting links display a handwritten sticky note on the bottom-
 
 ## Resume PDF
 
-The public résumé PDF is stored at [`public/resume/Adrian_Williams_Resume.pdf`](public/resume/Adrian_Williams_Resume.pdf) and linked from the **"Résumé (PDF)"** button in the `"In a hurry?"` recruiter panel on `/room` (opens in a new tab).
+The public résumé PDF is stored at [`public/resume/Adrian_Williams_Resume.pdf`](public/resume/Adrian_Williams_Resume.pdf) and linked from the **"Résumé"** button on the `"In a hurry?"` index card on `/room` (opens in a new tab).
+
+---
+
+## Project Technical Notes (Implementation Identifiers)
+
+Low-level function names, test names, and API routes referenced by the portfolio write-ups (kept here so the UI prose stays readable):
+
+- **Sentinel ID (`CsAdrian18/sentinel-id`):**
+  - Microsoft Graph Identity Protection endpoints: `/identityProtection/riskyUsers` and `/identityProtection/riskySignIns` (`IdentityRiskyUser.Read.All`), which require Entra ID P2.
+  - Non-P2 license error handling: `_fetch_identity_protection` catches Microsoft Graph HTTP `403`/`400` (`GraphClientError`), marks Identity Protection unavailable, and records Check 4 in `skipped_checks`, verified by `test_check_4_skips_gracefully_without_p2_license`.
+  - Outgoing LLM payload redaction: `PIIRedactor` replaces structured and free-text identifiers with salted HMAC-SHA256 tokens, verified by `test_ai_payload_contains_zero_raw_pii`.
+- **BA5 (`builtafter5studio.com`):**
+  - Static generator and catalog routes: custom Node.js `build.js` compiling HTML templates and Markdown entries (including `/drop-01`), with Cloudflare Pages Functions endpoints (`/api/waitlist` and `/api/notify`) backed by D1 and Turnstile.
+  - Homepage garment turntable decoding: `app.js` renders a static `<img>` side poster per garment at rest and scrubs 26-to-28-frame transparent WebP sequences on `<canvas>`, running `img.decode()` asynchronously in two-frame chunks after idle or first pointer contact (and respecting `prefers-reduced-motion`).
 
 ---
 

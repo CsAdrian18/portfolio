@@ -20,7 +20,7 @@ interface LiveDeskOverlaysProps {
 const MONITOR_STATUS_LINES = [
   "sentinel-id   :: read-only graph checks (7/7 ok)",
   "majorhub-ios  :: local asyncstorage · zero accounts",
-  "tolu-pi       :: lan ollama brain @ zimaboard",
+  "tolu-pi       :: local ollama on raspberry pi 4",
 ];
 
 /** Rain streaks clipped strictly to the upper and lower right-window glass panes */
@@ -188,7 +188,7 @@ export default function LiveDeskOverlays({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Live Florida (America/New_York) clock fallback if parent hasn't supplied flTimeText
+  // Live Eastern Time (America/New_York) clock fallback if parent hasn't supplied flTimeText
   useEffect(() => {
     if (flTimeText) return;
     const updateClock = () => {
@@ -369,7 +369,7 @@ export default function LiveDeskOverlays({
         </div>
       </div>
 
-      {/* 3. CLEAN READABLE TERMINAL & LIVE FL CLOCK ON THE 34" ULTRAWIDE MONITOR */}
+      {/* 3. CLEAN READABLE TERMINAL & LIVE CLOCK ON THE 34" ULTRAWIDE MONITOR */}
       <div
         aria-hidden="true"
         style={{
@@ -382,7 +382,7 @@ export default function LiveDeskOverlays({
           isMonitorZoomed ? "opacity-0" : isNight ? "opacity-95" : "opacity-88"
         }`}
       >
-        {/* Top OS status bar with synchronized Florida time */}
+        {/* Top OS status bar with synchronized Eastern time */}
         <div className="flex items-center justify-between pb-[0.35%] border-b border-white/10 font-mono text-[6px] sm:text-[8px] lg:text-[10px] text-creamMuted leading-none">
           <span className="inline-flex items-center gap-1 truncate">
             <span className="w-1.5 h-1.5 rounded-full bg-amber/90 shrink-0" />
@@ -411,7 +411,7 @@ export default function LiveDeskOverlays({
         {/* Bottom subtle footer hint */}
         <div className="flex items-center justify-between pt-[0.25%] border-t border-white/5 font-mono text-[5px] sm:text-[6.8px] lg:text-[8.5px] text-creamMuted/75 leading-none">
           <span className="truncate">
-            {flStatusText ?? "7 projects on workbench"}
+            {flStatusText ?? "6 projects on desktop"}
           </span>
           <span className="text-amber/85 shrink-0">click to open ↗</span>
         </div>
@@ -539,108 +539,7 @@ export default function LiveDeskOverlays({
         </div>
       )}
 
-      {/* 6. POUR-OVER COFFEE BREWING (Drips falling into carafe + slowly rising coffee level + kettle & mug steam) */}
-      {/* Rising coffee level inside the glass carafe */}
-      <div
-        aria-hidden="true"
-        style={{
-          left: "33.45%",
-          top: "76.1%",
-          width: "2.85%",
-          height: "3.4%",
-        }}
-        className="pointer-events-none absolute z-10 overflow-hidden rounded-b-full flex items-end"
-      >
-        <div
-          className={`w-full bg-gradient-to-t from-[#24130B]/85 via-[#4A2816]/75 to-[#8C5230]/65 rounded-b-full ${
-            paused ? "h-[68%]" : "coffee-level-fill"
-          }`}
-        />
-      </div>
-
-      {/* Falling coffee drips from dripper cone tip into carafe */}
-      {!paused && (
-        <div
-          aria-hidden="true"
-          style={{
-            left: "34.65%",
-            top: "73.4%",
-            width: "0.5%",
-            height: "3.6%",
-          }}
-          className="pointer-events-none absolute z-10 overflow-hidden"
-        >
-          <span className="coffee-drip-dot block w-full aspect-square rounded-full bg-[#B97748]" />
-        </div>
-      )}
-
-      {/* Steam curling up from gooseneck kettle spout */}
-      {!paused && (
-        <svg
-          viewBox="0 0 36 48"
-          fill="none"
-          aria-hidden="true"
-          style={{
-            left: "30.6%",
-            top: "63.8%",
-            width: "3.2%",
-            height: "7.8%",
-          }}
-          className="pointer-events-none absolute z-10"
-        >
-          <path
-            d="M18 44C14 33 22 24 17 10"
-            stroke="#F4EDE0"
-            strokeOpacity="0.32"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            className="steam-wisp-1"
-          />
-          <path
-            d="M25 45C28 34 21 25 25 13"
-            stroke="#F4EDE0"
-            strokeOpacity="0.22"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            className="steam-wisp-2"
-          />
-        </svg>
-      )}
-
-      {/* Steam curling up from the ceramic mug on the right */}
-      {!paused && (
-        <svg
-          viewBox="0 0 40 48"
-          fill="none"
-          aria-hidden="true"
-          style={{
-            left: "75.6%",
-            top: "64.2%",
-            width: "4.2%",
-            height: "8.4%",
-          }}
-          className="pointer-events-none absolute z-10"
-        >
-          <path
-            d="M14 42C11 31 18 23 14 11"
-            stroke="#F4EDE0"
-            strokeOpacity="0.34"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            className="steam-wisp-1"
-          />
-          <path
-            d="M25 44C28 32 21 24 26 12"
-            stroke="#F4EDE0"
-            strokeOpacity="0.25"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            className="steam-wisp-2"
-          />
-        </svg>
-      )}
-
-      {/* 7. NIGHT WINDOW RAIN STREAKS & CITY WINDOWS */}
+      {/* 6. NIGHT WINDOW RAIN STREAKS & CITY WINDOWS */}
       {isNight && <WindowRainAndCityOverlay disabled={paused} />}
     </>
   );

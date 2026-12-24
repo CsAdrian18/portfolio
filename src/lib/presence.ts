@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 export type PresenceTimeMode = "night" | "day";
 
-export interface FloridaPresence {
+export interface DeskPresence {
   /** e.g. "9:41 PM" */
   timeString: string;
   /** e.g. "9:" */
@@ -15,7 +15,7 @@ export interface FloridaPresence {
   dayPeriod: string;
   /** Schedule-driven live status */
   status:
-    | "at the 9-to-5"
+    | "at work"
     | "building after 5"
     | "lamp's off, back soon"
     | "out living";
@@ -47,7 +47,7 @@ export function saveModeOverride(mode: PresenceTimeMode): void {
   }
 }
 
-export function computeFloridaPresence(date: Date = new Date()): FloridaPresence {
+export function computeDeskPresence(date: Date = new Date()): DeskPresence {
   let hour24 = date.getHours();
   let minute2 = String(date.getMinutes()).padStart(2, "0");
   let weekdayShort = "Mon";
@@ -92,7 +92,7 @@ export function computeFloridaPresence(date: Date = new Date()): FloridaPresence
   const isDaytime = hour24 >= 9 && hour24 < 17;
   const isWeekdayWorkHours = !isWeekend && isDaytime;
 
-  let status: FloridaPresence["status"];
+  let status: DeskPresence["status"];
   if (hour24 >= 17 || hour24 < 1) {
     status = "building after 5";
   } else if (hour24 >= 1 && hour24 < 9) {
@@ -100,7 +100,7 @@ export function computeFloridaPresence(date: Date = new Date()): FloridaPresence
   } else if (isWeekend) {
     status = "out living";
   } else {
-    status = "at the 9-to-5";
+    status = "at work";
   }
 
   const timeString = `${hour12}:${minute2} ${dayPeriod}`;
@@ -117,14 +117,14 @@ export function computeFloridaPresence(date: Date = new Date()): FloridaPresence
 }
 
 /**
- * Live America/New_York presence hook aligned to the exact minute boundary.
+ * Live Eastern Time presence hook aligned to the exact minute boundary.
  * Pauses interval ticks automatically while the browser tab is hidden.
  */
-export function useFloridaPresence(tabHidden: boolean): FloridaPresence | null {
-  const [presence, setPresence] = useState<FloridaPresence | null>(null);
+export function useDeskPresence(tabHidden: boolean): DeskPresence | null {
+  const [presence, setPresence] = useState<DeskPresence | null>(null);
 
   useEffect(() => {
-    const update = () => setPresence(computeFloridaPresence(new Date()));
+    const update = () => setPresence(computeDeskPresence(new Date()));
     update();
 
     if (tabHidden) return;

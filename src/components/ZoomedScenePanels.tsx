@@ -112,7 +112,7 @@ function UltrawideProjectsDesktop({
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-amber shrink-0" />
           <span className="font-medium text-cream truncate">
-            Projects — 34&quot; Workspace
+            Projects · 34&quot; Workspace
           </span>
           {selectedProject && (
             <span className="text-creamMuted truncate">
@@ -127,7 +127,7 @@ function UltrawideProjectsDesktop({
             onClick={() => onSelectProject(null)}
             className="px-2 py-0.5 rounded bg-nightSurface hover:bg-nightCard border border-amber/50 text-[11px] text-amber shrink-0"
           >
-            All 7 windows
+            All windows
           </button>
         ) : (
           <span className="text-creamMuted text-[10px] hidden sm:inline">
@@ -159,25 +159,6 @@ function UltrawideProjectsDesktop({
               <p className="text-xs text-creamMuted mt-2 leading-relaxed">
                 {selectedProject.detail}
               </p>
-
-              {selectedProject.id === "majorhub" && (
-                <div className="mt-3 grid grid-cols-4 gap-2 max-w-[560px]">
-                  {PORTFOLIO.majorhubScreens.map((screen) => (
-                    <div
-                      key={screen.src}
-                      className="rounded-md overflow-hidden border border-white/15 bg-[#090E18] aspect-[16/10]"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={screen.src}
-                        alt={screen.caption}
-                        draggable={false}
-                        className="w-full h-full object-cover object-top block"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
 
             <div className="pt-3 mt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
@@ -313,10 +294,8 @@ export default function ZoomedScenePanels({
       PORTFOLIO.projects.find((p) => p.id === selectedProjectId) ?? null;
     setSelectedProject(found);
   }, [selectedProjectId]);
-  const [screenIdx, setScreenIdx] = useState<number>(0);
   const [activeStopIdx, setActiveStopIdx] = useState<number>(0);
   const [globeViewMode, setGlobeViewMode] = useState<"globe" | "list">("globe");
-  const swipeStartXRef = useRef<number | null>(null);
 
   const paperSlideClass = prefersReducedMotion
     ? ""
@@ -329,31 +308,14 @@ export default function ZoomedScenePanels({
   const hasLinkedin = isFilledValue(PORTFOLIO.contacts.linkedinUrl);
   const hasPersonalIg = isFilledValue(PORTFOLIO.contacts.personalIg);
 
-  const screens = PORTFOLIO.majorhubScreens;
-  const activeScreen = screens[screenIdx] ?? screens[0];
+  const majorhubProj =
+    PORTFOLIO.projects.find((p) => p.id === "majorhub") ?? PORTFOLIO.projects[0];
 
   const stops = PORTFOLIO.journey.stops;
   const activeStop = stops[activeStopIdx] ?? stops[0];
 
-  const handlePhoneSwipeStart = (clientX: number) => {
-    swipeStartXRef.current = clientX;
-  };
-
-  const handlePhoneSwipeEnd = (clientX: number) => {
-    if (swipeStartXRef.current === null) return;
-    const delta = clientX - swipeStartXRef.current;
-    swipeStartXRef.current = null;
-    if (Math.abs(delta) > 28) {
-      if (delta < 0) {
-        setScreenIdx((i) => (i + 1) % screens.length);
-      } else {
-        setScreenIdx((i) => (i - 1 + screens.length) % screens.length);
-      }
-    }
-  };
-
   /* =========================================================================
-     MOBILE BOTTOM SHEET LAYOUT (< 768px) — Tap object to zoom + bottom sheet
+     MOBILE BOTTOM SHEET LAYOUT (< 768px)
   ========================================================================= */
   if (isMobile && activeDoorId !== "globe") {
     return (
@@ -410,39 +372,15 @@ export default function ZoomedScenePanels({
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-serif text-2xl text-cream">MajorHub</h2>
               <span className="px-2.5 py-0.5 rounded-full bg-amber/15 border border-amber/50 text-xs text-amber">
-                coming to the App Store
+                {majorhubProj.status}
               </span>
             </div>
             <p className="text-xs text-creamMuted">
-              {PORTFOLIO.projects[0].oneLiner}
+              {majorhubProj.oneLiner}
             </p>
-            <div
-              onPointerDown={(e) => handlePhoneSwipeStart(e.clientX)}
-              onPointerUp={(e) => handlePhoneSwipeEnd(e.clientX)}
-              className="relative w-44 mx-auto aspect-[9/19.5] rounded-2xl overflow-hidden border-2 border-white/20 bg-paperStock shadow-xl select-none"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activeScreen.src}
-                alt={activeScreen.caption}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              {screens.map((s, idx) => (
-                <button
-                  key={s.src}
-                  type="button"
-                  aria-label={`View screenshot ${idx + 1}`}
-                  onClick={() => setScreenIdx(idx)}
-                  className={`h-2 rounded-full transition-all ${
-                    idx === screenIdx
-                      ? "w-6 bg-amber"
-                      : "w-2 bg-creamMuted/40"
-                  }`}
-                />
-              ))}
-            </div>
+            <p className="text-xs text-cream/85 leading-relaxed">
+              {majorhubProj.wentWrong}
+            </p>
           </div>
         )}
 
@@ -595,11 +533,21 @@ export default function ZoomedScenePanels({
                   {PORTFOLIO.contacts.email}
                 </a>
               )}
+              {hasLinkedin && (
+                <a
+                  href={PORTFOLIO.contacts.linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded bg-[#1D1B16] text-[#F3E289]"
+                >
+                  LinkedIn
+                </a>
+              )}
               <a
                 href={PORTFOLIO.contacts.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded bg-[#1D1B16] text-[#F3E289]"
+                className="px-3 py-1.5 rounded bg-black/10 text-[#1D1B16]"
               >
                 GitHub ({PORTFOLIO.contacts.githubHandle})
               </a>
@@ -611,16 +559,6 @@ export default function ZoomedScenePanels({
               >
                 TikTok ({PORTFOLIO.contacts.tiktokHandle})
               </a>
-              {hasLinkedin && (
-                <a
-                  href={PORTFOLIO.contacts.linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded bg-black/10 text-[#1D1B16]"
-                >
-                  LinkedIn
-                </a>
-              )}
               {hasPersonalIg && (
                 <a
                   href={`https://instagram.com/${PORTFOLIO.contacts.personalIg.replace(
@@ -638,7 +576,7 @@ export default function ZoomedScenePanels({
           </div>
         )}
 
-        {activeDoorId === "coffee" && (
+        {activeDoorId === "about_spot" && (
           <div className="space-y-2.5">
             <h2 className="font-serif text-2xl text-cream">
               {PORTFOLIO.about.heading}
@@ -675,9 +613,7 @@ export default function ZoomedScenePanels({
     );
   }
 
-  /* =========================================================================
-     1. GLOBE (#travel) — Crossfades from painted desk globe into 3D Globe
-  ========================================================================= */
+  /* 1. GLOBE (#travel): Crossfades from painted desk globe into 3D Globe */
   if (activeDoorId === "globe") {
     const startRect = globeOriginRect ?? {
       left: 800,
@@ -721,8 +657,8 @@ export default function ZoomedScenePanels({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label="Person of the world — interactive 3D globe"
-        className="fixed inset-x-0 top-12 bottom-0 z-30"
+        aria-label="Places lived and visited, interactive 3D globe"
+        className={`fixed inset-x-0 ${isEmbedded ? "top-0" : "top-12"} bottom-0 z-30`}
       >
         {/* Dark studio scrim fading in smoothly behind the 3D globe */}
         <div
@@ -927,9 +863,7 @@ export default function ZoomedScenePanels({
     );
   }
 
-  /* =========================================================================
-     2. ULTRAWIDE MONITOR (#projects) — Mini Desktop ON the Monitor Screen
-  ========================================================================= */
+  /* 2. ULTRAWIDE MONITOR (#projects): Mini Desktop ON the Monitor Screen */
   if (activeDoorId === "monitor" && (monitorScreenRect || isEmbedded)) {
     return (
       <div className="fixed inset-x-0 top-12 bottom-0 z-30 pointer-events-none">
@@ -1016,107 +950,38 @@ export default function ZoomedScenePanels({
         className="absolute inset-0 pointer-events-auto cursor-zoom-out bg-night/15"
       />
 
-      {/* PHONE (#majorhub): Swipeable real screenshots ON the painted phone screen + side card */}
+      {/* PHONE (#majorhub): MajorHub iOS app write-up card (no mockups) */}
       {activeDoorId === "phone" && (
-        <>
-          {phoneScreenRect && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => handlePhoneSwipeStart(e.clientX)}
-              onPointerUp={(e) => handlePhoneSwipeEnd(e.clientX)}
-              style={{
-                left: `${phoneScreenRect.left}px`,
-                top: `${phoneScreenRect.top}px`,
-                width: `${phoneScreenRect.width}px`,
-                height: `${phoneScreenRect.height}px`,
-                transform: "skewX(-5deg) rotateZ(2deg)",
-              }}
-              className="fixed z-40 pointer-events-auto rounded-[8px] overflow-hidden bg-paperStock shadow-2xl border border-white/25 cursor-grab active:cursor-grabbing select-none"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activeScreen.src}
-                alt={activeScreen.caption}
-                draggable={false}
-                className="w-full h-full object-cover block"
-              />
-            </div>
-          )}
-
-          <div className="fixed right-6 lg:right-12 top-[47%] -translate-y-1/2 z-40 w-[390px] max-w-[44vw] pointer-events-auto">
-            <div
-              role="dialog"
-              aria-label="MajorHub iOS app"
-              onClick={(e) => e.stopPropagation()}
-              className={`rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-5 text-cream shadow-[0_24px_54px_rgba(3,6,14,0.68)] ${paperSlideClass}`}
-            >
+        <div className="fixed right-6 lg:right-12 top-[47%] -translate-y-1/2 z-40 w-[410px] max-w-[46vw] pointer-events-auto">
+          <div
+            role="dialog"
+            aria-label="MajorHub iOS app"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-2xl bg-[#101726]/96 backdrop-blur-md border border-amber/50 p-5 text-cream shadow-[0_24px_54px_rgba(3,6,14,0.68)] ${paperSlideClass}`}
+          >
             <div className="flex items-center justify-between gap-2 mb-2">
               <h2 className="font-serif text-3xl text-cream leading-none">
                 MajorHub
               </h2>
               <span className="px-2.5 py-0.5 rounded-full bg-amber/15 border border-amber/50 text-xs text-amber">
-                coming to the App Store
+                {majorhubProj.status}
               </span>
             </div>
 
             <p className="text-sm text-cream/90 leading-relaxed">
-              {PORTFOLIO.projects[0].oneLiner}
+              {majorhubProj.oneLiner}
             </p>
-            <p className="text-xs text-creamMuted mt-1.5 leading-relaxed">
-              {PORTFOLIO.projects[0].detail}
+            <p className="text-xs text-creamMuted mt-2 leading-relaxed">
+              {majorhubProj.wentWrong}
             </p>
 
-            {/* Screenshot switcher controls */}
-            <div className="mt-4 pt-3 border-t border-nightBorder">
-              <div className="flex items-center justify-between text-xs text-creamMuted mb-2">
-                <span className="truncate">{activeScreen.caption}</span>
-                <span className="shrink-0 ml-2">
-                  {screenIdx + 1} / {screens.length}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setScreenIdx((i) => (i - 1 + screens.length) % screens.length)
-                  }
-                  className="px-3 py-1 rounded bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-cream"
-                >
-                  Prev screen
-                </button>
-                <div className="flex items-center gap-1.5">
-                  {screens.map((s, idx) => (
-                    <button
-                      key={s.src}
-                      type="button"
-                      aria-label={`MajorHub screen ${idx + 1}`}
-                      onClick={() => setScreenIdx(idx)}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === screenIdx
-                          ? "w-5 bg-amber"
-                          : "w-2 bg-creamMuted/35"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setScreenIdx((i) => (i + 1) % screens.length)}
-                  className="px-3 py-1 rounded bg-nightSurface hover:bg-nightCard border border-nightBorder text-xs text-cream"
-                >
-                  Next screen
-                </button>
-              </div>
-            </div>
-
-              <PanelNavFooter
-                onPrev={onPrevDoor}
-                onNext={onNextDoor}
-                onClose={onClose}
-              />
-            </div>
+            <PanelNavFooter
+              onPrev={onPrevDoor}
+              onNext={onNextDoor}
+              onClose={onClose}
+            />
           </div>
-        </>
+        </div>
       )}
 
       {/* HOMELAB (#homelab): Paper Hardware Tag Card anchored right next to ZimaBoard & Pi */}
@@ -1179,7 +1044,7 @@ export default function ZoomedScenePanels({
             onClick={onTriggerToluTalk}
             className="mt-4 w-full min-h-[38px] px-4 py-2 rounded-lg bg-[#112030] hover:bg-[#172C42] text-[#8BE3F5] text-xs font-semibold transition-colors"
           >
-            Say hey to Tolu — make Pi face talk
+            Say hey to Tolu (make Pi face talk)
           </button>
 
             <PanelNavFooter
@@ -1197,7 +1062,7 @@ export default function ZoomedScenePanels({
         <div className="fixed right-6 lg:right-14 top-[49%] -translate-y-1/2 z-40 w-[450px] max-w-[48vw] pointer-events-auto">
           <div
             role="dialog"
-            aria-label="9-to-5 Experience"
+            aria-label="Work experience"
             onClick={(e) => e.stopPropagation()}
             className={`max-h-[calc(100dvh-132px)] overflow-y-auto rounded-2xl bg-paperStock text-ink p-5 sm:p-6 shadow-polaroid border-2 border-[#D4C8B0] ${paperSlideClass}`}
           >
@@ -1456,11 +1321,21 @@ export default function ZoomedScenePanels({
                 {PORTFOLIO.contacts.email}
               </a>
             )}
+            {hasLinkedin && (
+              <a
+                href={PORTFOLIO.contacts.linkedinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-1.5 rounded bg-[#1D1B16] text-[#F3E289] text-xs font-semibold"
+              >
+                LinkedIn
+              </a>
+            )}
             <a
               href={PORTFOLIO.contacts.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3.5 py-1.5 rounded bg-[#1D1B16] text-[#F3E289] text-xs font-semibold"
+              className="px-3.5 py-1.5 rounded bg-black/10 hover:bg-black/15 text-[#1D1B16] text-xs font-semibold"
             >
               GitHub ({PORTFOLIO.contacts.githubHandle})
             </a>
@@ -1472,16 +1347,6 @@ export default function ZoomedScenePanels({
             >
               TikTok ({PORTFOLIO.contacts.tiktokHandle})
             </a>
-            {hasLinkedin && (
-              <a
-                href={PORTFOLIO.contacts.linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-1.5 rounded bg-black/10 hover:bg-black/15 text-[#1D1B16] text-xs font-semibold"
-              >
-                LinkedIn
-              </a>
-            )}
             {hasPersonalIg && (
               <a
                 href={`https://instagram.com/${PORTFOLIO.contacts.personalIg.replace(
@@ -1515,8 +1380,8 @@ export default function ZoomedScenePanels({
         </div>
       )}
 
-      {/* COFFEE SETUP (#about): Short About Me while the Pour-Over Brews */}
-      {activeDoorId === "coffee" && (
+      {/* ABOUT (#about): About Adrian */}
+      {activeDoorId === "about_spot" && (
         <div className="fixed right-8 lg:right-16 top-[47%] -translate-y-1/2 z-40 w-[430px] max-w-[46vw] pointer-events-auto">
           <div
             role="dialog"

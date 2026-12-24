@@ -1,9 +1,6 @@
 "use client";
 
 import React, { useEffect } from "react";
-import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 
 interface RoomExperienceShellProps {
   companySlug?: string;
@@ -12,9 +9,9 @@ interface RoomExperienceShellProps {
 declare global {
   interface Window {
     __ROOM_THREE__?: {
-      THREE: typeof THREE;
-      GLTFLoader: typeof GLTFLoader;
-      DRACOLoader: typeof DRACOLoader;
+      THREE: unknown;
+      GLTFLoader: unknown;
+      DRACOLoader: unknown;
     };
   }
 }
@@ -23,19 +20,43 @@ export default function RoomExperienceShell({
   companySlug = "",
 }: RoomExperienceShellProps) {
   useEffect(() => {
-    window.__ROOM_THREE__ = { THREE, GLTFLoader, DRACOLoader };
+    let cancelled = false;
+    let injectedScript: HTMLScriptElement | null = null;
 
-    const existing = document.querySelector('script[data-adrian-room-js="1"]');
-    if (existing) existing.remove();
+    (async () => {
+      try {
+        const [THREE, gltfMod, dracoMod] = await Promise.all([
+          import("three"),
+          import("three/examples/jsm/loaders/GLTFLoader.js"),
+          import("three/examples/jsm/loaders/DRACOLoader.js"),
+        ]);
+        if (cancelled) return;
 
-    const script = document.createElement("script");
-    script.type = "module";
-    script.src = `/room/room.js?v=8.10`;
-    script.dataset.adrianRoomJs = "1";
-    document.body.appendChild(script);
+        window.__ROOM_THREE__ = {
+          THREE,
+          GLTFLoader: gltfMod.GLTFLoader,
+          DRACOLoader: dracoMod.DRACOLoader,
+        };
+
+        const existing = document.querySelector(
+          'script[data-adrian-room-js="1"]'
+        );
+        if (existing) existing.remove();
+
+        const script = document.createElement("script");
+        script.type = "module";
+        script.src = `/room/room.js?v=8.36`;
+        script.dataset.adrianRoomJs = "1";
+        document.body.appendChild(script);
+        injectedScript = script;
+      } catch (err) {
+        console.error("[RoomExperienceShell] Failed to load Three.js:", err);
+      }
+    })();
 
     return () => {
-      script.remove();
+      cancelled = true;
+      if (injectedScript) injectedScript.remove();
     };
   }, [companySlug]);
 
@@ -65,7 +86,7 @@ export default function RoomExperienceShell({
             />
           </picture>
           <div className="loader-hud">
-            <span className="loader-label">Entering studio…</span>
+            <span className="loader-label">Entering studio...</span>
             <div className="loader-track">
               <div id="room-load-fill" />
             </div>
@@ -108,7 +129,7 @@ export default function RoomExperienceShell({
             ← Back to room
           </button>
           <a id="btn-open-full" href="/#projects" className="room-btn">
-            Open full site ↗
+            Skip to portfolio ↗
           </a>
         </header>
 
@@ -118,143 +139,110 @@ export default function RoomExperienceShell({
           aria-label="Interactive objects in Adrian's studio room"
         />
 
-        {/* Live Portfolio Iframe Fitted to the 4 Projected Monitor Corners */}
+        {/* Live Desktop Portfolio Iframe Fitted to the 4 Projected Monitor Corners */}
         <div id="monitor-screen-frame">
           <div className="screen-sheen" aria-hidden="true" />
         </div>
 
-        {/* Always-Visible Corner Recruiter Panel ("In a hurry?") */}
+        {/* Taped Paper Index Card ("In a hurry?") */}
         <aside
           id="recruiter-panel"
-          aria-label="In a hurry? Recruiter quick access"
+          aria-label="In a hurry? Quick overview"
         >
-          <div className="recruiter-head">
-            <div className="recruiter-kicker">
-              <span className="recruiter-dot" aria-hidden="true" />
-              In a hurry?
+          <span className="index-card-tape" aria-hidden="true" />
+
+          {/* Folded small paper tab shown when minimized */}
+          <button
+            id="recruiter-expand"
+            type="button"
+            className="index-card-tab"
+            aria-expanded="false"
+          >
+            In a hurry?
+          </button>
+
+          {/* Expanded ruled paper index card */}
+          <div className="index-card-full">
+            <div className="index-card-head">
+              <h2 className="index-card-heading">In a hurry?</h2>
+              <button
+                id="recruiter-toggle"
+                type="button"
+                aria-expanded="true"
+                className="index-card-minimize"
+              >
+                Minimize
+              </button>
             </div>
-            <button id="recruiter-toggle" type="button" aria-expanded="true">
-              Minimize
-            </button>
-          </div>
-          <div className="recruiter-body">
-            <p className="recruiter-summary">
-              IT, cloud &amp; cybersecurity in local government.
-              <br />
-              Building iOS apps, offline local AI hardware &amp; security tools
-              after hours.
+
+            <p className="index-card-copy">
+              I do IT, cloud and security work in local government, and I build
+              things after hours.
             </p>
-            <div className="recruiter-actions">
+
+            <div className="index-card-actions">
               <a
                 id="recruiter-resume"
                 href="/resume/Adrian_Williams_Resume.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="recruiter-action is-primary"
+                className="index-card-resume-btn"
               >
-                Résumé (PDF)
+                Résumé
               </a>
               <a
                 id="recruiter-email"
-                href="/?lit=1#contact"
-                className="recruiter-action"
+                href="mailto:csadrian30@gmail.com"
+                className="index-card-text-link"
               >
-                Email / Contact
+                Email me
+              </a>
+              <a
+                id="recruiter-all-projects"
+                href="/#projects"
+                className="index-card-text-link"
+              >
+                See all projects
               </a>
             </div>
-            <p className="recruiter-subhead">Top 3 projects</p>
-            <div className="recruiter-projects">
+
+            <div className="index-card-list" role="list" aria-label="Featured projects">
               <button
                 type="button"
-                className="recruiter-proj"
-                data-room-project="majorhub"
-              >
-                <strong>MajorHub</strong>
-                <span>iOS college &amp; major outcomes</span>
-              </button>
-              <button
-                type="button"
-                className="recruiter-proj"
+                role="listitem"
+                className="index-card-proj"
                 data-room-project="sentinel-id"
               >
-                <strong>Sentinel ID</strong>
-                <span>Entra ID security posture auditor</span>
+                <strong>Sentinel ID:</strong> read-only Entra ID security audit tool
               </button>
               <button
                 type="button"
-                className="recruiter-proj"
+                role="listitem"
+                className="index-card-proj"
+                data-room-project="majorhub"
+              >
+                <strong>MajorHub:</strong> iOS major and college comparison app
+              </button>
+              <button
+                type="button"
+                role="listitem"
+                className="index-card-proj"
                 data-room-project="tolu"
               >
-                <strong>Tolu</strong>
-                <span>Offline Raspberry Pi + ZimaBoard AI</span>
+                <strong>Tolu:</strong> local voice assistant on a Raspberry Pi 4
               </button>
             </div>
-            <p className="recruiter-subhead">Certifications</p>
-            <ul className="recruiter-certs">
-              <li>
-                <strong>ISC2 Certified in Cybersecurity (CC)</strong>, Jun 2026
-              </li>
-              <li>
-                <strong>CJIS Security &amp; Privacy Training</strong>, Oct 2026
-                (valid through Oct 2027)
-              </li>
-              <li>
-                <strong>
-                  Anthropic Claude Academy: AI Fluency, Claude 101
-                </strong>
-                , Nov 2026
-              </li>
+
+            <ul className="index-card-certs" aria-label="Certifications">
+              <li>ISC2 Certified in Cybersecurity (CC)</li>
+              <li>CJIS Security &amp; Privacy Training</li>
+              <li>Anthropic Claude Academy: AI Fluency, Claude 101</li>
             </ul>
-            <a
-              href="/#projects"
-              className="room-btn recruiter-skip"
-              style={{ justifyContent: "center" }}
-            >
-              Skip to portfolio →
-            </a>
           </div>
         </aside>
 
-        {/* "Currently brewing" Mug / About Note */}
-        <div
-          id="mug-note-card"
-          role="dialog"
-          aria-label="Currently brewing and credentials note"
-        >
-          <button id="mug-note-close" type="button" aria-label="Close note">
-            ✕
-          </button>
-          <div className="mug-kicker">Desk Mug · About &amp; Credentials</div>
-          <h3>Currently brewing ☕</h3>
-          <p>
-            Late-night Ethiopian pour-over — fueling Entra ID lab checks, Tolu
-            custom wake-word training, and Built After 5.
-          </p>
-          <div className="mug-certs-wrap">
-            <div className="mug-certs-label">Certifications</div>
-            <ul className="mug-certs">
-              <li>
-                <strong>ISC2 Certified in Cybersecurity (CC)</strong>, Jun 2026
-              </li>
-              <li>
-                <strong>CJIS Security &amp; Privacy Training</strong>, Oct 2026
-                (valid through Oct 2027)
-              </li>
-              <li>
-                <strong>
-                  Anthropic Claude Academy: AI Fluency, Claude 101
-                </strong>
-                , Nov 2026
-              </li>
-            </ul>
-          </div>
-          <button id="mug-note-contact" type="button">
-            Say hello →
-          </button>
-        </div>
-
-        {/* Bottom Prompt & Secrets Counter (credit kept in README.md and room.js/build_room.py header comments) */}
-        <div id="room-hint">Click the monitor to enter — or explore the desk</div>
+        {/* Bottom Prompt & Secrets Counter */}
+        <div id="room-hint">Click the monitor to enter, or explore the desk</div>
         <div id="secrets-counter" aria-live="polite">
           <strong>0 / 8</strong> things found
         </div>

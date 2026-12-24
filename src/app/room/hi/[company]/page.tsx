@@ -18,9 +18,9 @@ export async function generateMetadata({
   const entry = companies[key];
   const displayName = entry?.name || company;
   return {
-    title: `Hi, ${displayName} — Adrian Williams' Studio Room`,
+    title: `Hi, ${displayName} · Adrian Williams' Studio Room`,
     description:
-      "Step into Adrian Williams' 3D after-hours studio room: IT, cloud & cybersecurity in local government (FL), building iOS apps, local AI hardware, and Built After 5.",
+      "Step into Adrian Williams' 3D after-hours studio room: IT, cloud and security work in local government, and building iOS apps, local AI hardware, and Built After 5 after hours.",
   };
 }
 

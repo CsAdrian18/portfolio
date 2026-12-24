@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { FloridaPresence } from "@/lib/presence";
+import { DeskPresence } from "@/lib/presence";
 
 interface LivePresenceBadgeProps {
-  presence: FloridaPresence | null;
+  presence: DeskPresence | null;
   prefersReducedMotion: boolean;
 }
 
@@ -39,7 +39,7 @@ export default function LivePresenceBadge({
   const dotColor =
     presence.status === "building after 5"
       ? "bg-amber shadow-[0_0_6px_rgba(232,169,81,0.8)]"
-      : presence.status === "at the 9-to-5"
+      : presence.status === "at work"
       ? "bg-sage shadow-[0_0_6px_rgba(125,169,134,0.7)]"
       : presence.status === "out living"
       ? "bg-sky-400"

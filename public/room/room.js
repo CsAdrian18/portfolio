@@ -1,5 +1,5 @@
 /**
- * Portfolio v8 — "Adrian's Room" (/room)
+ * Portfolio v8.3: "Adrian's Room" (/room)
  * Real Blender Cycles two-viewpoint camera projection + 48-frame native push-in film
  * + live 3D atmosphere layers + embedded Next.js portfolio screen.
  *
@@ -9,8 +9,7 @@
 
 const ROOM_CONFIG = {
   resumeUrl: "/resume/Adrian_Williams_Resume.pdf",
-  // TODO(Adrian): Set your public email (e.g. "you@domain.com"); when empty, the Email button opens #contact
-  contactEmail: "",
+  contactEmail: "csadrian30@gmail.com",
   ba5Url: "https://builtafter5studio.com",
   storageKeyFound: "adrian_room_v8_found",
 };
@@ -19,50 +18,50 @@ const ROOM_CONFIG = {
 const DISCOVERABLE_ITEMS = [
   {
     key: "hoodie",
-    label: "BA5 Hoodie — Built After 5 (builtafter5studio.com)",
+    label: "BA5 Hoodie, Built After 5 (builtafter5studio.com)",
     shortLabel: "BA5 Hoodie · Built After 5",
     mobilePos: { left: 10, top: 73, width: 17, height: 24 },
   },
   {
     key: "lamp",
-    label: "Desk Lamp Pull Chain — Toggle lamp on or off",
+    label: "Desk Lamp Pull Chain, Toggle lamp on or off",
     shortLabel: "Desk Lamp · Toggle light",
     mobilePos: { left: 12, top: 24, width: 16, height: 38 },
   },
   {
     key: "zimaboard",
-    label: "ZimaBoard Homelab Server — Open Homelab panel",
+    label: "ZimaBoard Homelab Server, Open Homelab window",
     shortLabel: "ZimaBoard · Homelab",
     mobilePos: { left: 16, top: 56, width: 12, height: 10 },
   },
   {
     key: "notebook",
-    label: "Weekly Planner & Notebook — About me & goals",
-    shortLabel: "Notebook · About & goals",
+    label: "Weekly Planner & Notebook, Open Notes window",
+    shortLabel: "Notebook · Notes",
     mobilePos: { left: 20, top: 64, width: 13, height: 8 },
   },
   {
     key: "monitor",
-    label: "Ultrawide Monitor — Push in to live portfolio",
-    shortLabel: "Ultrawide Monitor · Enter portfolio",
+    label: "Ultrawide Monitor, Push in to desktop",
+    shortLabel: "Ultrawide Monitor · Open desktop",
     mobilePos: { left: 32, top: 29, width: 36, height: 27 },
   },
   {
     key: "cyberdeck",
-    label: "Raspberry Pi Cyberdeck — Tolu local voice AI",
+    label: "Raspberry Pi Cyberdeck, Tolu local voice AI",
     shortLabel: "Cyberdeck · Tolu local AI",
     mobilePos: { left: 69, top: 57, width: 10, height: 12 },
   },
   {
     key: "globe",
-    label: "Desk Globe — Places I've lived & traveled",
+    label: "Desk Globe, Places I've lived and traveled",
     shortLabel: "Globe · Places & travel",
     mobilePos: { left: 75, top: 39, width: 14, height: 25 },
   },
   {
     key: "mug",
-    label: "Coffee Mug — See what's currently brewing",
-    shortLabel: "Coffee Mug · Currently brewing",
+    label: "About me",
+    shortLabel: "About me",
     mobilePos: { left: 81, top: 60, width: 7, height: 10 },
   },
 ];
@@ -100,11 +99,9 @@ async function initRoom() {
   const btnFullEl = document.getElementById("btn-open-full");
   const recruiterPanelEl = document.getElementById("recruiter-panel");
   const recruiterToggleEl = document.getElementById("recruiter-toggle");
+  const recruiterExpandEl = document.getElementById("recruiter-expand");
   const btnEmailEl = document.getElementById("recruiter-email");
   const btnResumeEl = document.getElementById("recruiter-resume");
-  const mugCardEl = document.getElementById("mug-note-card");
-  const mugCloseEl = document.getElementById("mug-note-close");
-  const mugContactEl = document.getElementById("mug-note-contact");
   const mobileStickyEl = document.getElementById("mobile-sticky-note");
 
   // Toast helper
@@ -147,7 +144,7 @@ async function initRoom() {
       renderSecretsCounter();
       if (foundSet.size === TOTAL_SECRETS) {
         window.setTimeout(() => {
-          showToast("8 / 8 things found — you explored the entire studio.", 4200);
+          showToast("8 / 8 things found. You explored the entire studio.", 4200);
         }, 2200);
       }
     }
@@ -184,7 +181,7 @@ async function initRoom() {
     if (ROOM_CONFIG.contactEmail) {
       btnEmailEl.setAttribute("href", `mailto:${ROOM_CONFIG.contactEmail}`);
     } else {
-      btnEmailEl.setAttribute("href", "/?lit=1#contact");
+      btnEmailEl.setAttribute("href", "/#contact");
       btnEmailEl.addEventListener("click", (e) => {
         if (!isMobile) {
           e.preventDefault();
@@ -194,27 +191,52 @@ async function initRoom() {
     }
   }
 
-  if (recruiterToggleEl && recruiterPanelEl) {
-    // On mobile phones, start compact so the chair still & hotspots remain open while keeping "In a hurry?" 1-tap away
+  function syncIndexCardAria() {
+    if (!recruiterPanelEl) return;
+    const isZoomed = root.classList.contains("is-zoomed");
+    const isExpanded = isZoomed
+      ? recruiterPanelEl.classList.contains("force-open")
+      : !recruiterPanelEl.classList.contains("is-collapsed");
+    if (recruiterToggleEl) {
+      recruiterToggleEl.setAttribute("aria-expanded", String(isExpanded));
+    }
+    if (recruiterExpandEl) {
+      recruiterExpandEl.setAttribute("aria-expanded", String(isExpanded));
+    }
+  }
+
+  if (recruiterPanelEl) {
+    // On mobile phones, start folded to the small paper tab so the room view stays clear
     if (isMobile) {
       recruiterPanelEl.classList.add("is-collapsed");
-      recruiterToggleEl.textContent = "Expand";
-      recruiterToggleEl.setAttribute("aria-expanded", "false");
     }
-    recruiterToggleEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const isZoomed = root.classList.contains("is-zoomed");
-      if (isZoomed) {
-        const force = recruiterPanelEl.classList.toggle("force-open");
+    syncIndexCardAria();
+
+    if (recruiterToggleEl) {
+      recruiterToggleEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isZoomed = root.classList.contains("is-zoomed");
+        if (isZoomed) {
+          recruiterPanelEl.classList.remove("force-open");
+          recruiterPanelEl.classList.add("is-collapsed");
+        } else {
+          recruiterPanelEl.classList.add("is-collapsed");
+        }
+        syncIndexCardAria();
+      });
+    }
+
+    if (recruiterExpandEl) {
+      recruiterExpandEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isZoomed = root.classList.contains("is-zoomed");
         recruiterPanelEl.classList.remove("is-collapsed");
-        recruiterToggleEl.textContent = force ? "Hide" : "Expand";
-        recruiterToggleEl.setAttribute("aria-expanded", String(force));
-        return;
-      }
-      const collapsed = recruiterPanelEl.classList.toggle("is-collapsed");
-      recruiterToggleEl.textContent = collapsed ? "Expand" : "Minimize";
-      recruiterToggleEl.setAttribute("aria-expanded", String(!collapsed));
-    });
+        if (isZoomed) {
+          recruiterPanelEl.classList.add("force-open");
+        }
+        syncIndexCardAria();
+      });
+    }
   }
 
   document.querySelectorAll("[data-room-project]").forEach((btn) => {
@@ -222,7 +244,7 @@ async function initRoom() {
       e.stopPropagation();
       const projId = btn.getAttribute("data-room-project");
       if (isMobile) {
-        window.location.href = "/#projects";
+        window.location.href = projId ? `/#${projId}` : "/#projects";
         return;
       }
       openPortfolioSection("projects", projId, true);
@@ -266,7 +288,7 @@ async function initRoom() {
 
   if (companyGreeting) {
     if (hintEl) {
-      hintEl.textContent = `${companyGreeting.greeting} — ${
+      hintEl.textContent = `${companyGreeting.greeting}. ${
         isMobile ? "Tap" : "Click"
       } the monitor to explore my portfolio`;
     }
@@ -275,31 +297,7 @@ async function initRoom() {
       mobileStickyEl.classList.add("has-greeting");
     }
   } else if (hintEl && isMobile) {
-    hintEl.textContent = "Tap any desk item — or open the portfolio below";
-  }
-
-  // Mug "currently brewing" note handlers
-  function toggleMugNote(forceState) {
-    if (!mugCardEl) return;
-    const next = typeof forceState === "boolean" ? forceState : !mugCardEl.classList.contains("is-open");
-    mugCardEl.classList.toggle("is-open", next);
-  }
-  if (mugCloseEl) {
-    mugCloseEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleMugNote(false);
-    });
-  }
-  if (mugContactEl) {
-    mugContactEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleMugNote(false);
-      if (isMobile) {
-        window.location.href = "/?lit=1#contact";
-      } else {
-        openPortfolioSection("contact", null, false);
-      }
-    });
+    hintEl.textContent = "Tap any desk item, or open the portfolio";
   }
 
   // Create the 8 accessible keyboard-focusable hotspot <button> elements
@@ -352,30 +350,22 @@ async function initRoom() {
 
   function triggerObjectAction(key) {
     markFound(key);
-    toggleMugNote(false);
 
     if (key === "lamp") {
       toggleLampFn();
       return;
     }
-    if (key === "mug") {
-      toggleMugNote(true);
-      return;
-    }
 
     if (isMobile) {
-      // Mobile: skip heavy push-in film and navigate cleanly to the matching section of the regular site
       const mobileHashMap = {
         monitor: "/#projects",
         globe: "/#travel",
         zimaboard: "/#homelab",
-        cyberdeck: "/#homelab",
+        cyberdeck: "/#tolu",
         hoodie: "/#ba5",
-        notebook: "/#about",
+        notebook: "/#notes",
+        mug: "/#about",
       };
-      if (key === "cyberdeck") {
-        showToast("Tolu local AI: 'hey jarvis' works today; custom 'hey tolu' wake word is WIP.", 2400);
-      }
       window.location.href = mobileHashMap[key] || "/#projects";
       return;
     }
@@ -396,16 +386,19 @@ async function initRoom() {
         break;
       case "cyberdeck":
         showToast(
-          "Tolu on Raspberry Pi: 'hey jarvis' wake word works today; custom 'hey tolu' model is a work in progress.",
-          4400
+          "Tolu on Raspberry Pi 4: stock wake word works today; custom 'hey Tolu' wake word never triggered reliably.",
+          4200
         );
         openPortfolioSection("tolu", "tolu", false);
         break;
       case "hoodie":
-        showToast("Built After 5 — heavyweight studio pieces (builtafter5studio.com)", 3400);
+        showToast("Built After 5, Drop 01 planned for 2027 (builtafter5studio.com)", 3200);
         openPortfolioSection("ba5", null, false);
         break;
       case "notebook":
+        openPortfolioSection("notes", null, false);
+        break;
+      case "mug":
         openPortfolioSection("about", null, false);
         break;
       default:
@@ -531,7 +524,7 @@ async function initRoom() {
     window.addEventListener(
       "pointerdown",
       (ev) => {
-        if (ev.target.closest("#recruiter-panel, #mug-note-card, #room-topbar")) return;
+        if (ev.target.closest("#recruiter-panel, #room-topbar")) return;
         dragActive = true;
         dragStartX = ev.clientX;
         dragStartPan = panNorm;
@@ -666,19 +659,36 @@ async function initRoom() {
       updateLoadBar();
       return g;
     });
-  const rawTexAPromise = texLoader
-    .loadAsync(`/room/projA.${IMG_EXT}`)
-    .catch(() => texLoader.loadAsync("/room/projA.jpg"))
-    .then((t) => {
-      prog.texA = 1;
-      updateLoadBar();
-      return t;
-    });
+  const rawTexAPromise = (async () => {
+    const tryBitmap = async (url) => {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      if (typeof createImageBitmap === "function") {
+        const bmp = await createImageBitmap(blob, {
+          imageOrientation: "flipY",
+          premultiplyAlpha: "none",
+          colorSpaceConversion: "none",
+        });
+        const tex = new THREE.Texture(bmp);
+        tex.flipY = false;
+        tex.needsUpdate = true;
+        return tex;
+      }
+      return texLoader.loadAsync(url);
+    };
+    const t = await tryBitmap(`/room/projA.${IMG_EXT}`).catch(() =>
+      texLoader.loadAsync("/room/projA.jpg")
+    );
+    prog.texA = 1;
+    updateLoadBar();
+    return t;
+  })();
 
   await yieldTask();
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: false,
     powerPreference: "high-performance",
   });
   renderer.setPixelRatio(DPR);
@@ -694,23 +704,47 @@ async function initRoom() {
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.02, 40);
 
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  function tuneRawDisplayTex(t) {
+  function tuneRawDisplayTex(t, useMipmaps = false) {
     // Keep raw AgX sRGB bytes untouched so <picture> poster -> WebGL projA -> H.264 push-in -> projB match 1:1!
     t.colorSpace = THREE.NoColorSpace;
     t.anisotropy = maxAniso;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    t.generateMipmaps = true;
+    if (useMipmaps) {
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+    } else {
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+    }
+    t.magFilter = THREE.LinearFilter;
     return t;
   }
-  function loadRawDisplayTex(baseName) {
-    return texLoader
-      .loadAsync(`/room/${baseName}.${IMG_EXT}`)
-      .catch(() => texLoader.loadAsync(`/room/${baseName}.jpg`))
-      .then(tuneRawDisplayTex);
+  async function loadRawDisplayTex(baseName) {
+    const loadOne = async (url) => {
+      if (typeof createImageBitmap === "function") {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const blob = await resp.blob();
+        const bmp = await createImageBitmap(blob, {
+          imageOrientation: "flipY",
+          premultiplyAlpha: "none",
+          colorSpaceConversion: "none",
+        });
+        const tex = new THREE.Texture(bmp);
+        tex.flipY = false;
+        tex.needsUpdate = true;
+        return tex;
+      }
+      return texLoader.loadAsync(url);
+    };
+    const raw = await loadOne(`/room/${baseName}.${IMG_EXT}`).catch(() =>
+      texLoader.loadAsync(`/room/${baseName}.jpg`)
+    );
+    return tuneRawDisplayTex(raw, false);
   }
 
   const [meta, gltf, texARaw] = await Promise.all([metaPromise, glbPromise, rawTexAPromise]);
-  const texA = tuneRawDisplayTex(texARaw);
+  const texA = tuneRawDisplayTex(texARaw, false);
   await yieldTask();
 
   // Build two-viewpoint projector matrices & depth shadow maps
@@ -735,6 +769,9 @@ async function initRoom() {
   const perPxA = ((2 * Math.tan((meta.camA.fov * Math.PI) / 360)) / 2048).toFixed(6);
   const perPxB = ((2 * Math.tan((meta.camB.fov * Math.PI) / 360)) / 2048).toFixed(6);
 
+  const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  dummyTex.needsUpdate = true;
+
   const roomMat = new THREE.ShaderMaterial({
     uniforms: {
       tA: { value: texA },
@@ -742,8 +779,8 @@ async function initRoom() {
       tB: { value: texA },
       uVPa: { value: projA.vp },
       uVPb: { value: projB.vp },
-      tDa: { value: null },
-      tDb: { value: null },
+      tDa: { value: dummyTex },
+      tDb: { value: dummyTex },
       uCa: { value: projA.cam.position.clone() },
       uCb: { value: projB.cam.position.clone() },
       uMixB: { value: 0 },
@@ -800,49 +837,62 @@ async function initRoom() {
         vec2 e = smoothstep(vec2(0.0), vec2(0.02), uv) * smoothstep(vec2(0.0), vec2(0.02), 1.0 - uv);
         return e.x * e.y * step(0.0, w);
       }
-      vec3 fill(sampler2D tex, sampler2D tex2, float k2, sampler2D dm, vec2 uv, float fd, vec3 fallback) {
+      vec3 fillSample(sampler2D tex, sampler2D dm, vec2 uv, float fd, vec3 fallback) {
         vec3 acc = vec3(0.0);
         float n = 0.0;
-        for (int r = 0; r < 4; r++) {
-          float rad = 0.003 * pow(2.0, float(r));
-          float wr = 1.0 / (1.0 + float(r) * float(r));
-          for (int k = 0; k < 6; k++) {
-            float a = float(k) * 1.0471976 + float(r) * 0.52;
-            vec2 q = uv + vec2(cos(a), sin(a)) * rad;
-            if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) continue;
-            float d = lin(texture2D(dm, q).r);
-            if (d > fd - 0.02 && d < fd + 0.5) {
-              vec3 s = texture2D(tex, q).rgb;
-              if (k2 < 0.999) s = mix(texture2D(tex2, q).rgb, s, k2);
-              acc += s * wr;
-              n += wr;
-            }
-          }
-          if (n > 2.2) break;
-        }
-        return n > 0.0 ? acc / n : fallback * 0.55;
+        const float R1 = 0.006;
+        const float R2 = 0.018;
+        vec2 o0 = clamp(uv + vec2(R1, 0.0), 0.002, 0.998);
+        vec2 o1 = clamp(uv + vec2(-R1, 0.0), 0.002, 0.998);
+        vec2 o2 = clamp(uv + vec2(0.0, R1), 0.002, 0.998);
+        vec2 o3 = clamp(uv + vec2(0.0, -R1), 0.002, 0.998);
+        vec2 o4 = clamp(uv + vec2(R2, R2), 0.002, 0.998);
+        vec2 o5 = clamp(uv + vec2(-R2, R2), 0.002, 0.998);
+        float w0 = step(fd - 0.02, lin(texture2D(dm, o0).r));
+        float w1 = step(fd - 0.02, lin(texture2D(dm, o1).r));
+        float w2 = step(fd - 0.02, lin(texture2D(dm, o2).r));
+        float w3 = step(fd - 0.02, lin(texture2D(dm, o3).r));
+        float w4 = step(fd - 0.02, lin(texture2D(dm, o4).r)) * 0.5;
+        float w5 = step(fd - 0.02, lin(texture2D(dm, o5).r)) * 0.5;
+        acc = texture2D(tex, o0).rgb * w0 + texture2D(tex, o1).rgb * w1 +
+              texture2D(tex, o2).rgb * w2 + texture2D(tex, o3).rgb * w3 +
+              texture2D(tex, o4).rgb * w4 + texture2D(tex, o5).rgb * w5;
+        n = w0 + w1 + w2 + w3 + w4 + w5;
+        return n > 0.01 ? acc / n : fallback * 0.55;
       }
 
       void main() {
         vec2 ua = vPa.xy / vPa.w * 0.5 + 0.5;
-        vec2 ub = vPb.xy / vPb.w * 0.5 + 0.5;
-        vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
         float ina = inside(ua, vPa.w);
-        float inb = inside(ub, vPb.w) * uHasB;
-        float ia = ina * seen(tDa, ua, vPa.w, slack(n, uCa, vPa.w, ${perPxA}));
-        float ib = inb * seen(tDb, ub, vPb.w, slack(n, uCb, vPb.w, ${perPxB}));
-
         vec2 ca2 = clamp(ua, 0.001, 0.999);
         vec3 ca = texture2D(tA, ca2).rgb;
         if (uHasOff > 0.5 && uLamp < 0.999) {
           ca = mix(texture2D(tAoff, ca2).rgb, ca, uLamp);
         }
-        vec3 cb = texture2D(tB, clamp(ub, 0.001, 0.999)).rgb;
+
+        // Fast exact path in seated chair view (mathematically identical to viewpoint lock below, skipping 9-tap depth fetches)
+        if (uMixB < 0.001 && ina > 0.999 && distance(cameraPosition, uCa) < 0.04) {
+          if (uLip > 0.001) {
+            vec2 dd = abs(vW.xy - uScrC.xy) - uScrH;
+            float o = max(dd.x, dd.y);
+            float k = (1.0 - smoothstep(0.006, 0.018, o)) * (1.0 - smoothstep(0.03, 0.07, abs(vW.z - uScrC.z)));
+            ca *= 1.0 - uLip * 0.72 * k;
+          }
+          gl_FragColor = vec4(ca, 1.0);
+          return;
+        }
+
+        vec2 ub = vPb.xy / vPb.w * 0.5 + 0.5;
+        vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+        float inb = inside(ub, vPb.w) * uHasB;
+        float ia = ina > 0.0 ? ina * seen(tDa, ua, vPa.w, slack(n, uCa, vPa.w, ${perPxA})) : 0.0;
+        float ib = inb > 0.0 ? inb * seen(tDb, ub, vPb.w, slack(n, uCb, vPb.w, ${perPxB})) : 0.0;
+        vec3 cb = inb > 0.0 ? texture2D(tB, clamp(ub, 0.001, 0.999)).rgb : ca;
 
         vec3 col;
         if (ia + ib < 0.02) {
-          if (inb > 0.5 && (uMixB > 0.5 || ina < 0.02)) col = fill(tB, tB, 1.0, tDb, ub, vPb.w, cb);
-          else if (ina > 0.02) col = fill(tA, tAoff, uHasOff > 0.5 ? uLamp : 1.0, tDa, ua, vPa.w, ca);
+          if (inb > 0.5 && (uMixB > 0.5 || ina < 0.02)) col = fillSample(tB, tDb, ub, vPb.w, cb);
+          else if (ina > 0.02) col = mix(ca * 0.6, fillSample(tA, tDa, ua, vPa.w, ca), uHasOff > 0.5 ? uLamp : 1.0);
           else col = ca;
         } else {
           float wb = ib * max(uMixB, 1.0 - ia);
@@ -889,6 +939,7 @@ async function initRoom() {
   });
   scene.add(gltf.scene);
   scene.updateMatrixWorld(true);
+  await yieldTask();
 
   const cursorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.011, 0.019), cursorMat);
   {
@@ -913,10 +964,18 @@ async function initRoom() {
     return rt.depthTexture;
   }
 
-  roomMat.uniforms.tDa.value = renderDepthFrom(projA.cam);
-  await yieldTask();
-  roomMat.uniforms.tDb.value = renderDepthFrom(projB.cam);
-  await yieldTask();
+  let depthAReady = false;
+  let depthBReady = false;
+  function ensureDepthMaps() {
+    if (!depthAReady) {
+      depthAReady = true;
+      roomMat.uniforms.tDa.value = renderDepthFrom(projA.cam);
+    }
+    if (!depthBReady) {
+      depthBReady = true;
+      roomMat.uniforms.tDb.value = renderDepthFrom(projB.cam);
+    }
+  }
 
   const screenCenter = B(meta.screen.center);
   const screenCorners3D = (meta.screen.corners || []).map(B);
@@ -961,8 +1020,7 @@ async function initRoom() {
   // LIVE 3D-REGISTERED ATMOSPHERE LAYERS (Stay locked to the 48-frame push-in film!)
   //   1) String lights warm twinkle (meta.bulbs)
   //   2) ZimaBoard network/disk blinking LED (meta.zimaLed)
-  //   3) Coffee mug rising steam wisps (meta.mugSteamOrigin)
-  //   4) Handwritten 3D sticky notes on monitor bezel (meta.notes -> /room/hi/<company>)
+  //   3) Handwritten 3D sticky notes on monitor bezel (meta.notes -> /room/hi/<company>)
   // =========================================================================
 
   // 1) String-light warm bulb halos
@@ -1043,57 +1101,7 @@ async function initRoom() {
     scene.add(ledPt);
   }
 
-  // 3) Subtle rising coffee mug steam wisps
-  const steamMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uDpr: { value: DPR } },
-    vertexShader: `
-      attribute float seed;
-      uniform float uTime, uDpr;
-      varying float vAlpha;
-      void main() {
-        float life = fract(uTime * 0.22 + seed);
-        vec3 p = position;
-        p.y += life * 0.14;
-        p.x += sin(life * 5.5 + seed * 6.28) * 0.016 * life;
-        p.z += cos(life * 4.2 + seed * 3.14) * 0.012 * life;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        vAlpha = sin(life * 3.14159) * (1.0 - life * 0.45);
-        gl_PointSize = (18.0 + life * 26.0) * uDpr * (1.3 / max(0.3, -mv.z));
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      varying float vAlpha;
-      void main() {
-        float d = length(gl_PointCoord - 0.5) * 2.0;
-        float a = smoothstep(1.0, 0.0, d) * vAlpha * 0.11;
-        gl_FragColor = vec4(vec3(0.95, 0.91, 0.84) * a, a);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-  });
-  if (meta.mugSteamOrigin && !prefersReducedMotion) {
-    const mv = B(meta.mugSteamOrigin);
-    const sPos = [];
-    const sSeeds = [];
-    for (let i = 0; i < 16; i++) {
-      sPos.push(
-        mv.x + (Math.random() - 0.5) * 0.018,
-        mv.y + Math.random() * 0.01,
-        mv.z + (Math.random() - 0.5) * 0.018
-      );
-      sSeeds.push(i / 16);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(sPos, 3));
-    geo.setAttribute("seed", new THREE.Float32BufferAttribute(sSeeds, 1));
-    const steamPts = new THREE.Points(geo, steamMat);
-    steamPts.renderOrder = 7;
-    scene.add(steamPts);
-  }
-
-  // 4) Handwritten 3D sticky notes on monitor bottom bezel (greets /room/hi/<company>!)
+  // 3) Handwritten 3D sticky notes on monitor bottom bezel (greets /room/hi/<company>!)
   const noteEntries = [];
   function paintStickyNote(idx, text) {
     const entry = noteEntries[idx];
@@ -1423,7 +1431,11 @@ async function initRoom() {
       const width = Math.max(44, Math.min(window.innerWidth - left, Math.round(maxX - minX)));
       const height = Math.max(44, Math.min(window.innerHeight - top, Math.round(maxY - minY)));
 
-      btn.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      const txKey = `${left},${top}`;
+      if (btn.dataset.xy !== txKey) {
+        btn.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+        btn.dataset.xy = txKey;
+      }
       if (btn.dataset.w !== String(width)) {
         btn.style.width = `${width}px`;
         btn.dataset.w = String(width);
@@ -1432,7 +1444,11 @@ async function initRoom() {
         btn.style.height = `${height}px`;
         btn.dataset.h = String(height);
       }
-      btn.style.zIndex = FOREGROUND_HOT_KEYS.has(item.key) ? "7" : "5";
+      const zStr = FOREGROUND_HOT_KEYS.has(item.key) ? "7" : "5";
+      if (btn.dataset.z !== zStr) {
+        btn.style.zIndex = zStr;
+        btn.dataset.z = zStr;
+      }
       if (btn.classList.contains("is-unplaced")) {
         btn.classList.remove("is-unplaced");
       }
@@ -1553,7 +1569,7 @@ async function initRoom() {
     }
 
     iframeEl = document.createElement("iframe");
-    iframeEl.title = "Adrian Williams — Live Portfolio";
+    iframeEl.title = "Adrian Williams · Live Desktop Portfolio";
     iframeEl.allow = "fullscreen; clipboard-write";
     fitIframeVirtualSize(
       parseFloat(screenFrameEl.style.width) || 1100,
@@ -1598,11 +1614,11 @@ async function initRoom() {
   openPortfolioSection = (section = "projects", project = null, fast = false) => {
     if (zoom) return;
     if (zoomed) {
-      ensurePortfolioIframe(section, project);
+      ensureProjBTexture();
+    ensurePortfolioIframe(section, project);
       return;
     }
     setHoveredKey(null);
-    toggleMugNote(false);
 
     const park = computeParkPose();
 
@@ -1626,16 +1642,14 @@ async function initRoom() {
     camera.quaternion.copy(savedQuat);
     camera.updateMatrixWorld(true);
 
+    ensureProjBTexture();
     ensurePortfolioIframe(section, project);
 
     // prefers-reduced-motion: no film, cut straight to the site!
     if (prefersReducedMotion) {
       zoomed = true;
       root.classList.add("is-zoomed");
-      if (recruiterToggleEl && !recruiterPanelEl?.classList.contains("force-open")) {
-        recruiterToggleEl.textContent = "Expand";
-        recruiterToggleEl.setAttribute("aria-expanded", "false");
-      }
+      syncIndexCardAria();
       roomMat.uniforms.uMixB.value = 1;
       camera.up.copy(UP_WORLD);
       camera.fov = park.fov;
@@ -1678,11 +1692,7 @@ async function initRoom() {
     zoomed = false;
     root.classList.remove("is-zoomed");
     if (recruiterPanelEl) recruiterPanelEl.classList.remove("force-open");
-    if (recruiterToggleEl) {
-      recruiterToggleEl.textContent = recruiterPanelEl?.classList.contains("is-collapsed")
-        ? "Expand"
-        : "Minimize";
-    }
+    syncIndexCardAria();
     screenFrameEl.classList.remove("is-live");
     cursorMesh.visible = true;
 
@@ -1761,6 +1771,7 @@ async function initRoom() {
   function ensureProjBTexture() {
     if (projBStarted) return;
     projBStarted = true;
+    ensureDepthMaps();
     loadRawDisplayTex("projB")
       .then((t) => {
         roomMat.uniforms.tB.value = t;
@@ -1813,17 +1824,17 @@ async function initRoom() {
 
   const EXTRA_TIPS = {
     keyboard: "Mechanical Keyboard · Coiled cable & RGB underglow",
-    badge: "ID Badge · 9-to-5 identity & access experience",
+    badge: "ID Badge · Work identity & access experience",
     certificate: "Framed Certificate · Certifications & training",
     poster_1700: "17:00 · Built After 5 studio print",
-    poster_worldmap: "Travel Wall · 5 countries lived, 30+ visited",
+    poster_worldmap: "Travel Wall · 6 countries lived, 30+ visited",
     poster_botanical: "Botanical study · Tech + nature",
     poster_music: "Music Print · After 5, the music's louder.",
     bull: "Desk Plush Bull · Real room companion",
     headphones: "Studio Headphones · Late-night focus playlist",
     controller: "Wireless Controller · Unwinding after a build",
     watch: "Sports Watch · Pacing 10K miles after 5",
-    race_bib: "Race Bib #517 · Capital City 10K",
+    race_bib: "Race Bib #517 · 10K race",
     medal: "Race Medal & Trophy · Distance running",
     sketch_server: "Taped Sketch · Homelab rack diagram",
     sketch_palm: "Taped Sketch · Coastal run & palms",
@@ -1880,7 +1891,6 @@ async function initRoom() {
     if (zoom || zoomed) return;
     const k = pickRoomObject(e.clientX, e.clientY);
     if (!k) {
-      toggleMugNote(false);
       return;
     }
     if (DISCOVERABLE_ITEMS.some((d) => d.key === k)) {
@@ -1896,36 +1906,32 @@ async function initRoom() {
     } else if (k === "poster_worldmap") {
       triggerObjectAction("globe");
     } else if (k === "poster_botanical") {
-      showToast("Original botanical print — balancing homelab hardware with trailing ivy.", 2800);
+      showToast("Original botanical print, balancing homelab hardware with trailing ivy.", 2800);
     } else if (k === "poster_music") {
       showToast("After 5, the music's louder.", 2800);
     } else if (k === "bull") {
-      showToast("Plush desk bull — a real fixture from my desk corner, keeping watch over late-night builds.", 3200);
+      showToast("Plush desk bull, a real fixture from my desk corner keeping watch over late-night builds.", 3200);
     } else if (k === "headphones") {
-      showToast("Over-ear studio headphones — dialed in for after-hours coding sessions.", 2800);
+      showToast("Over-ear studio headphones, dialed in for after-hours coding sessions.", 2800);
     } else if (k === "controller") {
-      showToast("Wireless controller — quick gaming break once the homelab build passes.", 3000);
+      showToast("Wireless controller, quick gaming break once the homelab build passes.", 3000);
     } else if (k === "medal" || k === "shoes" || k === "watch" || k === "race_bib") {
-      showToast("Distance running — Capital City 10K (#517) & miles logged after 5.", 3200);
+      showToast("Distance running, 10K bib #517 and miles logged after 5.", 3200);
     } else if (k === "dumbbells") {
-      showToast("Hex dumbbells under the desk — keeping fitness right beside the homelab.", 2800);
+      showToast("Hex dumbbells under the desk, keeping fitness right beside the homelab.", 2800);
     } else if (k === "sketch_server") {
       triggerObjectAction("zimaboard");
     } else if (k === "sketch_palm") {
       triggerObjectAction("globe");
     } else if (k === "ringlight") {
-      showToast("Creator tripod & ring light — filming tech & identity content after hours (@adriandior1).", 3400);
+      showToast("Creator tripod and ring light, filming tech and identity content after hours (@adriandior1).", 3400);
     }
   });
 
   window.addEventListener("keydown", (e) => {
     lastInputAt = performance.now();
-    if (e.key === "Escape") {
-      if (mugCardEl?.classList.contains("is-open")) {
-        toggleMugNote(false);
-      } else if (zoomed) {
-        leaveMonitor();
-      }
+    if (e.key === "Escape" && zoomed) {
+      leaveMonitor();
     }
   });
 
@@ -1936,7 +1942,6 @@ async function initRoom() {
       renderer.setPixelRatio(DPR);
       stringGlowMat.uniforms.uDpr.value = DPR;
       zimaLedMat.uniforms.uDpr.value = DPR;
-      steamMat.uniforms.uDpr.value = DPR;
     }
     renderer.setSize(window.innerWidth, window.innerHeight);
     applyRoomFov();
@@ -1982,7 +1987,8 @@ async function initRoom() {
     // Low-power 12 fps ambient tick when pointer is resting in chair view; instant full-rate 60-120 fps on any pointer/zoom activity!
     const lampSettling = Math.abs(lampTarget - lampCur) > 0.005;
     if (!firstPaint && !zoom && !zoomed && !lampSettling && now - lastInputAt > 1200) {
-      if (now - lastIdleRenderAt < 82) {
+      const idleStepMs = lastInputAt < 0 ? 180 : 82;
+      if (now - lastIdleRenderAt < idleStepMs) {
         window.requestAnimationFrame(tick);
         return;
       }
@@ -1997,7 +2003,6 @@ async function initRoom() {
       screenGlowMat.uniforms.uTime.value = elapsed;
       stringGlowMat.uniforms.uTime.value = elapsed;
       zimaLedMat.uniforms.uTime.value = elapsed;
-      steamMat.uniforms.uTime.value = elapsed;
       // Dark-mask blink: 0.0 reveals the crisp Cycles-baked amber cursor block, 0.96 masks it off
       cursorMat.opacity = Math.floor(elapsed * 1.9) % 2 === 0 ? 0.0 : 0.96;
     }
@@ -2075,10 +2080,7 @@ async function initRoom() {
         if (dir === "in") {
           zoomed = true;
           root.classList.add("is-zoomed");
-          if (recruiterToggleEl && !recruiterPanelEl?.classList.contains("force-open")) {
-            recruiterToggleEl.textContent = "Expand";
-            recruiterToggleEl.setAttribute("aria-expanded", "false");
-          }
+          syncIndexCardAria();
           camera.up.copy(UP_WORLD);
           camera.fov = endFov;
           camera.updateProjectionMatrix();
@@ -2140,6 +2142,11 @@ async function initRoom() {
     window.requestAnimationFrame(tick);
   }
 
+  if (typeof renderer.compileAsync === "function") {
+    try {
+      await renderer.compileAsync(scene, camera);
+    } catch (_) {}
+  }
   await yieldTask();
   kick();
 }

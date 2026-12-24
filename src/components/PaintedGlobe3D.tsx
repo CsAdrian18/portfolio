@@ -86,11 +86,9 @@ function buildGreatCirclePoints(
   return pts;
 }
 
-// Non-lived visited city dots (exclude Tallahassee duplicate coordinate where lived amber pin already sits)
+// Visited city dots on the painted globe
 const VISITED_CITY_ENTRIES: PlaceEntry[] = PLACES.filter(
-  (p) =>
-    p.type === "city" &&
-    !(Math.abs(p.lat - 30.4383) < 0.02 && Math.abs(p.lng - -84.2807) < 0.02)
+  (p) => p.type === "city"
 );
 
 export default function PaintedGlobe3D({
@@ -655,7 +653,7 @@ export default function PaintedGlobe3D({
           );
         })}
 
-      {/* Visited City Tooltip — Name Shown on Hover / Tap Only */}
+      {/* Visited City Tooltip: Name Shown on Hover / Tap Only */}
       {hoveredCity && (
         <div
           aria-live="polite"

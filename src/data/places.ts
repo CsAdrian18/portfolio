@@ -12,11 +12,11 @@ export interface PlaceEntry {
   current?: boolean;
 }
 
-export const LIVED_COUNTRIES_COUNT = 5;
-export const GLOBE_COUNTER_LABEL = "5 countries lived · 30+ visited";
+export const LIVED_COUNTRIES_COUNT = 6;
+export const GLOBE_COUNTER_LABEL = "6 countries lived · 30+ places visited";
 
 export const PLACES: PlaceEntry[] = [
-  // Lived (5 countries + current home in FL)
+  // Lived countries (United States + Panama, Germany, Nigeria, Saudi Arabia, Spain)
   {
     name: "Panama",
     lat: 8.9824,
@@ -58,12 +58,11 @@ export const PLACES: PlaceEntry[] = [
     isoNumeric: "724",
   },
   {
-    name: "FL",
-    lat: 30.4383,
-    lng: -84.2807,
+    name: "United States",
+    lat: 39.8283,
+    lng: -98.5795,
     type: "lived",
     country: "United States",
-    state: "Florida",
     isoNumeric: "840",
     current: true,
   },
@@ -109,16 +108,8 @@ export const PLACES: PlaceEntry[] = [
     country: "Netherlands",
     isoNumeric: "528",
   },
-  {
-    name: "United States",
-    lat: 39.8283,
-    lng: -98.5795,
-    type: "country",
-    country: "United States",
-    isoNumeric: "840",
-  },
 
-  // Visited cities — Texas
+  // Visited U.S. cities
   {
     name: "Houston",
     lat: 29.7604,
@@ -151,8 +142,6 @@ export const PLACES: PlaceEntry[] = [
     country: "United States",
     state: "Texas",
   },
-
-  // Visited cities — California
   {
     name: "Los Angeles",
     lat: 34.0522,
@@ -169,8 +158,6 @@ export const PLACES: PlaceEntry[] = [
     country: "United States",
     state: "California",
   },
-
-  // Visited cities — Louisiana
   {
     name: "New Orleans",
     lat: 29.9511,
@@ -203,15 +190,12 @@ export const PLACES: PlaceEntry[] = [
     country: "United States",
     state: "Louisiana",
   },
-
-  // Visited cities — Florida
   {
     name: "Orlando",
     lat: 28.5383,
     lng: -81.3792,
     type: "city",
     country: "United States",
-    state: "Florida",
   },
   {
     name: "Daytona Beach",
@@ -219,7 +203,6 @@ export const PLACES: PlaceEntry[] = [
     lng: -81.0228,
     type: "city",
     country: "United States",
-    state: "Florida",
   },
   {
     name: "St. George Island",
@@ -227,10 +210,9 @@ export const PLACES: PlaceEntry[] = [
     lng: -84.8802,
     type: "city",
     country: "United States",
-    state: "Florida",
   },
 
-  // Visited cities — Abroad
+  // Visited cities abroad
   {
     name: "Dubai",
     lat: 25.2048,
@@ -245,6 +227,4 @@ export const PLACES: PlaceEntry[] = [
     type: "city",
     country: "Spain",
   },
-
-  // TODO(Adrian): more places
 ];

@@ -24,7 +24,7 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
   return (
     <div
       id="resume-view"
-      aria-label="Adrian Williams — One-page resume and portfolio summary"
+      aria-label="Adrian Williams, One-page resume and portfolio summary"
       className={
         visible
           ? "fixed inset-0 z-50 overflow-y-auto bg-night text-cream"
@@ -85,6 +85,16 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
               {PORTFOLIO.contacts.email}
             </a>
           )}
+          {hasLinkedin && (
+            <a
+              href={PORTFOLIO.contacts.linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-cream hover:text-amber underline underline-offset-4"
+            >
+              {PORTFOLIO.contacts.linkedinLabel}
+            </a>
+          )}
           <a
             href={PORTFOLIO.contacts.githubUrl}
             target="_blank"
@@ -93,16 +103,6 @@ export default function ResumeView({ visible, onClose }: ResumeViewProps) {
           >
             GitHub ({PORTFOLIO.contacts.githubHandle})
           </a>
-          {hasLinkedin && (
-            <a
-              href={PORTFOLIO.contacts.linkedinUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-cream hover:text-amber underline underline-offset-4"
-            >
-              LinkedIn
-            </a>
-          )}
           <a
             href={PORTFOLIO.contacts.tiktokUrl}
             target="_blank"

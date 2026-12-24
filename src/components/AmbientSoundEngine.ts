@@ -4,7 +4,7 @@
  * Lightweight Web Audio procedural ambient studio engine (0 KB audio assets):
  * - Soft filtered night rain hiss
  * - Quiet low 60Hz/120Hz ZimaBoard / room hum
- * - Occasional gentle pour-over coffee drip into glass carafe
+ * - Occasional gentle raindrop tap on window glass
  * Off by default; automatically suspends when document tab is hidden.
  */
 export class AmbientSoundEngine {
@@ -87,7 +87,7 @@ export class AmbientSoundEngine {
     humGain.connect(master);
     humOsc.start();
 
-    // 3. Gentle periodic pour-over coffee drip
+    // 3. Gentle periodic window raindrop tap
     const scheduleDrip = () => {
       if (!this.running || !this.ctx || !this.masterGain) return;
       if (!document.hidden && this.ctx.state === "running") {
@@ -249,45 +249,6 @@ export class AmbientSoundEngine {
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.032, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      src.start(now);
-    } catch {}
-  }
-
-  /**
-   * Gentle warm pour-over coffee trickle when inspecting the coffee setup (muted unless sound toggle is on).
-   */
-  public playCoffeePour() {
-    if (!this.running || document.hidden) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const dur = 0.45;
-      const len = Math.floor(ctx.sampleRate * dur);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        const env = Math.sin((i / len) * Math.PI);
-        const mod = 0.65 + 0.35 * Math.sin(i * 0.018);
-        ch[i] = (Math.random() * 2 - 1) * env * mod;
-      }
-
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(680, now);
-      filter.frequency.linearRampToValueAtTime(920, now + dur);
-      filter.Q.value = 1.6;
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.026, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
       src.connect(filter);

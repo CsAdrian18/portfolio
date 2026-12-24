@@ -13,6 +13,7 @@ import { Volume2, VolumeX, Compass, ChevronDown, PenLine } from "lucide-react";
 import LiveDeskOverlays from "./LiveDeskOverlays";
 import MarginNotesOverlay, { MarginNoteKey } from "./MarginNotesOverlay";
 import ZoomedScenePanels, { ViewportRect } from "./ZoomedScenePanels";
+import MonitorDesktop, { DesktopAppId } from "./MonitorDesktop";
 import ResumeView from "./ResumeView";
 import PullChainIntro from "./PullChainIntro";
 import LivePresenceBadge from "./LivePresenceBadge";
@@ -25,11 +26,84 @@ import KeycapDock, {
 import { AmbientSoundEngine } from "./AmbientSoundEngine";
 import { preloadPaintedGlobe3D } from "./preloadGlobe";
 import {
-  computeFloridaPresence,
+  computeDeskPresence,
   getSavedModeOverride,
   saveModeOverride,
-  useFloridaPresence,
+  useDeskPresence,
 } from "@/lib/presence";
+
+const VALID_DESKTOP_APPS = new Set<DesktopAppId>([
+  "sentinel-id",
+  "majorhub",
+  "tolu",
+  "homelab",
+  "willtech",
+  "built-after-5",
+  "about",
+  "resume-win",
+  "contact",
+  "notes",
+  "trash",
+]);
+
+function asDesktopAppId(val: string | null | undefined): DesktopAppId | null {
+  if (!val) return null;
+  const v = val.trim().toLowerCase();
+  if (v === "ba5") return "built-after-5";
+  if (VALID_DESKTOP_APPS.has(v as DesktopAppId)) return v as DesktopAppId;
+  return null;
+}
+
+function resolveSectionTarget(
+  sectionRaw: string | null | undefined,
+  projectRaw?: string | null
+):
+  | { kind: "desktop"; appId: DesktopAppId | null }
+  | { kind: "globe" }
+  | { kind: "resume" }
+  | null {
+  const s = (sectionRaw || "").trim().toLowerCase();
+  const explicitApp = asDesktopAppId(projectRaw);
+
+  if (s === "resume") return { kind: "resume" };
+  if (s === "globe" || s === "travel" || s === "places") {
+    return { kind: "globe" };
+  }
+  if (s === "projects" || s === "monitor" || s === "desktop") {
+    return { kind: "desktop", appId: explicitApp ?? "sentinel-id" };
+  }
+  if (s === "sentinel-id") return { kind: "desktop", appId: "sentinel-id" };
+  if (s === "majorhub" || s === "phone") {
+    return { kind: "desktop", appId: "majorhub" };
+  }
+  if (s === "tolu" || s === "cyberdeck") {
+    return { kind: "desktop", appId: "tolu" };
+  }
+  if (s === "homelab" || s === "zimaboard") {
+    return { kind: "desktop", appId: "homelab" };
+  }
+  if (s === "willtech") return { kind: "desktop", appId: "willtech" };
+  if (s === "ba5" || s === "built-after-5" || s === "hoodie") {
+    return { kind: "desktop", appId: "built-after-5" };
+  }
+  if (s === "about" || s === "about_spot" || s === "mug") {
+    return { kind: "desktop", appId: "about" };
+  }
+  if (s === "contact") return { kind: "desktop", appId: "contact" };
+  if (
+    s === "experience" ||
+    s === "badge" ||
+    s === "credentials" ||
+    s === "frames"
+  ) {
+    return { kind: "desktop", appId: "resume-win" };
+  }
+  if (s === "notes" || s === "notebook" || s === "goals") {
+    return { kind: "desktop", appId: "notes" };
+  }
+  if (s === "trash") return { kind: "desktop", appId: "trash" };
+  return null;
+}
 
 type TimeMode = "night" | "day";
 type IntroState = "dark" | "revealing" | "lit";
@@ -46,8 +120,8 @@ function doorToNoteKeys(
       return ["hoodie"];
     case "homelab":
       return mode === "focus" ? ["zimaboard", "pi"] : ["zimaboard"];
-    case "coffee":
-      return ["coffee"];
+    case "about_spot":
+      return ["about_spot"];
     case "monitor":
       return ["monitor"];
     case "badge":
@@ -105,7 +179,7 @@ const HOTSPOTS: Record<DeskObjectId, HotspotConfig> = {
     anchorY: 0.44,
     tooltipAlign: "center",
   },
-  coffee: {
+  about_spot: {
     left: 25.5,
     top: 71.5,
     width: 12.4,
@@ -248,7 +322,7 @@ export default function FullScreenDeskApp() {
   const [lampOn, setLampOn] = useState<boolean>(true);
   const [soundOn, setSoundOn] = useState<boolean>(false);
   const [tabHidden, setTabHidden] = useState<boolean>(false);
-  const presence = useFloridaPresence(tabHidden);
+  const presence = useDeskPresence(tabHidden);
 
   const [hoveredId, setHoveredId] = useState<DeskObjectId | null>(null);
   const [hoveredNoteKeys, setHoveredNoteKeys] = useState<MarginNoteKey[]>([]);
@@ -262,6 +336,12 @@ export default function FullScreenDeskApp() {
   const [resumeOpen, setResumeOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [isEmbedded, setIsEmbedded] = useState<boolean>(false);
+  const [desktopOpen, setDesktopOpen] = useState<boolean>(false);
+  const [initialDesktopApp, setInitialDesktopApp] =
+    useState<DesktopAppId | null>(null);
+  const [desktopNavSignal, setDesktopNavSignal] = useState<
+    { appId: DesktopAppId | null; nonce: number } | undefined
+  >(undefined);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     null
   );
@@ -394,7 +474,7 @@ export default function FullScreenDeskApp() {
       }
     }
     const savedOverride = getSavedModeOverride();
-    const initialPresence = computeFloridaPresence(new Date());
+    const initialPresence = computeDeskPresence(new Date());
     const resolvedMode: TimeMode =
       queryMode === "day" || queryMode === "night"
         ? queryMode
@@ -727,8 +807,10 @@ export default function FullScreenDeskApp() {
       if (id === "globe") {
         preloadPaintedGlobe3D();
       }
-      if (id === "coffee") {
-        soundEngineRef.current?.playCoffeePour();
+
+      if (id === "monitor") {
+        openDesktopApp("sentinel-id", updateHash ? "projects" : undefined);
+        return;
       }
 
       const door = PORTFOLIO.doors.find((d) => d.id === id);
@@ -854,13 +936,43 @@ export default function FullScreenDeskApp() {
     }
   }, []);
 
-  // Deep-link URL hash sync
+  // Deep-link URL hash sync (#projects, #sentinel-id, #about, #contact, #resume, etc.)
+  const openDesktopApp = useCallback(
+    (appId: DesktopAppId | null, hashToSet?: string) => {
+      markSessionLit();
+      setIntroState("lit");
+      setChainMounted(false);
+      setAliveStarted(true);
+      setResumeOpen(false);
+      setActiveDoorId(null);
+      setGlobeExpanded(false);
+      setInitialDesktopApp(appId);
+      setDesktopNavSignal({ appId, nonce: Date.now() + Math.random() });
+      setDesktopOpen(true);
+      if (hashToSet && typeof window !== "undefined") {
+        window.history.replaceState(null, "", `#${hashToSet}`);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     const applyHash = () => {
       const raw = window.location.hash.replace(/^#/, "").trim().toLowerCase();
       if (!raw) return;
-      if (raw === "resume") {
-        openResumeView();
+      const target = resolveSectionTarget(raw, null);
+      if (target) {
+        if (target.kind === "resume") {
+          setDesktopOpen(false);
+          openResumeView();
+          return;
+        }
+        if (target.kind === "globe") {
+          setDesktopOpen(false);
+          openDoor("globe", false);
+          return;
+        }
+        openDesktopApp(target.appId);
         return;
       }
       const matched = PORTFOLIO.doors.find(
@@ -874,62 +986,29 @@ export default function FullScreenDeskApp() {
     applyHash();
     window.addEventListener("hashchange", applyHash);
     return () => window.removeEventListener("hashchange", applyHash);
-  }, [openDoor, openResumeView]);
+  }, [openDesktopApp, openDoor, openResumeView]);
 
   // Embedded 3D monitor bridge (?embedded=1&section=... + live postMessage from /room)
   const navigateFromRoom = useCallback(
     (sectionRaw: string | null | undefined, projectRaw?: string | null) => {
-      const s = (sectionRaw || "").trim().toLowerCase();
-      if (!s || s === "projects" || s === "monitor") {
-        setSelectedProjectId(projectRaw || null);
-        openDoor("monitor", false);
-        return;
-      }
-      if (s === "tolu" || s === "cyberdeck") {
-        setSelectedProjectId("tolu");
-        openDoor("monitor", false);
-        return;
-      }
-      if (s === "majorhub" || s === "sentinel-id" || s === "jobradar" || s === "willtech") {
-        setSelectedProjectId(s);
-        openDoor("monitor", false);
-        return;
-      }
-      if (s === "resume") {
-        setSelectedProjectId(null);
+      const target = resolveSectionTarget(sectionRaw, projectRaw);
+      if (target?.kind === "resume") {
+        setDesktopOpen(false);
         openResumeView();
         return;
       }
-      const aliasMap: Record<string, DeskObjectId> = {
-        globe: "globe",
-        travel: "globe",
-        places: "globe",
-        zimaboard: "homelab",
-        homelab: "homelab",
-        hoodie: "hoodie",
-        ba5: "hoodie",
-        notebook: "coffee",
-        about: "coffee",
-        notes: "notebook",
-        goals: "notebook",
-        badge: "badge",
-        experience: "badge",
-        frames: "frames",
-        credentials: "frames",
-        mug: "mug",
-        contact: "mug",
-        content: "camera",
-      };
-      const targetDoor = aliasMap[s];
-      if (targetDoor) {
-        setSelectedProjectId(null);
-        openDoor(targetDoor, false);
-      } else {
-        setSelectedProjectId(projectRaw || null);
-        openDoor("monitor", false);
+      if (target?.kind === "globe") {
+        setDesktopOpen(false);
+        openDoor("globe", false);
+        return;
       }
+      const resolvedApp =
+        target?.kind === "desktop"
+          ? target.appId
+          : asDesktopAppId(projectRaw);
+      openDesktopApp(resolvedApp);
     },
-    [openDoor, openResumeView]
+    [openDesktopApp, openDoor, openResumeView]
   );
 
   useEffect(() => {
@@ -1039,6 +1118,9 @@ export default function FullScreenDeskApp() {
     const PHRASES = ["hey tolu", "hey jarvis"] as const;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((desktopOpen || (isEmbedded && activeDoorId !== "globe")) && !resumeOpen) {
+        return;
+      }
       if (isTypingTarget(e.target)) return;
 
       if (
@@ -1165,7 +1247,7 @@ export default function FullScreenDeskApp() {
             setToluSpeechIdx(null);
             setToluEaster({
               mood: "perk",
-              text: "still learning my name — try 'hey jarvis' for now",
+              text: "still learning my name, try 'hey jarvis' for now",
               key: Date.now(),
             });
             if (toluEasterTimerRef.current) {
@@ -1236,6 +1318,7 @@ export default function FullScreenDeskApp() {
     activeDoorId,
     closeDoor,
     closeResumeView,
+    desktopOpen,
     flashKeycapPress,
     handleActivateKeycap,
     introBlocking,
@@ -1431,8 +1514,9 @@ export default function FullScreenDeskApp() {
       )}
 
       {/* =====================================================================
-          TINY TOP BAR — Name top-left & "Resume view" top-right ALWAYS visible
+          TINY TOP BAR: Hidden when MonitorDesktop is active so there is only 1 navigation bar
       ===================================================================== */}
+      {!isEmbedded && !desktopOpen && (
       <header
         className={`fixed top-0 inset-x-0 z-50 h-12 px-2.5 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2 transition-colors duration-500 ${
           introBlocking
@@ -1566,7 +1650,7 @@ export default function FullScreenDeskApp() {
                     </span>
                   </button>
 
-                  {/* After 5 / 9–5 Switch */}
+                  {/* After 5 / Daylight Switch */}
                   <div
                     role="group"
                     aria-label="Time of day lighting"
@@ -1594,7 +1678,7 @@ export default function FullScreenDeskApp() {
                           : "text-creamMuted hover:text-cream"
                       }`}
                     >
-                      9–5
+                      Daylight
                     </button>
                   </div>
                 </>
@@ -1609,8 +1693,8 @@ export default function FullScreenDeskApp() {
             aria-pressed={soundOn}
             aria-label={
               soundOn
-                ? "Mute desk sounds (rain, lamp click, keycap thock, page flip, coffee)"
-                : "Enable desk sounds (rain, lamp click, keycap thock, page flip, coffee)"
+                ? "Mute desk sounds (rain, lamp click, keycap thock, page flip)"
+                : "Enable desk sounds (rain, lamp click, keycap thock, page flip)"
             }
             className="inline-flex items-center justify-center min-w-[30px] sm:min-w-[34px] min-h-[32px] sm:min-h-[34px] px-1.5 sm:px-2 rounded-lg bg-nightSurface/90 hover:bg-nightCard border border-nightBorder text-xs text-creamMuted hover:text-cream transition-colors"
           >
@@ -1621,7 +1705,7 @@ export default function FullScreenDeskApp() {
             )}
           </button>
 
-          {/* Resume View Link — Always visible & clickable so recruiters can skip */}
+          {/* Resume View Link: Always visible & clickable so recruiters can skip */}
           <button
             type="button"
             onClick={() => (resumeOpen ? closeResumeView() : openResumeView())}
@@ -1637,6 +1721,7 @@ export default function FullScreenDeskApp() {
           </button>
         </div>
       </header>
+      )}
 
       {/* =====================================================================
           SIGNATURE PULL-CHAIN INTRO OVERLAY (Visual layer, aria-hidden except button)
@@ -1719,7 +1804,7 @@ export default function FullScreenDeskApp() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/scene/desk-night-off.png"
-              alt="Painted gouache illustration of Adrian's wide desk studio with a 34-inch ultrawide monitor, pour-over coffee, ZimaBoard, Raspberry Pi, globe, and plants"
+              alt="Painted gouache illustration of Adrian's wide desk studio with a 34-inch ultrawide monitor, ZimaBoard, Raspberry Pi, globe, and plants"
               width={2600}
               height={1463}
               fetchPriority="high"
@@ -1829,7 +1914,7 @@ export default function FullScreenDeskApp() {
             className="pointer-events-none absolute inset-0 z-10"
           />
 
-          {/* LAYER 3 — 9–5 DAYLIGHT */}
+          {/* LAYER 3: DAYLIGHT */}
           <picture
             aria-hidden={isNight}
             className={`pointer-events-none absolute inset-0 ${
@@ -2067,7 +2152,7 @@ export default function FullScreenDeskApp() {
                   }}
                   type="button"
                   tabIndex={introBlocking ? -1 : 0}
-                  aria-label={`${door.label} — ${door.objectName}`}
+                  aria-label={`${door.label}, ${door.objectName}`}
                   onMouseEnter={() => {
                     if (introBlocking) return;
                     setHoveredId(door.id);
@@ -2158,8 +2243,8 @@ export default function FullScreenDeskApp() {
           </div>
         )}
 
-        {/* 3D MECHANICAL KEYCAP DOCK (Replaces bottom pill buttons) */}
-        {!introBlocking && !resumeOpen && (
+        {/* 3D MECHANICAL KEYCAP DOCK (Hidden when MonitorDesktop is active so Taskbar is the single nav bar) */}
+        {!introBlocking && !resumeOpen && !isEmbedded && !desktopOpen && (
           <KeycapDock
             activeDoorId={activeDoorId}
             resumeOpen={resumeOpen}
@@ -2197,8 +2282,8 @@ export default function FullScreenDeskApp() {
             globeExpanded={globeExpanded}
             onClose={() => {
               if (isEmbedded) {
-                setSelectedProjectId(null);
-                openDoor("monitor", false);
+                setActiveDoorId(null);
+                openDesktopApp(null);
               } else {
                 closeDoor(true);
               }
@@ -2210,6 +2295,35 @@ export default function FullScreenDeskApp() {
           />
         )}
       </main>
+
+      {/* COMPUTER DESKTOP MONITOR OS (Replaces old empty panel + tab row + dock) */}
+      {(desktopOpen || (isEmbedded && activeDoorId !== "globe")) &&
+        !resumeOpen && (
+          <MonitorDesktop
+            initialWindowId={initialDesktopApp}
+            navigationSignal={desktopNavSignal}
+            isEmbedded={isEmbedded}
+            isMobile={isMobile}
+            prefersReducedMotion={prefersReducedMotion}
+            presence={presence}
+            onExitToRoom={() => {
+              if (isEmbedded) {
+                try {
+                  window.parent?.postMessage(
+                    { adrianRoom: "leave" },
+                    window.location.origin
+                  );
+                } catch {}
+              } else {
+                window.location.href = "/room/";
+              }
+            }}
+            onOpenPrintableResume={() => {
+              setDesktopOpen(false);
+              openResumeView();
+            }}
+          />
+        )}
 
       {/* ALWAYS-IN-DOM ACCESSIBLE & SEO ONE-PAGE RESUME VIEW */}
       <ResumeView visible={resumeOpen} onClose={closeResumeView} />

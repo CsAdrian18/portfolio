@@ -1,4 +1,4 @@
-/* Portfolio v8 — "Adrian's Room" (/room) Stylesheet */
+/* Portfolio v8.3: "Adrian's Room" (/room) Stylesheet */
 :root {
   --room-bg: #080c15;
   --room-surface: rgba(12, 18, 30, 0.84);
@@ -420,13 +420,13 @@
 }
 
 .room-btn:focus-visible,
-.recruiter-action:focus-visible,
-.recruiter-proj:focus-visible,
-#recruiter-toggle:focus-visible,
-#mug-note-close:focus-visible,
-#mug-note-contact:focus-visible,
+.index-card-resume-btn:focus-visible,
+.index-card-text-link:focus-visible,
+.index-card-proj:focus-visible,
+.index-card-minimize:focus-visible,
+.index-card-tab:focus-visible,
 #room-credits a:focus-visible {
-  outline: 1.5px solid rgba(226, 168, 86, 0.85);
+  outline: 2px solid #8a4b14;
   outline-offset: 2px;
 }
 
@@ -481,218 +481,241 @@
   opacity: 0;
 }
 
-/* Always-Visible Corner Recruiter Panel ("In a hurry?") */
+/* =========================================================================
+   "In a hurry?" Taped Paper Index Card (Warm off-white ruled stock, 1 strip
+   of masking tape, tilted ~1deg, soft real drop shadow, no glow, no blur,
+   zero inner boxes, WCAG AAA ink contrast, clears globe & plant at 1440/1280)
+   ========================================================================= */
 #recruiter-panel {
   position: fixed;
-  top: 16px;
-  right: 18px;
+  top: 14px;
+  right: 14px;
   z-index: 12;
-  width: min(326px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  border-radius: 13px;
-  background: rgba(11, 16, 28, 0.88);
-  border: 1px solid rgba(226, 168, 86, 0.36);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
-  color: var(--room-cream);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  width: 332px;
+  max-width: calc(100vw - 28px);
+  border-radius: 2px;
+  background-color: #f6f0e2;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 18px,
+    rgba(104, 126, 152, 0.16) 18px,
+    rgba(104, 126, 152, 0.16) 19px
+  );
+  border: 1px solid #d5cab4;
+  box-shadow:
+    0 9px 22px rgba(7, 9, 15, 0.42),
+    0 2px 5px rgba(7, 9, 15, 0.28);
+  color: #1b1916;
+  transform: rotate(1deg);
+  transform-origin: 50% 0%;
+  user-select: text;
 }
 
-/* When zoomed into the full monitor on desktop, compact the recruiter panel to its header pill so it never blocks the top-right of the monitor */
-#room-root.is-zoomed #recruiter-panel:not(.force-open) .recruiter-body {
+@media (min-width: 1400px) {
+  #recruiter-panel {
+    right: 18px;
+    width: 344px;
+  }
+}
+
+/* Single strip of translucent paper masking tape across top center */
+.index-card-tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 66px;
+  height: 15px;
+  transform: translateX(-50%) rotate(-1.7deg);
+  background: rgba(228, 212, 168, 0.88);
+  border-left: 1px dashed rgba(172, 154, 110, 0.55);
+  border-right: 1px dashed rgba(172, 154, 110, 0.55);
+  border-top: 1px solid rgba(246, 236, 204, 0.65);
+  border-bottom: 1px solid rgba(168, 149, 104, 0.45);
+  box-shadow: 0 1px 2px rgba(12, 10, 8, 0.18);
+  pointer-events: none;
+}
+
+.index-card-tab {
+  display: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  padding: 7px 14px 6px;
+  font-family: var(--font-note);
+  font-size: 19px;
+  line-height: 1.1;
+  color: #1b1916;
+  cursor: pointer;
+  text-align: center;
+}
+
+.index-card-tab:hover {
+  color: #7c3f18;
+}
+
+/* Folded small paper tab state when minimized (or when zoomed into monitor unless unfolded) */
+#recruiter-panel.is-collapsed,
+#room-root.is-zoomed #recruiter-panel:not(.force-open) {
+  width: auto;
+  background-image: none;
+}
+
+#recruiter-panel.is-collapsed .index-card-full,
+#room-root.is-zoomed #recruiter-panel:not(.force-open) .index-card-full {
   display: none;
 }
 
-.recruiter-head {
+#recruiter-panel.is-collapsed .index-card-tab,
+#room-root.is-zoomed #recruiter-panel:not(.force-open) .index-card-tab {
+  display: block;
+}
+
+.index-card-full {
+  padding: 10px 13px 10px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.index-card-head {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 13px;
-  border-bottom: 1px solid rgba(244, 239, 228, 0.08);
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(178, 90, 72, 0.3);
 }
 
-#recruiter-panel.is-collapsed .recruiter-head {
-  border-bottom-color: transparent;
+.index-card-heading {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.05;
+  color: #1b1916;
 }
 
-#recruiter-panel.is-collapsed .recruiter-body {
-  display: none;
-}
-
-.recruiter-kicker {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--room-amber);
-  letter-spacing: 0.02em;
-}
-
-.recruiter-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--room-amber);
-  box-shadow: 0 0 8px rgba(226, 168, 86, 0.8);
-}
-
-#recruiter-toggle {
+.index-card-minimize {
   appearance: none;
-  border: 1px solid rgba(244, 239, 228, 0.16);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--room-muted);
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 11px;
+  border: 0;
+  background: transparent;
+  padding: 1px 2px;
   font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: #4d453a;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 
-#recruiter-toggle:hover {
-  color: var(--room-cream);
-  border-color: var(--room-border-amber);
+.index-card-minimize:hover {
+  color: #1b1916;
 }
 
-.recruiter-body {
-  padding: 10px 13px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.recruiter-summary {
+.index-card-copy {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: rgba(244, 239, 228, 0.9);
+  font-size: 11.8px;
+  line-height: 1.36;
+  color: #26221d;
 }
 
-.recruiter-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
+.index-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 11px;
+  padding-top: 1px;
 }
 
-.recruiter-action {
-  appearance: none;
+.index-card-resume-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--room-border);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--room-cream);
+  padding: 4px 11px;
+  min-height: 26px;
+  border-radius: 3px;
+  background: #1e1b17;
+  color: #faf5ea;
   font-family: var(--font-ui);
   font-size: 11.5px;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.14s ease;
 }
 
-.recruiter-action:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--room-border-amber);
+.index-card-resume-btn:hover {
+  background: #332d25;
 }
 
-.recruiter-action.is-primary {
-  background: var(--room-amber);
-  border-color: var(--room-amber);
-  color: var(--room-night);
+.index-card-text-link {
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1b1916;
+  text-decoration: underline;
+  text-underline-offset: 2.5px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
 }
 
-.recruiter-action.is-primary:hover {
-  background: var(--room-amber-bright);
-  border-color: var(--room-amber-bright);
+.index-card-text-link:hover {
+  color: #7c3f18;
 }
 
-.recruiter-subhead {
-  margin: 0;
-  font-family: var(--font-code);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--room-stone);
-}
-
-.recruiter-projects {
+/* Projects: plain lines of text with space between them, zero boxes */
+.index-card-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
+  padding-top: 2px;
 }
 
-.recruiter-proj {
+.index-card-proj {
   appearance: none;
-  width: 100%;
-  text-align: left;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(244, 239, 228, 0.1);
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--room-cream);
-  font-family: var(--font-ui);
-  cursor: pointer;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.recruiter-proj:hover {
-  background: rgba(226, 168, 86, 0.1);
-  border-color: var(--room-border-amber);
-}
-
-.recruiter-proj strong {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--room-cream);
-  white-space: nowrap;
-}
-
-.recruiter-proj span {
-  font-size: 11px;
-  color: var(--room-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recruiter-certs {
-  margin: 0;
+  border: 0;
+  background: transparent;
   padding: 0;
+  margin: 0;
+  text-align: left;
+  font-family: var(--font-ui);
+  font-size: 11.3px;
+  line-height: 1.34;
+  color: #2f2a23;
+  cursor: pointer;
+}
+
+.index-card-proj strong {
+  font-weight: 700;
+  color: #171512;
+  text-decoration: underline;
+  text-decoration-color: rgba(23, 21, 18, 0.38);
+  text-underline-offset: 2px;
+}
+
+.index-card-proj:hover strong {
+  color: #7c3f18;
+  text-decoration-color: #7c3f18;
+}
+
+/* Certifications: one plain line each, zero boxes */
+.index-card-certs {
+  margin: 0;
+  padding: 2px 0 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
-.recruiter-certs li {
-  font-size: 10.8px;
-  line-height: 1.35;
-  color: var(--room-muted);
-  padding: 4px 8px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.028);
-  border: 1px solid rgba(244, 239, 228, 0.08);
-}
-
-.recruiter-certs li strong {
-  color: var(--room-cream);
-  font-weight: 600;
-}
-
-.recruiter-skip {
-  width: 100%;
-  margin-top: 2px;
+.index-card-certs li {
+  font-family: var(--font-ui);
+  font-size: 10.7px;
+  line-height: 1.32;
+  color: #3d362d;
 }
 
 /* Secrets counter (positioned below top-left wordmark so it is never overlapped by bottom-left dev badges) */
@@ -792,117 +815,6 @@
   opacity: 1;
 }
 
-/* "Currently brewing" Mug Note Card */
-#mug-note-card {
-  position: fixed;
-  right: 24px;
-  bottom: 58px;
-  z-index: 15;
-  width: min(318px, calc(100vw - 40px));
-  padding: 15px 16px 14px;
-  border-radius: 8px;
-  background: #f3e49b;
-  border: 1px solid #d9c56d;
-  color: #1e1a14;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68);
-  transform: rotate(-1.4deg) translateY(8px);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
-}
-
-#mug-note-card.is-open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: rotate(-1.4deg) translateY(0);
-}
-
-#mug-note-card .mug-kicker {
-  font-family: var(--font-code);
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #6b5c2e;
-  margin-bottom: 4px;
-}
-
-#mug-note-card h3 {
-  margin: 0 22px 6px 0;
-  font-family: var(--font-note);
-  font-size: 21px;
-  line-height: 1.15;
-}
-
-#mug-note-card p {
-  margin: 0 0 9px;
-  font-size: 12.2px;
-  line-height: 1.42;
-  color: #2e281e;
-}
-
-#mug-note-card .mug-certs-wrap {
-  margin: 0 0 11px;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(30, 26, 20, 0.22);
-}
-
-#mug-note-card .mug-certs-label {
-  font-family: var(--font-code);
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #6b5c2e;
-  margin-bottom: 4px;
-}
-
-#mug-note-card .mug-certs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  line-height: 1.34;
-  color: #352e22;
-}
-
-#mug-note-card .mug-certs strong {
-  color: #17130e;
-  font-weight: 700;
-}
-
-#mug-note-close {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: #4b4125;
-  font-size: 15px;
-  cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 5px;
-}
-
-#mug-note-contact {
-  appearance: none;
-  border: 0;
-  border-radius: 6px;
-  background: #1e1a14;
-  color: #f3e49b;
-  font-family: var(--font-ui);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 6px 11px;
-  cursor: pointer;
-}
-
 /* Responsive layout for phones */
 @media (max-width: 767px) {
   #room-topbar {
@@ -920,13 +832,17 @@
   }
 
   #recruiter-panel {
-    top: auto;
-    bottom: 38px;
-    right: 10px;
-    left: 10px;
-    width: auto;
-    max-height: 52dvh;
+    top: 12px;
+    right: 12px;
+    left: auto;
+    width: min(322px, calc(100vw - 24px));
+    max-height: 70dvh;
     overflow-y: auto;
+  }
+
+  #recruiter-panel.is-collapsed {
+    width: auto;
+    overflow: visible;
   }
 
   #room-hint {

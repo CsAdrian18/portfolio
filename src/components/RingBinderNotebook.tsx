@@ -177,7 +177,7 @@ export default function RingBinderNotebook({
               ))}
             </div>
 
-            {/* Real polaroid photos slot — strictly hidden until real /public/photos/polaroid-*.jpg entries exist */}
+            {/* Real polaroid photos slot, hidden until real /public/photos/polaroid-*.jpg entries exist */}
             {validPolaroids.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-3">
                 {validPolaroids.map((photo, i) => (
@@ -207,7 +207,7 @@ export default function RingBinderNotebook({
 
           <div className="pt-3 mt-4 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-inkMuted">
             <span className="font-hand text-sm text-[#6E492D]">
-              Panama · Germany · Nigeria · Saudi · Spain · FL
+              U.S. · Panama · Germany · Nigeria · Saudi Arabia · Spain
             </span>
           </div>
         </div>
@@ -221,7 +221,7 @@ export default function RingBinderNotebook({
         <div>
           <div className="flex items-center justify-between gap-2 mb-3">
             <span className="font-hand text-2xl text-[#1C2434]">
-              Desk notes — close-up
+              Desk notes, close-up
             </span>
             <span className="font-hand text-sm text-inkMuted">p. 03</span>
           </div>

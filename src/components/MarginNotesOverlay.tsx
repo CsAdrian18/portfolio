@@ -6,7 +6,7 @@ import { DeskObjectId } from "@/content/portfolio";
 export type MarginNoteKey =
   | "zimaboard"
   | "pi"
-  | "coffee"
+  | "about_spot"
   | "monitor"
   | "hoodie"
   | "globe"
@@ -63,9 +63,9 @@ const MARGIN_NOTES: MarginNoteSpec[] = [
     headPath: "M 613 576 L 626 584 L 628 569",
   },
   {
-    key: "coffee",
-    doorId: "coffee",
-    text: "brewing since 17:00",
+    key: "about_spot",
+    doorId: "about_spot",
+    text: "about me",
     textX: 416,
     textY: 782,
     rotate: -2.1,
@@ -87,7 +87,7 @@ const MARGIN_NOTES: MarginNoteSpec[] = [
   {
     key: "badge",
     doorId: "badge",
-    text: "the 9-to-5",
+    text: "at work",
     textX: 836,
     textY: 604,
     rotate: 2.2,
@@ -98,7 +98,7 @@ const MARGIN_NOTES: MarginNoteSpec[] = [
   {
     key: "globe",
     doorId: "globe",
-    text: "5 countries lived, 30+ visited",
+    text: "6 countries lived, 30+ visited",
     textX: 1188,
     textY: 442,
     rotate: 2.4,

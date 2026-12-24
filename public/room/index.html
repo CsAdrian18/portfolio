@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Adrian Williams — Studio Room (After Hours)</title>
-  <meta name="description" content="Step into Adrian Williams' after-hours studio room: IT, cloud & cybersecurity in local government, building iOS apps, local AI hardware, and Built After 5.">
+  <title>Adrian Williams · Studio Room (After Hours)</title>
+  <meta name="description" content="Step into Adrian Williams' after-hours studio room: IT, cloud and security work in local government, building iOS apps, local AI hardware, and Built After 5.">
   <link rel="preload" href="/room/poster.avif" as="image" type="image/avif" fetchpriority="high">
   <link rel="preload" href="/room/room.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="/room/room.css">
@@ -27,7 +27,7 @@
         <img src="/room/poster.jpg" alt="Adrian Williams' after-hours studio desk rendered in Blender">
       </picture>
       <div class="loader-hud">
-        <span class="loader-label">Entering studio…</span>
+        <span class="loader-label">Entering studio...</span>
         <div class="loader-track"><div id="room-load-fill"></div></div>
       </div>
     </div>
@@ -57,7 +57,7 @@
     <header id="room-topbar">
       <div class="room-wordmark">Adrian Williams <span>After 5</span></div>
       <button id="btn-back-room" type="button" class="room-btn room-btn-amber">← Back to room</button>
-      <a id="btn-open-full" href="/#projects" class="room-btn">Open full site ↗</a>
+      <a id="btn-open-full" href="/#projects" class="room-btn">Skip to portfolio ↗</a>
     </header>
 
     <!-- Accessible Keyboard-Focusable & Mobile-Tappable Room Object Hotspots -->
@@ -66,65 +66,44 @@
     <!-- Live Portfolio Iframe Fitted to the 4 Projected Monitor Corners -->
     <div id="monitor-screen-frame"><div class="screen-sheen" aria-hidden="true"></div></div>
 
-    <!-- Always-Visible Corner Recruiter Panel ("In a hurry?") -->
-    <aside id="recruiter-panel" aria-label="In a hurry? Recruiter quick access">
-      <div class="recruiter-head">
-        <div class="recruiter-kicker"><span class="recruiter-dot" aria-hidden="true"></span>In a hurry?</div>
-        <button id="recruiter-toggle" type="button" aria-expanded="true">Minimize</button>
-      </div>
-      <div class="recruiter-body">
-        <p class="recruiter-summary">
-          IT, cloud &amp; cybersecurity in local government.<br>
-          Building iOS apps, offline local AI hardware &amp; security tools after hours.
+    <!-- Taped Paper Index Card ("In a hurry?") -->
+    <aside id="recruiter-panel" aria-label="In a hurry? Quick overview">
+      <span class="index-card-tape" aria-hidden="true"></span>
+      <button id="recruiter-expand" type="button" class="index-card-tab" aria-expanded="false">In a hurry?</button>
+      <div class="index-card-full">
+        <div class="index-card-head">
+          <h2 class="index-card-heading">In a hurry?</h2>
+          <button id="recruiter-toggle" type="button" aria-expanded="true" class="index-card-minimize">Minimize</button>
+        </div>
+        <p class="index-card-copy">
+          I do IT, cloud and security work in local government, and I build things after hours.
         </p>
-        <div class="recruiter-actions">
-          <a id="recruiter-resume" href="/resume/Adrian_Williams_Resume.pdf" target="_blank" rel="noopener noreferrer" class="recruiter-action is-primary">Résumé (PDF)</a>
-          <a id="recruiter-email" href="/?lit=1#contact" class="recruiter-action">Email / Contact</a>
+        <div class="index-card-actions">
+          <a id="recruiter-resume" href="/resume/Adrian_Williams_Resume.pdf" target="_blank" rel="noopener noreferrer" class="index-card-resume-btn">Résumé</a>
+          <a id="recruiter-email" href="mailto:csadrian30@gmail.com" class="index-card-text-link">Email me</a>
+          <a id="recruiter-all-projects" href="/#projects" class="index-card-text-link">See all projects</a>
         </div>
-        <p class="recruiter-subhead">Top 3 projects</p>
-        <div class="recruiter-projects">
-          <button type="button" class="recruiter-proj" data-room-project="majorhub">
-            <strong>MajorHub</strong>
-            <span>iOS college &amp; major outcomes</span>
+        <div class="index-card-list" role="list" aria-label="Featured projects">
+          <button type="button" role="listitem" class="index-card-proj" data-room-project="sentinel-id">
+            <strong>Sentinel ID:</strong> read-only Entra ID security audit tool
           </button>
-          <button type="button" class="recruiter-proj" data-room-project="sentinel-id">
-            <strong>Sentinel ID</strong>
-            <span>Entra ID security posture auditor</span>
+          <button type="button" role="listitem" class="index-card-proj" data-room-project="majorhub">
+            <strong>MajorHub:</strong> iOS major and college comparison app
           </button>
-          <button type="button" class="recruiter-proj" data-room-project="tolu">
-            <strong>Tolu</strong>
-            <span>Offline Raspberry Pi + ZimaBoard AI</span>
+          <button type="button" role="listitem" class="index-card-proj" data-room-project="tolu">
+            <strong>Tolu:</strong> local voice assistant on a Raspberry Pi 4
           </button>
         </div>
-        <p class="recruiter-subhead">Certifications</p>
-        <ul class="recruiter-certs">
-          <li><strong>ISC2 Certified in Cybersecurity (CC)</strong>, Jun 2026</li>
-          <li><strong>CJIS Security &amp; Privacy Training</strong>, Oct 2026 (valid through Oct 2027)</li>
-          <li><strong>Anthropic Claude Academy: AI Fluency, Claude 101</strong>, Nov 2026</li>
+        <ul class="index-card-certs" aria-label="Certifications">
+          <li>ISC2 Certified in Cybersecurity (CC)</li>
+          <li>CJIS Security &amp; Privacy Training</li>
+          <li>Anthropic Claude Academy: AI Fluency, Claude 101</li>
         </ul>
-        <a href="/#projects" class="room-btn recruiter-skip" style="justify-content:center;">Skip to portfolio →</a>
       </div>
     </aside>
 
-    <!-- "Currently brewing" Mug / About Note -->
-    <div id="mug-note-card" role="dialog" aria-label="Currently brewing and credentials note">
-      <button id="mug-note-close" type="button" aria-label="Close note">✕</button>
-      <div class="mug-kicker">Desk Mug · About &amp; Credentials</div>
-      <h3>Currently brewing ☕</h3>
-      <p>Late-night Ethiopian pour-over — fueling Entra ID lab checks, Tolu custom wake-word training, and Built After 5.</p>
-      <div class="mug-certs-wrap">
-        <div class="mug-certs-label">Certifications</div>
-        <ul class="mug-certs">
-          <li><strong>ISC2 Certified in Cybersecurity (CC)</strong>, Jun 2026</li>
-          <li><strong>CJIS Security &amp; Privacy Training</strong>, Oct 2026 (valid through Oct 2027)</li>
-          <li><strong>Anthropic Claude Academy: AI Fluency, Claude 101</strong>, Nov 2026</li>
-        </ul>
-      </div>
-      <button id="mug-note-contact" type="button">Say hello →</button>
-    </div>
-
-    <!-- Bottom Prompt & Secrets Counter (credit kept in README.md and room.js/build_room.py header comments) -->
-    <div id="room-hint">Click the monitor to enter — or explore the desk</div>
+    <!-- Bottom Prompt & Secrets Counter -->
+    <div id="room-hint">Click the monitor to enter, or explore the desk</div>
     <div id="secrets-counter" aria-live="polite"><strong>0 / 8</strong> things found</div>
 
     <div id="room-tooltip" aria-hidden="true"></div>

@@ -43,9 +43,9 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://portfolio.pages.dev"),
-  title: "Adrian Williams — Desk, After Hours",
+  title: "Adrian Williams · Desk, After Hours",
   description:
-    "Personal portfolio of Adrian Williams. IT Systems & Microsoft 365 professional in local government working in identity & access by day; building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
+    "Personal portfolio of Adrian Williams. IT, cloud and security work in local government by day, building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
   keywords: [
     "Adrian Williams",
     "Technical Support Analyst",
@@ -54,20 +54,19 @@ export const metadata: Metadata = {
     "Active Directory",
     "Intune",
     "Conditional Access",
-    "Florida State University",
     "Cyber Criminology",
     "ISC2 Certified in Cybersecurity",
-    "MajorHub",
-    "Tolu Pocket AI",
     "Sentinel ID",
+    "MajorHub",
+    "Tolu",
     "Built After 5",
   ],
   authors: [{ name: "Adrian Williams", url: "https://github.com/CsAdrian18" }],
   creator: "Adrian Williams",
   openGraph: {
-    title: "Adrian Williams — building after 5",
+    title: "Adrian Williams · building after 5",
     description:
-      "IT Systems & Microsoft 365 professional by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
+      "IT, cloud and security work in local government. Building iOS apps, local AI on Raspberry Pi and ZimaBoard, and Built After 5 after hours.",
     type: "website",
     locale: "en_US",
     siteName: "Adrian Williams",
@@ -76,15 +75,15 @@ export const metadata: Metadata = {
         url: "/scene/og-building-after-5.jpg",
         width: 1200,
         height: 630,
-        alt: "Adrian Williams — building after 5",
+        alt: "Adrian Williams, building after 5",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Adrian Williams — building after 5",
+    title: "Adrian Williams · building after 5",
     description:
-      "IT Systems & Microsoft 365 professional by day. Building iOS apps, local AI on Raspberry Pi & ZimaBoard, and Built After 5 after hours.",
+      "IT, cloud and security work in local government. Building iOS apps, local AI on Raspberry Pi and ZimaBoard, and Built After 5 after hours.",
     images: ["/scene/og-building-after-5.jpg"],
   },
   robots: {
