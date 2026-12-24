@@ -1101,15 +1101,15 @@ def draw_ttf_line(
             by0 = max(0, int(round(ic_y - ih * 0.05)))
             by1 = min(h, int(round(ic_y + ih * 0.30)))
             if bx0 < bx1 and by0 < by1:
-                gold_fill = np.array([0.84, 0.58, 0.16], dtype=np.float32)
+                gold_fill = np.array([0.74, 0.46, 0.08], dtype=np.float32)
                 arr[by0:by1, bx0:bx1] = gold_fill
-                b_th = max(2, int(round(sw * 0.7)))
+                b_th = max(3, int(round(sw * 0.82)))
                 arr[by0 : by0 + b_th, bx0:bx1] = col_np
                 arr[by1 - b_th : by1, bx0:bx1] = col_np
                 arr[by0:by1, bx0 : bx0 + b_th] = col_np
                 arr[by0:by1, bx1 - b_th : bx1] = col_np
                 kh_y, kh_x = int(round((by0 + by1) * 0.5)), int(round(ic_x))
-                arr[max(0, kh_y - 3) : min(h, kh_y + 4), max(0, kh_x - 2) : min(w, kh_x + 3)] = col_np
+                arr[max(0, kh_y - 4) : min(h, kh_y + 5), max(0, kh_x - 3) : min(w, kh_x + 4)] = col_np
 
 
 def build_sticky_note_tex(idx, base_rgb, lines_spec):
@@ -1133,27 +1133,27 @@ def build_sticky_note_tex(idx, base_rgb, lines_spec):
     paper[:, 0:4] = edge_col
     paper[:, -4:] = edge_col
 
-    ink = (0.045, 0.042, 0.048)
+    ink = (0.018, 0.018, 0.022)
     n_lines = len(lines_spec)
     if n_lines == 2:
-        line_ys = [212.0, 356.0]
-        target_h = 114.0
+        line_ys = [206.0, 360.0]
+        target_h = 132.0
     else:
-        line_ys = [166.0, 286.0, 406.0]
-        target_h = 96.0
+        line_ys = [158.0, 286.0, 412.0]
+        target_h = 108.0
 
     for li, (txt, ic) in enumerate(lines_spec):
-        jitter_deg = (-1.6 if (li + idx) % 2 == 0 else 1.4)
+        jitter_deg = (-1.5 if (li + idx) % 2 == 0 else 1.3)
         draw_ttf_line(
             paper,
             txt,
             cx_px=256.0,
             cy_px=line_ys[li],
             target_h_px=target_h,
-            max_w_px=454.0,
+            max_w_px=478.0,
             color=ink,
             ttf_path=TTF_HAND,
-            bold_dilate=3,
+            bold_dilate=4,
             icon=ic,
             tilt_deg=jitter_deg,
         )
@@ -1779,7 +1779,7 @@ STICKY_SPECS = [
     # 1: Mint (monitor bottom-left bezel)
     (
         "MFA everywhere",
-        (0.64, 0.92, 0.78),
+        (0.56, 0.88, 0.72),
         [("MFA", None), ("everywhere", None)],
         "bezel",
         -0.315,
@@ -1827,7 +1827,7 @@ STICKY_SPECS = [
     # 5: Mint (brick wall left of monitor below homelab sketch)
     (
         "rotate the keys",
-        (0.64, 0.92, 0.78),
+        (0.56, 0.88, 0.72),
         [("rotate", None), ("the keys", None)],
         "wall",
         -0.620,
