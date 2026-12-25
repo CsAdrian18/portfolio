@@ -33,6 +33,7 @@ Thumbs.db
 next-env.d.ts
 
 # Local prompt notes & private reference photos (do not publish to public repo)
+/*.pdf
 Portfolio_*.md
 Portfolio_Redesign_Prompt.md
 Portfolio_Desk_v2_Prompt.md
