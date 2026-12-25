@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import {
+  Instrument_Serif,
+  Plus_Jakarta_Sans,
+  JetBrains_Mono,
+  Gochi_Hand,
+} from "next/font/google";
+import { OG_ROOM_IMAGE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -23,56 +29,67 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const gochiHand = Gochi_Hand({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-hand",
+  display: "swap",
+});
+
 export const viewport: Viewport = {
-  themeColor: "#0E131F",
+  themeColor: "#080C15",
   width: "device-width",
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://portfolio.pages.dev"),
-  title: "Adrian Williams — Desk, After Hours",
+  metadataBase: new URL(SITE_URL),
+  title: "Adrian Williams · Studio Room (After Hours)",
   description:
-    "Personal portfolio of Adrian Williams. IT Support Analyst in local government (FL) working in identity & access by day; building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
+    "Interactive 3D studio room and portfolio of Adrian Williams. IT, cloud and security work in local government, building identity tools, iOS apps, local AI hardware, and Built After 5 after hours.",
+  alternates: {
+    canonical: "/",
+  },
   keywords: [
     "Adrian Williams",
+    "Technical Support Analyst",
     "Identity and Access Management",
     "Microsoft Entra ID",
     "Active Directory",
     "Intune",
     "Conditional Access",
-    "Florida State University",
     "Cyber Criminology",
     "ISC2 Certified in Cybersecurity",
-    "MajorHub",
-    "Tolu Pocket AI",
     "Sentinel ID",
+    "MajorHub",
+    "Tolu",
     "Built After 5",
   ],
   authors: [{ name: "Adrian Williams", url: "https://github.com/CsAdrian18" }],
   creator: "Adrian Williams",
   openGraph: {
-    title: "Adrian Williams — Desk, After Hours",
+    title: "Adrian Williams · Studio Room (After Hours)",
     description:
-      "Identity & access by day in FL. Building iOS apps, local AI on Raspberry Pi, homelab systems, and Built After 5 after hours.",
+      "Step into Adrian Williams' 3D studio room. IT, cloud and security work in local government, and projects built after hours.",
+    url: "/",
     type: "website",
     locale: "en_US",
     siteName: "Adrian Williams",
     images: [
       {
-        url: "/og-image.svg",
+        url: OG_ROOM_IMAGE,
         width: 1200,
         height: 630,
-        alt: "Adrian Williams — Desk, After Hours illustrated workspace",
+        alt: "Adrian Williams' 3D after-hours studio room",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Adrian Williams — Desk, After Hours",
+    title: "Adrian Williams · Studio Room (After Hours)",
     description:
-      "Identity & access by day in FL. Building iOS apps, local AI on Raspberry Pi, homelab systems, and Built After 5 after hours.",
-    images: ["/og-image.svg"],
+      "Step into Adrian Williams' 3D studio room. IT, cloud and security work in local government, and projects built after hours.",
+    images: [OG_ROOM_IMAGE],
   },
   robots: {
     index: true,
@@ -88,7 +105,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${instrumentSerif.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} ${gochiHand.variable}`}
     >
       <body className="font-sans bg-night text-cream antialiased selection:bg-amber selection:text-night">
         <div className="grain-overlay" aria-hidden="true" />

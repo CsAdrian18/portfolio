@@ -15,15 +15,14 @@
 ---
 
 ## 2. `playwithvivian.com` — Tactile Playground & Conversational Warmth
-- **Layout:** Combines an immediate personal anchor (a stylized character/avatar holding a laptop) with a scrapbook-like playground of interactive widgets (photobooth/slide projector, retro iPod player, inbox Q&A).
+- **Layout:** Combines an immediate personal anchor with a scrapbook-like playground of interactive widgets (photobooth/slide projector, retro iPod player, inbox Q&A).
 - **Interaction:** Objects invite play without requiring instructions—tapping or dragging tactile widgets produces immediate visual delight. Inline micro-illustrations sit right inside the introductory paragraph next to key nouns, bridging prose and illustration.
 - **Typography:** Lowercase-friendly conversational cadence (`"hi, i'm vivian..."`) balanced with crisp UI labels on widgets so playfulness never sacrifices legibility.
 - **Motion:** Springy, physical micro-interactions (pop, tilt, mechanical clicks) that give flat/3D elements weight on screen.
 - **Tone:** Warm, disarming, human—especially the closing invitation (`"want to make something together? email me at..."`) which replaces sterile contact forms with an open door.
 - **Principle we take:**
   1. Write Adrian's intro as a natural, grounded paragraph sprinkled with **custom hand-drawn inline SVG icons** (globe, ID keycard, Raspberry Pi, iPhone, hoodie, server rack—not system emoji).
-  2. Include an optional/toggleable **stylized avatar frame at the desk** ready for Adrian's headshot/character render.
-  3. Close with a warm, direct conversational sign-off rather than a corporate contact block.
+  2. Close with a warm, direct conversational sign-off rather than a corporate contact block.
 
 ---
 
@@ -55,4 +54,4 @@
 | **8 Desk Objects → Navigation** | Laptop (`Projects`), Raspberry Pi with glowing pixel face (`Tolu`), Home-server box (`Homelab`), Phone (`MajorHub`), Hoodie draped on chair (`Built After 5`), Spiral notebook (`Writing / Journey`), Desk globe (`Person of the World`), Mug + sticky note (`Contact`). |
 | **Tactile Project Artifacts** | No uniform 3-column SaaS grid. Projects render on a cutting-mat surface as **polaroids, die-cut vinyl stickers, and torn notebook sheets**—freely draggable on desktop with subtle rotation, tape/pin details, honest status badges (`coming to the App Store`, `in progress`), and a keyboard-accessible "Reset desk tidy" button. |
 | **Typography & Palette** | Deep night slate/charcoal (`#111622` / `#181E2C`), warm cream paper (`#F5EFE4`), lamp amber (`#F4B860` / `#E59A3C`), muted terracotta/rust (`#C86D51`), and sage/LED accents—paired with **Instrument Serif**, **Inter** (or Plus Jakarta Sans), and **DM Mono** for terminal-style whispers and blinking cursor prompts. |
-| **Recruiter Clarity & Privacy** | Dedicated, scannable **Work & Credentials** ledger (`IT Support Analyst — local government, FL`, FSU B.S. Cyber Criminology + Computational Science Entrepreneurship minor, ISC2 CC, Resume download) obeying strict privacy rules (zero employer names, zero city names, zero age, zero fabricated metrics). |
+| **Recruiter Clarity & Privacy** | Dedicated, scannable **Work & Credentials** ledger (`Technical Support Analyst — local government, FL`, FSU B.S. Cyber Criminology + Computational Science Entrepreneurship minor, ISC2 CC, Resume download) obeying strict privacy rules (zero employer names, zero city names, zero age, zero fabricated metrics). |

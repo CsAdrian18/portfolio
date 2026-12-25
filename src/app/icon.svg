@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Adrian's Desk After Hours Icon">
-  <rect width="64" height="64" rx="14" fill="#0E131F" stroke="#2A3550" stroke-width="2"/>
-  <!-- Warm lamp cone -->
-  <polygon points="24,18 54,54 12,54" fill="#F5B857" opacity="0.24"/>
-  <!-- Architect lamp arm & shade -->
-  <path d="M16 52 L14 30 L24 18" fill="none" stroke="#C8BEA8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M20 15 L31 20 L26 25 L18 20 Z" fill="#D96B43" stroke="#F6EFE2" stroke-width="1.5" stroke-linejoin="round"/>
-  <circle cx="25" cy="21" r="3" fill="#FFD485"/>
-  <!-- Desk base line -->
-  <line x1="10" y1="53" x2="54" y2="53" stroke="#F5B857" stroke-width="2.5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#0B101B"/>
+  <circle cx="17.5" cy="14" r="10.5" fill="#E8A951" fill-opacity="0.24"/>
+  <path d="M11 13.5L6.5 25H26.5L22.5 13.5H11Z" fill="#E8A951" fill-opacity="0.22"/>
+  <path d="M10.5 25.5V11.5C10.5 9.6 12.1 8 14 8H16" stroke="#C6BEB0" stroke-width="2" stroke-linecap="round"/>
+  <rect x="7" y="24.5" width="11" height="2.4" rx="1.2" fill="#D9D1C3"/>
+  <circle cx="18.2" cy="13.2" r="2.6" fill="#FFE6A3"/>
+  <path d="M14 9.5H21.2L24 14.2H12.2L14 9.5Z" fill="#E8A951" stroke="#FFF3CE" stroke-width="1"/>
 </svg>

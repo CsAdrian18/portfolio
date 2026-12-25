@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#0B101B"/>
+  <!-- Warm tungsten glow cone -->
+  <circle cx="17.5" cy="14" r="10.5" fill="#E8A951" fill-opacity="0.24"/>
+  <path d="M11 13.5L6.5 25H26.5L22.5 13.5H11Z" fill="#E8A951" fill-opacity="0.22"/>
+  <!-- Lamp arm & base -->
+  <path d="M10.5 25.5V11.5C10.5 9.6 12.1 8 14 8H16" stroke="#C6BEB0" stroke-width="2" stroke-linecap="round"/>
+  <rect x="7" y="24.5" width="11" height="2.4" rx="1.2" fill="#D9D1C3"/>
+  <!-- Glowing lamp shade & warm bulb -->
+  <circle cx="18.2" cy="13.2" r="2.6" fill="#FFE6A3"/>
+  <path d="M14 9.5H21.2L24 14.2H12.2L14 9.5Z" fill="#E8A951" stroke="#FFF3CE" stroke-width="1"/>
+</svg>

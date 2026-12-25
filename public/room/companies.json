@@ -1,0 +1,41 @@
+{
+  "acme": {
+    "name": "Acme",
+    "greeting": "Hi, Acme 👋",
+    "section": "projects"
+  },
+  "cloudflare": {
+    "name": "Cloudflare",
+    "greeting": "Hi, Cloudflare 👋",
+    "section": "homelab"
+  },
+  "microsoft": {
+    "name": "Microsoft",
+    "greeting": "Hi, Microsoft 👋",
+    "section": "projects",
+    "project": "sentinel-id"
+  },
+  "okta": {
+    "name": "Okta",
+    "greeting": "Hi, Okta 👋",
+    "section": "projects",
+    "project": "sentinel-id"
+  },
+  "crowdstrike": {
+    "name": "CrowdStrike",
+    "greeting": "Hi, CrowdStrike 👋",
+    "section": "projects",
+    "project": "sentinel-id"
+  },
+  "apple": {
+    "name": "Apple",
+    "greeting": "Hi, Apple 👋",
+    "section": "projects",
+    "project": "majorhub"
+  },
+  "vercel": {
+    "name": "Vercel",
+    "greeting": "Hi, Vercel 👋",
+    "section": "projects"
+  }
+}
