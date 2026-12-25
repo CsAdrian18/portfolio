@@ -312,10 +312,10 @@ const TOP_BAR_H = 48;
 export default function FullScreenDeskApp() {
   const prefersReducedMotion = Boolean(useReducedMotion());
 
-  // Signature Pull-Chain Intro State ("dark" -> "revealing" -> "lit")
-  const [introState, setIntroState] = useState<IntroState>("dark");
-  const [chainMounted, setChainMounted] = useState<boolean>(true);
-  const [aliveStarted, setAliveStarted] = useState<boolean>(false);
+  // Signature Pull-Chain Intro State ("dark" -> "revealing" -> "lit"); /desktop starts directly in lit desktop mode
+  const [introState, setIntroState] = useState<IntroState>("lit");
+  const [chainMounted, setChainMounted] = useState<boolean>(false);
+  const [aliveStarted, setAliveStarted] = useState<boolean>(true);
   const [showOnceHint, setShowOnceHint] = useState<boolean>(false);
 
   const [timeMode, setTimeMode] = useState<TimeMode>("night");
@@ -336,7 +336,7 @@ export default function FullScreenDeskApp() {
   const [resumeOpen, setResumeOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [isEmbedded, setIsEmbedded] = useState<boolean>(false);
-  const [desktopOpen, setDesktopOpen] = useState<boolean>(false);
+  const [desktopOpen, setDesktopOpen] = useState<boolean>(true);
   const [initialDesktopApp, setInitialDesktopApp] =
     useState<DesktopAppId | null>(null);
   const [desktopNavSignal, setDesktopNavSignal] = useState<
@@ -927,11 +927,12 @@ export default function FullScreenDeskApp() {
 
   const closeResumeView = useCallback(() => {
     setResumeOpen(false);
+    setDesktopOpen(true);
     if (typeof window !== "undefined" && window.location.hash === "#resume") {
       window.history.replaceState(
         null,
         "",
-        window.location.pathname + window.location.search
+        `${window.location.pathname}${window.location.search}#projects`
       );
     }
   }, []);
@@ -958,8 +959,15 @@ export default function FullScreenDeskApp() {
 
   useEffect(() => {
     const applyHash = () => {
+      const params = new URLSearchParams(window.location.search);
+      const embedded = params.get("embedded") === "1";
       const raw = window.location.hash.replace(/^#/, "").trim().toLowerCase();
-      if (!raw) return;
+      if (!raw) {
+        if (!embedded) {
+          openDesktopApp("sentinel-id");
+        }
+        return;
+      }
       const target = resolveSectionTarget(raw, null);
       if (target) {
         if (target.kind === "resume") {
@@ -979,7 +987,17 @@ export default function FullScreenDeskApp() {
         (d) => d.hash.toLowerCase() === raw || d.id.toLowerCase() === raw
       );
       if (matched) {
-        openDoor(matched.id, false);
+        if (matched.id === "globe") {
+          setDesktopOpen(false);
+          openDoor("globe", false);
+        } else {
+          const fallbackTarget = resolveSectionTarget(matched.hash, null);
+          openDesktopApp(
+            fallbackTarget?.kind === "desktop"
+              ? fallbackTarget.appId
+              : "sentinel-id"
+          );
+        }
       }
     };
 
@@ -1493,8 +1511,8 @@ export default function FullScreenDeskApp() {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[#05080F] text-cream select-none">
-      {/* LCP = dark scene image (desk-night-off), skipped when embedded inside the 3D monitor */}
-      {!isEmbedded && (
+      {/* LCP = dark scene image (desk-night-off), skipped when embedded or on MonitorDesktop */}
+      {!isEmbedded && !desktopOpen && activeDoorId !== "globe" && (
         <>
           <link
             rel="preload"
@@ -1749,7 +1767,7 @@ export default function FullScreenDeskApp() {
         onPointerCancel={handleStagePointerUp}
         className="fixed inset-0 w-full h-full overflow-hidden bg-[#05080F] touch-none"
       >
-        {isEmbedded ? (
+        {isEmbedded || desktopOpen || activeDoorId === "globe" ? (
           <div
             aria-hidden="true"
             style={{
@@ -2281,11 +2299,11 @@ export default function FullScreenDeskApp() {
             globeOriginRect={globeOriginRect}
             globeExpanded={globeExpanded}
             onClose={() => {
+              setActiveDoorId(null);
               if (isEmbedded) {
-                setActiveDoorId(null);
-                openDesktopApp(null);
+                openDesktopApp("sentinel-id");
               } else {
-                closeDoor(true);
+                openDesktopApp("sentinel-id", "projects");
               }
             }}
             onPrevDoor={() => stepDoor(-1)}
@@ -2307,7 +2325,14 @@ export default function FullScreenDeskApp() {
             prefersReducedMotion={prefersReducedMotion}
             presence={presence}
             onExitToRoom={() => {
-              if (isEmbedded) {
+              const inParentFrame =
+                isEmbedded ||
+                (typeof window !== "undefined" &&
+                  (window.parent !== window ||
+                    new URLSearchParams(window.location.search).get(
+                      "embedded"
+                    ) === "1"));
+              if (inParentFrame) {
                 try {
                   window.parent?.postMessage(
                     { adrianRoom: "leave" },
@@ -2315,7 +2340,7 @@ export default function FullScreenDeskApp() {
                   );
                 } catch {}
               } else {
-                window.location.href = "/room/";
+                window.location.href = "/";
               }
             }}
             onOpenPrintableResume={() => {

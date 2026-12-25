@@ -1,9 +1,9 @@
-# Adrian Williams · Interactive Studio Room (`/room`) & Desktop Portfolio (`/`)
+# Adrian Williams · 3D Studio Room (`/`) & Desktop Portfolio (`/desktop`)
 
 Personal portfolio built with **Next.js (App Router, Static Export)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Three.js**:
 
-- **`/room` (Portfolio v8.3, "Adrian's Room"):** Real **Blender 5.x Cycles** 3D after-hours studio room using two-viewpoint camera projection (`projA` chair view, `projB` monitor close-up, `projA_off` lamp-off state), a Draco-compressed depth proxy mesh (`room.glb`), a 48-frame native push-in/push-out film, live 3D-registered atmosphere layers (monitor screen glow, blinking terminal cursor, ZimaBoard LED blink, string lights, and handwritten bezel sticky notes), a taped paper `"In a hurry?"` index card, and personalized `/room/hi/<company>` greeting links. Clicking the ultrawide monitor pushes in and loads the live desktop portfolio inside the 4 projected screen corners (`/?embedded=1`).
-- **`/` (Studio Desktop & Desk Portfolio):** Interactive computer desktop (`MonitorDesktop`) with custom object icons, draggable and stackable windows, a single bottom taskbar, mobile home-screen grid, 3D Natural Earth globe (`#travel`), and semantic one-page `Resume view` (`#resume`).
+- **`/` (3D Studio Room Homepage):** Real **Blender 5.x Cycles** 3D after-hours studio room using two-viewpoint camera projection (`projA` chair view, `projB` monitor close-up, `projA_off` lamp-off state), a Draco-compressed depth proxy mesh (`room.glb`), a 48-frame native push-in/push-out film, live 3D-registered atmosphere layers (monitor screen glow, blinking terminal cursor, ZimaBoard LED blink, string lights, and handwritten bezel sticky notes), a taped paper `"In a hurry?"` index card, automatic room-still fallback if 3D cannot load, and personalized `/room/hi/<company>` greeting links. Clicking the ultrawide monitor pushes in and loads the live desktop portfolio inside the 4 projected screen corners (`/desktop?embedded=1&section=projects`).
+- **`/desktop` (Studio Desktop & Projects):** Interactive computer desktop (`MonitorDesktop`) with custom object icons, draggable and stackable windows (`#projects`, `#sentinel-id`, `#majorhub`, `#tolu`, `#homelab`, `#willtech`, `#ba5`, `#about`, `#contact`, `#notes`, `#trash`), a single bottom taskbar, mobile home-screen grid, 3D Natural Earth globe (`#travel`), and semantic one-page `Resume view` (`#resume`). Legacy `/room` redirects to `/` and legacy `/#...` links forward to `/desktop#...`.
 
 ---
 
@@ -11,7 +11,7 @@ Personal portfolio built with **Next.js (App Router, Static Export)**, **TypeScr
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000  (room at http://localhost:3000/room)
+npm run dev      # http://localhost:3000  (desktop at http://localhost:3000/desktop)
 npm run build    # static export -> ./out
 ```
 

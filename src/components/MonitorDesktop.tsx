@@ -1385,7 +1385,7 @@ export default function MonitorDesktop({
             className="relative z-10 h-full p-3.5 flex items-start gap-2 w-fit pointer-events-none"
           >
             {/* Column 1: 6 active projects in exact top-to-bottom order (BA5 last) */}
-            <div className="flex flex-col gap-1.5 pointer-events-auto">
+            <div className={`flex flex-col ${isEmbedded ? "gap-1" : "gap-1.5"} pointer-events-auto`}>
               {col1Icons.map((icon) => {
                 const isOpen = windows.some((w) => w.id === icon.id);
                 return (
@@ -1393,13 +1393,15 @@ export default function MonitorDesktop({
                     key={icon.id}
                     type="button"
                     onClick={() => openOrFocusWindow(icon.id)}
-                    className={`w-[86px] min-h-[74px] px-1.5 py-2 rounded-lg flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E2A856] ${
+                    className={`w-[86px] ${
+                      isEmbedded ? "min-h-[60px] py-1" : "min-h-[74px] py-2"
+                    } px-1.5 rounded-lg flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E2A856] ${
                       isOpen
                         ? "bg-[#F4EDE0]/15 ring-1 ring-[#E2A856]/60"
                         : "hover:bg-[#F4EDE0]/10"
                     }`}
                   >
-                    <DesktopObjectIcon id={icon.id} size={36} />
+                    <DesktopObjectIcon id={icon.id} size={isEmbedded ? 30 : 36} />
                     <span className="text-[11.5px] font-medium text-[#FAF5EA] leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                       {icon.label}
                     </span>
@@ -1409,7 +1411,7 @@ export default function MonitorDesktop({
             </div>
 
             {/* Column 2: About, Résumé, Contact, Notes, Trash */}
-            <div className="flex flex-col gap-1.5 pointer-events-auto">
+            <div className={`flex flex-col ${isEmbedded ? "gap-1" : "gap-1.5"} pointer-events-auto`}>
               {col2Icons.map((icon) => {
                 const isOpen = windows.some((w) => w.id === icon.id);
                 return (
@@ -1417,13 +1419,15 @@ export default function MonitorDesktop({
                     key={icon.id}
                     type="button"
                     onClick={() => openOrFocusWindow(icon.id)}
-                    className={`w-[86px] min-h-[74px] px-1.5 py-2 rounded-lg flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E2A856] ${
+                    className={`w-[86px] ${
+                      isEmbedded ? "min-h-[60px] py-1" : "min-h-[74px] py-2"
+                    } px-1.5 rounded-lg flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E2A856] ${
                       isOpen
                         ? "bg-[#F4EDE0]/15 ring-1 ring-[#E2A856]/60"
                         : "hover:bg-[#F4EDE0]/10"
                     }`}
                   >
-                    <DesktopObjectIcon id={icon.id} size={36} />
+                    <DesktopObjectIcon id={icon.id} size={isEmbedded ? 30 : 36} />
                     <span className="text-[11.5px] font-medium text-[#FAF5EA] leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                       {icon.label}
                     </span>

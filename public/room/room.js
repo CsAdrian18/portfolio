@@ -181,9 +181,9 @@ async function initRoom() {
     if (ROOM_CONFIG.contactEmail) {
       btnEmailEl.setAttribute("href", `mailto:${ROOM_CONFIG.contactEmail}`);
     } else {
-      btnEmailEl.setAttribute("href", "/#contact");
+      btnEmailEl.setAttribute("href", "/desktop#contact");
       btnEmailEl.addEventListener("click", (e) => {
-        if (!isMobile) {
+        if (!isMobile && !isStaticFallback) {
           e.preventDefault();
           openPortfolioSection("contact", null, true);
         }
@@ -194,8 +194,12 @@ async function initRoom() {
   function syncIndexCardAria() {
     if (!recruiterPanelEl) return;
     const isZoomed = root.classList.contains("is-zoomed");
+    const narrowViewport = window.innerWidth < 768;
     const isExpanded = isZoomed
       ? recruiterPanelEl.classList.contains("force-open")
+      : narrowViewport
+      ? recruiterPanelEl.classList.contains("mobile-open") &&
+        !recruiterPanelEl.classList.contains("is-collapsed")
       : !recruiterPanelEl.classList.contains("is-collapsed");
     if (recruiterToggleEl) {
       recruiterToggleEl.setAttribute("aria-expanded", String(isExpanded));
@@ -206,9 +210,10 @@ async function initRoom() {
   }
 
   if (recruiterPanelEl) {
-    // On mobile phones, start folded to the small paper tab so the room view stays clear
+    // On mobile phones, CSS already starts folded so there is zero layout shift
     if (isMobile) {
       recruiterPanelEl.classList.add("is-collapsed");
+      recruiterPanelEl.classList.remove("mobile-open");
     }
     syncIndexCardAria();
 
@@ -216,6 +221,7 @@ async function initRoom() {
       recruiterToggleEl.addEventListener("click", (e) => {
         e.stopPropagation();
         const isZoomed = root.classList.contains("is-zoomed");
+        recruiterPanelEl.classList.remove("mobile-open");
         if (isZoomed) {
           recruiterPanelEl.classList.remove("force-open");
           recruiterPanelEl.classList.add("is-collapsed");
@@ -231,6 +237,7 @@ async function initRoom() {
         e.stopPropagation();
         const isZoomed = root.classList.contains("is-zoomed");
         recruiterPanelEl.classList.remove("is-collapsed");
+        recruiterPanelEl.classList.add("mobile-open");
         if (isZoomed) {
           recruiterPanelEl.classList.add("force-open");
         }
@@ -239,20 +246,28 @@ async function initRoom() {
     }
   }
 
+  let isStaticFallback = root.classList.contains("is-static-fallback");
+  let webglReady = false;
+
   document.querySelectorAll("[data-room-project]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const projId = btn.getAttribute("data-room-project");
-      if (isMobile) {
-        window.location.href = projId ? `/#${projId}` : "/#projects";
+      if (isMobile || isStaticFallback || !webglReady) {
+        if (btn.tagName !== "A") {
+          window.location.href = projId
+            ? `/desktop#${projId}`
+            : "/desktop#projects";
+        }
         return;
       }
+      e.preventDefault();
       openPortfolioSection("projects", projId, true);
     });
   });
 
   // Resolve /room/hi/<company> personal greeting from companies.json
-  const pathMatch = window.location.pathname.match(/\/room\/hi\/([a-z0-9_-]+)/i);
+  const pathMatch = window.location.pathname.match(/\/(?:room\/)?hi\/([a-z0-9_-]+)/i);
   const rawSlug = (
     root.dataset.companySlug ||
     (pathMatch && pathMatch[1]) ||
@@ -297,7 +312,7 @@ async function initRoom() {
       mobileStickyEl.classList.add("has-greeting");
     }
   } else if (hintEl && isMobile) {
-    hintEl.textContent = "Tap any desk item, or open the portfolio";
+    hintEl.textContent = "Drag sideways to look around, or tap an item";
   }
 
   // Create the 8 accessible keyboard-focusable hotspot <button> elements
@@ -356,17 +371,17 @@ async function initRoom() {
       return;
     }
 
-    if (isMobile) {
+    if (isMobile || isStaticFallback) {
       const mobileHashMap = {
-        monitor: "/#projects",
-        globe: "/#travel",
-        zimaboard: "/#homelab",
-        cyberdeck: "/#tolu",
-        hoodie: "/#ba5",
-        notebook: "/#notes",
-        mug: "/#about",
+        monitor: "/desktop#projects",
+        globe: "/desktop#travel",
+        zimaboard: "/desktop#homelab",
+        cyberdeck: "/desktop#tolu",
+        hoodie: "/desktop#ba5",
+        notebook: "/desktop#notes",
+        mug: "/desktop#about",
       };
-      window.location.href = mobileHashMap[key] || "/#projects";
+      window.location.href = mobileHashMap[key] || "/desktop#projects";
       return;
     }
 
@@ -568,7 +583,15 @@ async function initRoom() {
     }
 
     let mobileLampOn = true;
+    let mobileOffLoaded = false;
     toggleLampFn = () => {
+      if (!mobileOffLoaded) {
+        mobileOffLoaded = true;
+        const offImg = document.getElementById("room-mobile-off-img");
+        if (offImg) {
+          offImg.src = "/room/projA_off.webp";
+        }
+      }
       mobileLampOn = !mobileLampOn;
       playSwitchClick(mobileLampOn);
       root.classList.toggle("lamp-off", !mobileLampOn);
@@ -587,18 +610,76 @@ async function initRoom() {
   }
 
   // =========================================================================
+  // STATIC ROOM-STILL FALLBACK (When WebGL/3D is disabled or fails to load)
+  // =========================================================================
+  function activateStaticFallback() {
+    isStaticFallback = true;
+    webglReady = false;
+    root.classList.add("is-static-fallback", "is-ready");
+    if (loaderEl) loaderEl.classList.add("is-ready");
+    if (loadFillEl) loadFillEl.style.width = "100%";
+
+    // Position the 8 accessible desk hotspot buttons across the 16:9 room still so every object still works!
+    for (const item of DISCOVERABLE_ITEMS) {
+      const btn = hotspotButtons.get(item.key);
+      if (!btn || !item.mobilePos) continue;
+      Object.assign(btn.style, {
+        left: `${item.mobilePos.left}%`,
+        top: `${item.mobilePos.top}%`,
+        width: `${item.mobilePos.width}%`,
+        height: `${item.mobilePos.height}%`,
+        transform: "none",
+      });
+      btn.classList.remove("is-unplaced");
+    }
+
+    let fallbackLampOn = true;
+    toggleLampFn = () => {
+      fallbackLampOn = !fallbackLampOn;
+      playSwitchClick(fallbackLampOn);
+      const posterImg = document.querySelector("#room-poster-pic img");
+      if (posterImg) {
+        posterImg.style.filter = fallbackLampOn ? "none" : "brightness(0.45)";
+      }
+      const lampBtn = hotspotButtons.get("lamp");
+      if (lampBtn) lampBtn.setAttribute("aria-pressed", String(fallbackLampOn));
+      showToast(
+        fallbackLampOn ? "Desk lamp switched on." : "Desk lamp switched off.",
+        1800
+      );
+    };
+
+    window.__roomReady = true;
+  }
+
+  if (params.get("webgl") === "0" || !window.WebGLRenderingContext) {
+    activateStaticFallback();
+    return;
+  }
+
+  // =========================================================================
   // DESKTOP 3D WEBGL TWO-VIEWPOINT PROJECTION + 48-FRAME PUSH-IN FILM
   // =========================================================================
-  const { THREE, GLTFLoader, DRACOLoader } =
-    window.__ROOM_THREE__ ||
-    (await (async () => {
-      const [t, g, d] = await Promise.all([
-        import("three"),
-        import("three/addons/loaders/GLTFLoader.js"),
-        import("three/addons/loaders/DRACOLoader.js"),
-      ]);
-      return { THREE: t, GLTFLoader: g.GLTFLoader, DRACOLoader: d.DRACOLoader };
-    })());
+  let THREE, GLTFLoader, DRACOLoader;
+  try {
+    const threeMods =
+      window.__ROOM_THREE__ ||
+      (await (async () => {
+        const [t, g, d] = await Promise.all([
+          import("three"),
+          import("three/addons/loaders/GLTFLoader.js"),
+          import("three/addons/loaders/DRACOLoader.js"),
+        ]);
+        return { THREE: t, GLTFLoader: g.GLTFLoader, DRACOLoader: d.DRACOLoader };
+      })());
+    THREE = threeMods.THREE;
+    GLTFLoader = threeMods.GLTFLoader;
+    DRACOLoader = threeMods.DRACOLoader;
+  } catch (err) {
+    console.warn("[Adrian's Room] 3D modules unavailable, showing room still:", err);
+    activateStaticFallback();
+    return;
+  }
 
   // Detect modern AVIF -> WebP -> JPG texture support so desktop loads ~543 KB instead of 774 KB
   async function detectBestImageExt() {
@@ -687,14 +768,25 @@ async function initRoom() {
 
   await yieldTask();
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: false,
-    powerPreference: "high-performance",
-  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      powerPreference: "high-performance",
+    });
+  } catch (err) {
+    console.warn("[Adrian's Room] WebGLRenderer unavailable, showing room still:", err);
+    activateStaticFallback();
+    return;
+  }
   renderer.setPixelRatio(DPR);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping; // AgX grading already baked in Blender Cycles
+  renderer.domElement.addEventListener("webglcontextlost", (ev) => {
+    ev.preventDefault();
+    activateStaticFallback();
+  });
   canvasWrap.appendChild(renderer.domElement);
 
   await yieldTask();
@@ -743,7 +835,18 @@ async function initRoom() {
     return tuneRawDisplayTex(raw, false);
   }
 
-  const [meta, gltf, texARaw] = await Promise.all([metaPromise, glbPromise, rawTexAPromise]);
+  let meta, gltf, texARaw;
+  try {
+    [meta, gltf, texARaw] = await Promise.all([
+      metaPromise,
+      glbPromise,
+      rawTexAPromise,
+    ]);
+  } catch (err) {
+    console.warn("[Adrian's Room] 3D assets failed to load, showing room still:", err);
+    activateStaticFallback();
+    return;
+  }
   const texA = tuneRawDisplayTex(texARaw, false);
   await yieldTask();
 
@@ -1479,8 +1582,8 @@ async function initRoom() {
 
   function fitIframeVirtualSize(w, h) {
     if (!iframeEl || w <= 0 || h <= 0) return;
-    // Scale from a comfortable >=740px tall desktop viewport so all embedded portfolio panels have roomy ultrawide layout
-    const k = Math.min(1, h / 740, w / 1280);
+    // Render 1:1 native pixels on standard 1280+ / 1440+ monitors; scale smoothly only on smaller windows
+    const k = Math.min(1, h / 460, w / 980);
     if (k < 0.99) {
       Object.assign(iframeEl.style, {
         width: `${Math.round(w / k)}px`,
@@ -1526,7 +1629,7 @@ async function initRoom() {
   }
 
   function buildEmbeddedUrl(section, project) {
-    const u = new URL("/", window.location.origin);
+    const u = new URL("/desktop", window.location.origin);
     u.searchParams.set("embedded", "1");
     u.searchParams.set("section", section || "projects");
     if (project) u.searchParams.set("project", project);
@@ -1547,7 +1650,8 @@ async function initRoom() {
     if (btnFullEl) {
       const hashMap = {
         projects: "#projects",
-        tolu: "#projects",
+        tolu: "#tolu",
+        notes: "#notes",
         travel: "#travel",
         homelab: "#homelab",
         ba5: "#ba5",
@@ -1556,7 +1660,10 @@ async function initRoom() {
         credentials: "#credentials",
         experience: "#experience",
       };
-      btnFullEl.setAttribute("href", `/${hashMap[section] || "#projects"}`);
+      btnFullEl.setAttribute(
+        "href",
+        `/desktop${hashMap[section] || "#projects"}`
+      );
     }
 
     if (iframeEl) {
@@ -1575,7 +1682,8 @@ async function initRoom() {
       parseFloat(screenFrameEl.style.width) || 1100,
       parseFloat(screenFrameEl.style.height) || 480
     );
-    iframeEl.src = buildEmbeddedUrl(section, project);
+    const embeddedUrl = buildEmbeddedUrl(section, project);
+    iframeEl.setAttribute("src", embeddedUrl);
     screenFrameEl.prepend(iframeEl);
 
     // Fallback reveal guard so slow loads never leave the monitor blank
@@ -1692,6 +1800,7 @@ async function initRoom() {
     zoomed = false;
     root.classList.remove("is-zoomed");
     if (recruiterPanelEl) recruiterPanelEl.classList.remove("force-open");
+    if (btnFullEl) btnFullEl.setAttribute("href", "/desktop#projects");
     syncIndexCardAria();
     screenFrameEl.classList.remove("is-live");
     cursorMesh.visible = true;
@@ -2126,6 +2235,7 @@ async function initRoom() {
 
     if (firstPaint) {
       firstPaint = false;
+      webglReady = true;
       root.classList.add("is-ready");
       if (loaderEl) loaderEl.classList.add("is-ready");
       window.setTimeout(() => {
@@ -2153,6 +2263,8 @@ async function initRoom() {
 
 initRoom().catch((err) => {
   console.error("[Adrian's Room] Failed to initialize:", err);
+  const root = document.getElementById("room-root");
+  if (root) root.classList.add("is-static-fallback", "is-ready");
   const loader = document.getElementById("room-loader");
   if (loader) loader.classList.add("is-ready");
 });

@@ -1,12 +1,24 @@
 {
+  "redirects": [
+    {
+      "source": "/room",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/room/",
+      "destination": "/",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/room/hi/:company",
-      "destination": "/room/index.html"
+      "destination": "/index.html"
     },
     {
       "source": "/room/hi/:company/",
-      "destination": "/room/index.html"
+      "destination": "/index.html"
     }
   ]
 }

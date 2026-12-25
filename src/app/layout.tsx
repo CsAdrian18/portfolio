@@ -5,6 +5,7 @@ import {
   JetBrains_Mono,
   Gochi_Hand,
 } from "next/font/google";
+import { OG_ROOM_IMAGE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -36,16 +37,19 @@ const gochiHand = Gochi_Hand({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0E131F",
+  themeColor: "#080C15",
   width: "device-width",
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://portfolio.pages.dev"),
-  title: "Adrian Williams · Desk, After Hours",
+  metadataBase: new URL(SITE_URL),
+  title: "Adrian Williams · Studio Room (After Hours)",
   description:
-    "Personal portfolio of Adrian Williams. IT, cloud and security work in local government by day, building iOS apps, local AI hardware, security tools, and Built After 5 after hours.",
+    "Interactive 3D studio room and portfolio of Adrian Williams. IT, cloud and security work in local government, building identity tools, iOS apps, local AI hardware, and Built After 5 after hours.",
+  alternates: {
+    canonical: "/",
+  },
   keywords: [
     "Adrian Williams",
     "Technical Support Analyst",
@@ -64,27 +68,28 @@ export const metadata: Metadata = {
   authors: [{ name: "Adrian Williams", url: "https://github.com/CsAdrian18" }],
   creator: "Adrian Williams",
   openGraph: {
-    title: "Adrian Williams · building after 5",
+    title: "Adrian Williams · Studio Room (After Hours)",
     description:
-      "IT, cloud and security work in local government. Building iOS apps, local AI on Raspberry Pi and ZimaBoard, and Built After 5 after hours.",
+      "Step into Adrian Williams' 3D studio room. IT, cloud and security work in local government, and projects built after hours.",
+    url: "/",
     type: "website",
     locale: "en_US",
     siteName: "Adrian Williams",
     images: [
       {
-        url: "/scene/og-building-after-5.jpg",
+        url: OG_ROOM_IMAGE,
         width: 1200,
         height: 630,
-        alt: "Adrian Williams, building after 5",
+        alt: "Adrian Williams' 3D after-hours studio room",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Adrian Williams · building after 5",
+    title: "Adrian Williams · Studio Room (After Hours)",
     description:
-      "IT, cloud and security work in local government. Building iOS apps, local AI on Raspberry Pi and ZimaBoard, and Built After 5 after hours.",
-    images: ["/scene/og-building-after-5.jpg"],
+      "Step into Adrian Williams' 3D studio room. IT, cloud and security work in local government, and projects built after hours.",
+    images: [OG_ROOM_IMAGE],
   },
   robots: {
     index: true,

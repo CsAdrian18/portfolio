@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
-import RoomExperienceShell from "@/components/RoomExperienceShell";
+import RoomLegacyRedirect from "@/components/RoomLegacyRedirect";
 
 export const metadata: Metadata = {
-  title: "Adrian Williams · Studio Room (After Hours)",
-  description:
-    "Step into Adrian Williams' 3D after-hours studio room: IT, cloud and security work in local government, and building iOS apps, local AI hardware, and Built After 5 after hours.",
+  title: "Redirecting · Adrian Williams",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: false,
+    follow: true,
+  },
 };
 
-export default function RoomPage() {
-  return <RoomExperienceShell />;
+export default function LegacyRoomRedirectPage() {
+  return <RoomLegacyRedirect />;
 }

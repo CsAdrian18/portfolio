@@ -160,6 +160,14 @@
   filter: brightness(0.82) saturate(1.03);
 }
 
+#room-root.is-static-fallback #room-poster-pic img {
+  filter: none;
+}
+
+#room-root.is-static-fallback #room-canvas-wrap {
+  display: none;
+}
+
 .loader-hud {
   position: relative;
   z-index: 20;
@@ -442,13 +450,11 @@
   color: var(--room-night);
 }
 
-#btn-back-room,
-#btn-open-full {
+#btn-back-room {
   display: none;
 }
 
-#room-root.is-zoomed #btn-back-room,
-#room-root.is-zoomed #btn-open-full {
+#room-root.is-zoomed #btn-back-room {
   display: inline-flex;
 }
 
@@ -675,12 +681,14 @@
 }
 
 .index-card-proj {
+  display: block;
   appearance: none;
   border: 0;
   background: transparent;
   padding: 0;
   margin: 0;
   text-align: left;
+  text-decoration: none;
   font-family: var(--font-ui);
   font-size: 11.3px;
   line-height: 1.34;
@@ -831,6 +839,24 @@
     display: none;
   }
 
+  #btn-open-full {
+    display: none;
+  }
+
+  #room-mobile-still {
+    display: block;
+  }
+
+  #room-mobile-stage {
+    width: max(100vw, 96dvh);
+    height: max(100vw, 96dvh);
+    transform: translate3d(calc((100vw - max(100vw, 96dvh)) * 0.5), calc((100dvh - max(100vw, 96dvh)) * 0.44), 0);
+  }
+
+  #room-loader {
+    display: none;
+  }
+
   #recruiter-panel {
     top: 12px;
     right: 12px;
@@ -840,9 +866,22 @@
     overflow-y: auto;
   }
 
+  /* Start folded to the small paper tab in pure CSS on mobile so there is zero layout shift (CLS = 0) */
+  #recruiter-panel:not(.mobile-open),
   #recruiter-panel.is-collapsed {
     width: auto;
     overflow: visible;
+    background-image: none;
+  }
+
+  #recruiter-panel:not(.mobile-open) .index-card-full,
+  #recruiter-panel.is-collapsed .index-card-full {
+    display: none;
+  }
+
+  #recruiter-panel:not(.mobile-open) .index-card-tab,
+  #recruiter-panel.is-collapsed .index-card-tab {
+    display: block;
   }
 
   #room-hint {
